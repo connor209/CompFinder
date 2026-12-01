@@ -442,6 +442,12 @@ stream` (the relay, only while streaming).
   surface `cardcropper` keyed on the card's rule key, and every fields-form
   answer carries `rule_key` from `ruleKeyFor()`.
 
+- `scripts/check-work-claims.mjs` — who is working on which CardUploader job
+  (`lib/work-claims.js`, migration 051): only somebody else's live claim
+  warns (never your own, a finished one or a stale one), a heartbeat keeps
+  the start and a change of hands resets it, one row per job per stage, and
+  the table named in its store alone.
+
 Every case in the first two is a real expansion code or a real sold-listing title. The
 false-positive cases matter more than the true ones: each is something a draft
 rule wrongly excluded, kept so a later "obvious" widening of a pattern fails
@@ -3349,6 +3355,14 @@ once. CardCropper never decides which sales are the card. Picks are repriced
 by the reprice form, rules saved through `/api/price-rules`, votes through
 `/api/price-feedback` (`docs/BATCH_COMPS.md`). Change a rule here and the next
 CardCropper run has it.
+
+**Two computers, one account: work claims (migration 051).** Opening a job in
+CardCropper's Grade by eye or Price batches claims it for that stage
+(`/api/work-claims`, `lib/work-claims.js`); the job lists say who has it and
+how far they have got, and opening a job somebody else holds WARNS — never
+refuses, since a claim left open must not lock the other person out, and one
+untouched for two hours is stale. `computer` is what tells two people apart
+under one login. Until 051 is applied CardCropper works without claims.
 
 ## Gotchas that have already bitten
 

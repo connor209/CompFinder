@@ -94,9 +94,11 @@ const [failedCard] = await priceFieldCards([card], { getComps: async () => { thr
 eq("a failed lookup still carries its key", [failedCard.rule_key, failedCard.rule, failedCard.decision], [ruleKey, null, "hold"]);
 
 // --- greps -----------------------------------------------------------------
+const salePic = readFileSync(new URL("../apps/app/app/api/ebay/sale-picture/route.js", import.meta.url), "utf8");
+ok("sale-picture only reads (GetItem pictures, nothing that ends or revises)", /fetchItemPictures/.test(salePic) && !/endListing|revise|relist|hide/i.test(salePic.replace(/\/\*[\s\S]*?\*\//g, "")));
 const route = readFileSync(new URL("../apps/app/app/api/batch-comps/route.js", import.meta.url), "utf8");
 ok("reprice is answered before the SoldComps key is read", route.indexOf("body.reprice") > -1 && route.indexOf("body.reprice") < route.indexOf("soldcomps_api_key"));
-for (const f of ["price-rules", "price-feedback"]) {
+for (const f of ["price-rules", "price-feedback", "ebay/sale-picture"]) {
   const src = readFileSync(new URL(`../apps/app/app/api/${f}/route.js`, import.meta.url), "utf8");
   ok(`/api/${f} names no table`, !/card_price_rules|price_feedback"|\.from\(/.test(src));
   ok(`/api/${f} checks the session`, /auth\.getUser\(\)/.test(src));
