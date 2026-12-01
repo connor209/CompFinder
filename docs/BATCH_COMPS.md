@@ -130,3 +130,29 @@ engine has with no honest home in that list: `not_a_card` (proxy, replica),
 engine's own reason, unmapped. **`condition_mismatch` is never emitted**: no
 rule excludes a sale on condition (the house rules price conditions with a
 multiplier instead).
+
+## For CardCropper: reprice, rule keys, rules and votes
+
+CardCropper's **Price batches** page prices CardUploader jobs through the
+fields form above at depth 3, and needs four more things from the app. All of
+them reuse the lab's own definitions (`lib/cardcropper-api.js`), so a price,
+a rule or a vote from CardCropper means exactly what it means in Add copies.
+
+- **`rule_key` and `rule` on every fields-form answer.** The key a rule for
+  that card is saved under (`ruleKeyFor()`), and the rule the card was priced
+  with, or null. CardCropper saves rules under this key and never derives one.
+- **`{ reprice: [{ id, sales: [{ price, postage }], condition, game }] }`** —
+  the house price over sales somebody picked, exactly Add copies' "Use this
+  price" (`evidencePrice()`). No SoldComps call, no key needed. Answers
+  `{ id, n, method, basis_pence, suggested_pence, suggested_price, floor_pence }`.
+- **`GET /api/price-rules`** lists the account's rules and the rule kinds;
+  **`POST`** `{ key, label, rule: { kinds, words, note }, row? }` saves one
+  (an empty rule removes it). With `row` the rule is also a 👎 "wrong card",
+  as in Add copies.
+- **`POST /api/price-feedback`** `{ verdict, reason?, comment?, key, row }` —
+  👍 / 👎 under surface `cardcropper`. `GET` lists the reasons.
+
+`row` is CardCropper's batch row: `{ sku, title, number, set, rule_key, price,
+comps: { price, confidence, decision, evidence: [{ title, price, postage,
+total, counted, reason_code }] } }`. `scripts/check-cardcropper-api.mjs` pins
+all four.
