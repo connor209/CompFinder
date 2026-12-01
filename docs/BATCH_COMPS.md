@@ -158,6 +158,13 @@ a rule or a vote from CardCropper means exactly what it means in Add copies.
   listing's page from a desktop app meets eBay's bot check. Read-only, one
   item a call. Answers `{ ok, itemId, picture, pictures }`.
 
+- **`/api/work-claims`** — who is working on which CardUploader job, for
+  CardCropper on two computers under one account (migration 051). GET
+  `?jobs=<key>,<key>` lists the claims; POST `{ job_key, job_name, stage:
+  grading|pricing, state: working|done|released, who, computer, done, total }`
+  claims, touches, finishes or releases one. Somebody else's live claim WARNS
+  in CardCropper and never refuses; one untouched for two hours is stale.
+
 `row` is CardCropper's batch row: `{ sku, title, number, set, rule_key, price,
 comps: { price, confidence, decision, evidence: [{ title, price, postage,
 total, counted, reason_code }] } }`. `scripts/check-cardcropper-api.mjs` pins
