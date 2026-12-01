@@ -45,7 +45,7 @@ export function reasonLabel(key) {
   return REASONS.find((r) => r.key === key)?.label || key || "";
 }
 
-const SURFACES = new Set(["batch", "quick", "lab"]); // lab: a rule set on a card in Add copies
+const SURFACES = new Set(["batch", "quick", "lab", "cardcropper"]); // lab: a rule set on a card in Add copies; cardcropper: its batch pricing page
 const text = (v, max = 500) => {
   const s = String(v ?? "").replace(/\u0000/g, "").trim();
   return s ? s.slice(0, max) : null;

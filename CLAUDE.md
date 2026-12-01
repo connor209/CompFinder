@@ -436,6 +436,12 @@ stream` (the relay, only while streaming).
   opens it — number, title, key, its wrong-search comps dropped, a typed price
   and a listed row kept.
 
+- `scripts/check-cardcropper-api.mjs` — what CardCropper asks the app for
+  (`lib/cardcropper-api.js`): a reprice over picked sales is `evidencePrice()`
+  exactly, a rule or vote from CardCropper reaches the feedback store under
+  surface `cardcropper` keyed on the card's rule key, and every fields-form
+  answer carries `rule_key` from `ruleKeyFor()`.
+
 Every case in the first two is a real expansion code or a real sold-listing title. The
 false-positive cases matter more than the true ones: each is something a draft
 rule wrongly excluded, kept so a later "obvious" widening of a pattern fails
@@ -3330,6 +3336,19 @@ keep what is in them (the stack checker still reads a card's scan from
 The sections of this file that described those screens were removed with
 them. Where a surviving section still says "the Batch screen", it is history:
 the rule it describes now lives on in Quick Search, the Show Desk or the lab.
+
+## CardCropper prices the batches now (2026-12-01)
+
+CardUploader is the inventory and listing tool; CardCropper
+(connor209/CardCropper) is where a batch is conditioned and priced, on its
+**Price batches** page. The app is its pricing ENGINE: CardCropper sends a
+CardUploader job's cards to `/api/batch-comps`' fields form at depth 3 and
+shows what comes back — the house price, the decision, every sale counted and
+left out — so the sale filter, the search ladder and your rules live here
+once. CardCropper never decides which sales are the card. Picks are repriced
+by the reprice form, rules saved through `/api/price-rules`, votes through
+`/api/price-feedback` (`docs/BATCH_COMPS.md`). Change a rule here and the next
+CardCropper run has it.
 
 ## Gotchas that have already bitten
 

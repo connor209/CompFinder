@@ -75,6 +75,10 @@ export async function priceFieldCards(cards, { getComps, fatalNow, depth = 3, ru
   const plans = cards.map(planCard);
   // Your rules for these cards (lib/price-rules.js), keyed the way a card is read.
   if (userRules && userRules.size) for (const p of plans) p.userRule = userRules.get(ruleKeyFor(p.card)) || null;
+  // Every answer says which card key a rule would be saved under, and the rule
+  // it was priced with — so a caller elsewhere (CardCropper) saves a rule under
+  // the key this file reads, rather than re-deriving ruleKeyFor() itself.
+  const ruleInfo = (plan) => ({ rule_key: ruleKeyFor(plan.card), rule: plan.userRule || null });
   const results = new Array(plans.length);
 
   await runPool(plans.length, concurrency, async (i) => {
@@ -116,7 +120,7 @@ export async function priceFieldCards(cards, { getComps, fatalNow, depth = 3, ru
           queries: rungs.filter((_, i) => got[i].ok).map((r) => r.query), fetchedAt,
           cached: okOnes.every((g) => g.cached), pageFull: okOnes.some((g) => g.pageFull)
         }, rules);
-        results[i] = { ...result, search };
+        results[i] = { ...result, ...ruleInfo(plan), search };
         return;
       }
       const first = await getComps(plan.queries[0]);
@@ -133,7 +137,7 @@ export async function priceFieldCards(cards, { getComps, fatalNow, depth = 3, ru
         const fetchedAt = [first.fetchedAt, second.fetchedAt].filter(Boolean).sort()[0] || null;
         result = evaluateCard(plan, merged, { queries: sent, fetchedAt, cached: first.cached && second.cached, pageFull: first.pageFull || second.pageFull }, rules);
       }
-      results[i] = result;
+      results[i] = { ...result, ...ruleInfo(plan) };
     } catch (err) {
       results[i] = {
         index: plan.card.index,
@@ -146,7 +150,8 @@ export async function priceFieldCards(cards, { getComps, fatalNow, depth = 3, ru
         decision: "hold",
         decision_reason: "comp lookup failed — run it again",
         flags: { error: true, lookup_failed: true },
-        current_price: plan.card.currentPence == null ? null : plan.card.currentPence / 100
+        current_price: plan.card.currentPence == null ? null : plan.card.currentPence / 100,
+        ...ruleInfo(plan)
       };
     }
   });

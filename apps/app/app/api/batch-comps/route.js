@@ -10,6 +10,7 @@ import {
 } from "@/lib/batch-comps";
 import { REASON_CODES, TITLE_MAX_CARDS, isTitleRequest, planTitleCard, titleCardResult, titleKey } from "@/lib/title-comps";
 import { createCompsFetcher, priceFieldCards } from "@/lib/batch-price-core";
+import { REPRICE_MAX, repriceItems } from "@/lib/cardcropper-api";
 
 /**
  * POST /api/batch-comps — price a whole batch in one call.
@@ -59,6 +60,11 @@ export async function GET() {
       depth: "1 = one search per card; 2 (default) = retry without the set when the first search finds fewer than minCompsForPercentile; 3 = the full ladder — every rung (exact, no set, no printing words, unpadded number, numerator only, set code, no language word) run and merged, each sale once; results carry search[] with what each rung fetched and added",
       format: "\"json\" (default) or \"csv\" for sku,suggested_price"
     },
+    reprice: {
+      body: "{ reprice: [{ id, sales: [{ price, postage }], condition, game }] } — up to " + REPRICE_MAX + " items; pounds",
+      output: "results[]: id, n, method, basis_pence, suggested_pence, suggested_price, floor_pence",
+      notes: "The house price over sales a person picked (Add copies' Use this price). No SoldComps call and no key needed."
+    },
     variant_keys: VARIANTS.map((v) => ({ key: v.key, label: v.label })),
     title_form: {
       body: "{ cards: [{ id, title }] } — every card a title and no `name`; up to " + TITLE_MAX_CARDS + " per request (~35 is the intended size)",
@@ -67,7 +73,7 @@ export async function GET() {
       excluded_reasons: [...new Set(Object.values(REASON_CODES))],
       notes: "One SoldComps search per distinct title (identical titles share it; 429s are retried). No price is worked out and active listings are never used. excluded_detail is the engine's own reason, unmapped. condition_mismatch is never emitted: no rule excludes a sale on condition."
     },
-    output: "results[]: sku, query, matched, n_comps, last_sold, sales[], excluded[] (with reason), p40, suggested_price, confidence, flags{few_comps, few_sales, variant_uncertain, wide_spread, no_uk_comps, price_held, big_rise, big_drop, in_hand_check, put_back}, decision (apply | terapeak | keep | hold) and decision_reason; plus csv and summary"
+    output: "results[]: sku, query, matched, n_comps, last_sold, sales[], excluded[] (with reason), p40, suggested_price, confidence, flags{few_comps, few_sales, variant_uncertain, wide_spread, no_uk_comps, price_held, big_rise, big_drop, in_hand_check, put_back}, decision (apply | terapeak | keep | hold) and decision_reason, search[] at depth 3, rule_key (the key a rule for this card is saved under) and rule (the one applied, or null); plus csv and summary"
   });
 }
 
@@ -84,6 +90,14 @@ export async function POST(request) {
     body = await request.json();
   } catch {
     return NextResponse.json({ ok: false, error: "Request body wasn't valid JSON." }, { status: 400 });
+  }
+
+  // The house price over sales somebody picked — no search, so no key needed.
+  if (Array.isArray(body?.reprice)) {
+    if (body.reprice.length > REPRICE_MAX) {
+      return NextResponse.json({ ok: false, error: `${body.reprice.length} items is more than ${REPRICE_MAX} per request.` }, { status: 400 });
+    }
+    return NextResponse.json({ ok: true, form: "reprice", results: repriceItems(body.reprice) });
   }
 
   const titleForm = isTitleRequest(body);
