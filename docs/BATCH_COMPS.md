@@ -152,6 +152,12 @@ a rule or a vote from CardCropper means exactly what it means in Add copies.
 - **`POST /api/price-feedback`** `{ verdict, reason?, comment?, key, row }` —
   👍 / 👎 under surface `cardcropper`. `GET` lists the reasons.
 
+- **`GET /api/ebay/sale-picture?itemId=…`** — a SOLD listing's pictures,
+  anybody's, ended within eBay's 90 days, through GetItem with the account's
+  own eBay token. SoldComps sends no picture with a sale, and reading the
+  listing's page from a desktop app meets eBay's bot check. Read-only, one
+  item a call. Answers `{ ok, itemId, picture, pictures }`.
+
 `row` is CardCropper's batch row: `{ sku, title, number, set, rule_key, price,
 comps: { price, confidence, decision, evidence: [{ title, price, postage,
 total, counted, reason_code }] } }`. `scripts/check-cardcropper-api.mjs` pins
