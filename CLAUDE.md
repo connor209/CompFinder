@@ -43,6 +43,7 @@ tools/           stream-relay: a local server OBS points at during an eBay Live
 Start Stream…    double-click launchers for the relay, at the root because the
                  point of them is not having to find a folder
 supabase/        migrations, shared by both
+scripts/build-market.mjs   Last Comp's market pages, built daily by Actions
 docs/            research reports; MARKETING.md is the current acquisition plan
                  HOW_PRICING_WORKS.md is the app's pricing in plain English
                  PRICING_RESEARCH.md is where to strengthen it next
@@ -54,7 +55,7 @@ stream` (the relay, only while streaming).
 
 ## Checks
 
-`npm run check` runs forty table tests, no framework, non-zero exit on failure:
+`npm run check` runs seventy-odd table tests, no framework, non-zero exit on failure:
 
 - `scripts/check-language.mjs` — which sets `languageOf` calls English.
 - `scripts/check-corebrowser.mjs` — what shared code ships to a BROWSER: a
@@ -447,6 +448,14 @@ stream` (the relay, only while streaming).
   warns (never your own, a finished one or a stale one), a heartbeat keeps
   the start and a change of hands resets it, one row per job per stage, and
   the table named in its store alone.
+
+- `scripts/check-market.mjs` — Last Comp's market section
+  (`apps/public/lib/market`): which price moves count and why the rest don't,
+  the eras and their index, the boards, sleepers, that a post is dated, fits
+  and carries no eBay link, the watchlist and portfolio (`lib/collection.js`:
+  sold beats guide, a slab never takes a raw price, gain only over costed
+  cards, a saved file loads back), and greps that none of these pages can
+  spend a SoldComps request or send what somebody owns off their device.
 
 Every case in the first two is a real expansion code or a real sold-listing title. The
 false-positive cases matter more than the true ones: each is something a draft
@@ -1412,6 +1421,43 @@ disagreed with the figure above it.
 condition field out of the listing. The mock also shows "sold at auction",
 "14 bids" and "private seller"; SoldComps returns none of those, so they are
 absent rather than guessed.
+
+## Last Comp's market section, watchlist, portfolio and posts (2026-12-26)
+
+`scripts/build-market.mjs` runs daily (Actions → **Build the market pages**,
+after the nightly Cardmarket pull), reads `cm_price_latest` and
+`cm_price_history`, and writes `market_snapshots` (one JSON a day, every board
+on it) and `market_cards` (one row a card, for lists and filters): migration
+052. The pages only read those, so a visit costs one cached row. Before 052,
+or with no snapshot, each says the figures aren't ready; none errors.
+
+- **Two prices, never blended.** eBay UK sold prices are the answer to "what is
+  it worth". Cardmarket's average is a different market with every condition
+  in it; it is there because it covers every card every day, which 2,000
+  SoldComps requests a month never could. Every figure says which it is. The
+  one guide figure is `guideEur()`: the 7-day average, then trend, then 30-day.
+- **A move has to be backed up** (`judgeMove()` in `signals.js`). The raw file's
+  top riser was a Doduo up 323% with copies on sale for pennies. The trend and
+  the newest sales must both have come a quarter of the way, and the cheapest
+  copy must be at least 30% of the average, or the "move" is just which
+  condition sold. The refused ones are published with their reasons: that is
+  the feature nobody else has. Tuned on one real file and a simulated past, so
+  **look at the first real boards before posting from them.**
+- **Eras are by release date**: vintage to June 2003, mid-era to January 2017,
+  modern after. An index's basket is fixed by the FIRST date's prices; picking
+  it by today's would choose the winners and report that they won.
+- **Artists and release dates** come from `apps/public/data/tcg-facts.json`,
+  built from TCGdex by `scripts/build-tcg-facts.mjs`. Rerun it for a new set.
+- **The watchlist and portfolio live in localStorage** and nowhere else. The
+  pages ask for prices by card id and send no quantity, cost or target; the
+  privacy page promises exactly that. A CSV import adds only confident matches
+  and names the rest.
+- **Posts** (`posts.js`): three a day off a fixed week, at `/studio` (noindex)
+  with pictures from `/post/<date>/<kind>/<shape>` and captions, and at
+  `/posts.xml` for a scheduler, each item appearing at its UK time. No eBay
+  link on any (it would make the post an advert), no card art, always dated.
+- **Emails or push with an eBay link need eBay Partner Network's written
+  approval first.** Link to the card page instead.
 
 ## The copy on the shelf is only the same card if it is the same printing
 

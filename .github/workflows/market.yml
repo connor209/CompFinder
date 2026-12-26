@@ -1,0 +1,51 @@
+# Last Comp's market pages, rebuilt once a day.
+#
+# The app's own cron stores Cardmarket's price guide at 04:30 UTC. This reads
+# what it stored and writes the day's boards. No SoldComps requests.
+#
+# Needs migration 052, and the same two secrets as the warmer.
+name: Build the market pages
+
+on:
+  schedule:
+    - cron: '20 5 * * *'
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: "Work it out and print it, save nothing"
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: build-market
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: '22'
+          cache: npm
+      - name: Install
+        run: npm ci --no-audit --no-fund
+      - name: Build
+        env:
+          NEXT_PUBLIC_SUPABASE_URL: ${{ secrets.NEXT_PUBLIC_SUPABASE_URL }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+          DRY_RUN: ${{ inputs.dry_run }}
+        run: |
+          set -o pipefail
+          args=()
+          [ "$DRY_RUN" = "true" ] && args+=(--dry-run)
+          node scripts/build-market.mjs "${args[@]}" | tee run.log
+      - name: Summary
+        if: always()
+        run: |
+          { echo '```'; cat run.log 2>/dev/null || echo "(no output)"; echo '```'; } >> "$GITHUB_STEP_SUMMARY"

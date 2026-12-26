@@ -32,7 +32,8 @@ import { setSlug, slugify } from "./slug.js";
 export const SLOTS = {
   "buy-hero": "the cheapest-listing CTA — the money module",
   "buy-row": "a row in the listings table under it",
-  "buy-see-all": "the standing eBay search, when our six rows aren't enough"
+  "buy-see-all": "the standing eBay search, when our six rows aren't enough",
+  "watch-row": "a card on the visitor's own watchlist"
 };
 
 /** Set slugs are short in practice; the cap is against a catalogue surprise. */

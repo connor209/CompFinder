@@ -24,7 +24,7 @@ export const metadata = {
   alternates: { canonical: "/privacy" }
 };
 
-const UPDATED = "24 August 2026";
+const UPDATED = "26 December 2026";
 
 export default function PrivacyPage() {
   return (
@@ -66,6 +66,16 @@ export default function PrivacyPage() {
             <b>The cards you&rsquo;ve looked at.</b> The last few are kept in your own browser so the
             &ldquo;Recent&rdquo; button on the search screen has something to show. They are never sent to us and we
             have no way to read them &mdash; clearing them, or your browser data, removes them for good.
+          </li>
+          <li>
+            <b>Your watchlist and portfolio.</b> The cards, how many you have, what you paid and what you&rsquo;d pay
+            are kept in your own browser. To show prices, those pages ask us for a list of cards by number. They never
+            send quantities, costs or your target prices, and we don&rsquo;t record who asked. Clearing your browser
+            data removes both lists, so save a copy from the portfolio page if you want one.
+          </li>
+          <li>
+            <b>A spreadsheet you load into the portfolio.</b> It is read in your browser and never uploaded. Card names
+            in it are looked up in our catalogue one at a time, the same as typing them into the search box.
           </li>
         </ul>
 

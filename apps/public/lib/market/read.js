@@ -1,0 +1,153 @@
+/**
+ * Database reads for the market pages, the watchlist and the price chart.
+ *
+ * Every one degrades. Migration 052 is applied by hand and the build runs once
+ * a day, so "no snapshot yet" is an ordinary answer and never an error page.
+ * None of this can reach SoldComps.
+ */
+import { createPublicClient, createServiceClient } from "../supabase.js";
+import { cardFromRow, queryForCard } from "../card-query.js";
+import { selectCatalog } from "../catalog-select.js";
+import { cacheKeyFor } from "../cache-key.js";
+import { DEFAULT_SOLD_WINDOW } from "../windows.js";
+import { priceCard } from "../price.js";
+import { guideEur } from "./build.js";
+
+const FALLBACK_RATE = 0.85;
+const DAY = 86400000;
+export const CARD_COLUMNS = "cardmarket_id,q,name,number,set_name,set_slug,rarity,image,artist,artist_slug,lane,pence,week_pct,month_pct,quarter_pct,as_of";
+
+/** The newest day's boards, or null. */
+export async function loadSnapshot(date = null) {
+  try {
+    let q = createPublicClient().from("market_snapshots").select("as_of,payload");
+    q = date ? q.eq("as_of", date) : q.order("as_of", { ascending: false }).limit(1);
+    const { data, error } = await q.maybeSingle();
+    if (error) { console.error("market snapshot:", error.message); return null; }
+    return data?.payload || null;
+  } catch (err) {
+    console.error("market snapshot:", err?.message);
+    return null;
+  }
+}
+
+/** Cards for the lists: { rows, total }, or null when the table can't be read. */
+export async function loadCards({ lane, artist, set, min, max, q, sort = "value", page = 1, size = 48 } = {}) {
+  try {
+    let query = createPublicClient().from("market_cards").select(CARD_COLUMNS, { count: "exact" });
+    if (lane) query = query.eq("lane", lane);
+    if (artist) query = query.eq("artist_slug", artist);
+    if (set) query = query.eq("set_slug", set);
+    if (min) query = query.gte("pence", min);
+    if (max) query = query.lte("pence", max);
+    for (const word of String(q || "").split(/\s+/).map((w) => w.replace(/[%_*,()\\]/g, "")).filter(Boolean).slice(0, 5)) {
+      query = query.ilike("name", `%${word}%`);
+    }
+    const [col, ascending] = { value: ["pence", false], cheap: ["pence", true], up: ["month_pct", false], down: ["month_pct", true] }[sort] || ["pence", false];
+    if (col === "month_pct") query = query.not("month_pct", "is", null);
+    const { data, error, count } = await query.order(col, { ascending }).order("cardmarket_id").range((page - 1) * size, page * size - 1);
+    if (error) { console.error("market cards:", error.message); return null; }
+    return { rows: (data || []).map(shape), total: count || 0 };
+  } catch (err) {
+    console.error("market cards:", err?.message);
+    return null;
+  }
+}
+
+function shape(r) {
+  const n = (v) => (v == null ? null : Number(v));
+  return { id: r.cardmarket_id, q: r.q, name: r.name, number: r.number, set: r.set_name, image: r.image, artist: r.artist,
+    artistSlug: r.artist_slug, lane: r.lane, pence: r.pence, week: n(r.week_pct), month: n(r.month_pct) };
+}
+
+export async function loadRate(db) {
+  const { data } = await db.from("fx_rates").select("rate").eq("pair", "EURGBP").maybeSingle();
+  return Number(data?.rate) || FALLBACK_RATE;
+}
+
+const toPence = (eur, rate) => (Number(eur) > 0 ? Math.round(Number(eur) * rate * 100) : null);
+
+/** One card's guide price and its history, oldest first. */
+export async function loadHistory(id) {
+  const db = createPublicClient();
+  const [now, past, rate] = await Promise.all([
+    db.from("cm_price_latest").select("as_of,avg7,avg30,trend,low").eq("cardmarket_id", id).maybeSingle(),
+    // Newest first with a cap, so a long history loses its oldest end and
+    // never today's.
+    db.from("cm_price_history").select("as_of,avg7").eq("cardmarket_id", id).order("as_of", { ascending: false }).limit(400),
+    loadRate(db)
+  ]);
+  if (now.error || past.error) throw new Error((now.error || past.error).message);
+  if (!now.data) return null;
+  const points = (past.data || []).reverse().map((r) => ({ date: r.as_of, pence: toPence(r.avg7, rate) })).filter((p) => p.pence);
+  return { asOf: now.data.as_of, pence: toPence(guideEur(now.data), rate), lowPence: toPence(now.data.low, rate), points };
+}
+
+/**
+ * Current figures for a list of cards somebody is keeping.
+ *
+ * Two prices, never blended: what it sells for on eBay UK where a search has
+ * already paid for that answer, and the guide figure everywhere else. The
+ * caller says which one it is showing.
+ */
+export async function loadHoldingsData(ids) {
+  const db = createPublicClient();
+  const [cat, guide, moves, rate] = await Promise.all([
+    selectCatalog((columns) => db.from("card_catalog").select(columns).in("cardmarket_id", ids)),
+    db.from("cm_price_latest").select("cardmarket_id,as_of,avg7,avg30,trend").in("cardmarket_id", ids),
+    db.from("market_cards").select("cardmarket_id,week_pct,month_pct").in("cardmarket_id", ids),
+    loadRate(db)
+  ]);
+  if (cat.error) throw new Error(cat.error.message);
+  const g = new Map((guide.data || []).map((r) => [r.cardmarket_id, r]));
+  // Missing before migration 052: the moves are blank and nothing else is.
+  const m = new Map((moves.data || []).map((r) => [r.cardmarket_id, r]));
+  const cards = (cat.data || []).map((row) => ({ ...cardFromRow(row) })).map((c) => ({ ...c, q: queryForCard(c) }));
+
+  const sold = new Map();
+  try {
+    const service = createServiceClient();
+    const since = new Date(Date.now() - 35 * DAY).toISOString();
+    const keys = new Map(cards.map((c) => [cacheKeyFor(c.q, true, DEFAULT_SOLD_WINDOW), c]));
+    const list = [...keys.keys()];
+    for (let i = 0; i < list.length; i += 20) {
+      const { data } = await service.from("soldcomps_cache").select("cache_key,payload,fetched_at").in("cache_key", list.slice(i, i + 20)).gte("fetched_at", since);
+      for (const row of data || []) {
+        const c = keys.get(row.cache_key);
+        const p = c && priceCard(c, row.payload?.comps || []);
+        if (p && p.pence != null && p.used >= 3) sold.set(c.id, { pence: p.pence, used: p.used, at: row.fetched_at });
+      }
+    }
+  } catch { /* no service key: guide figures only */ }
+
+  const pct = (v) => (v == null ? null : Number(v));
+  return cards.map((c) => ({
+    id: c.id, q: c.q, name: c.name, number: c.number, set: c.set, image: c.image,
+    guidePence: toPence(guideEur(g.get(c.id)), rate), guideAt: g.get(c.id)?.as_of || null,
+    soldPence: sold.get(c.id)?.pence ?? null, soldUsed: sold.get(c.id)?.used ?? 0,
+    week: pct(m.get(c.id)?.week_pct), month: pct(m.get(c.id)?.month_pct)
+  }));
+}
+
+/** Weekly guide prices for a list of cards: { dates, series: { id: [pence|null] } }. */
+export async function loadWeekly(ids, weeks = 16) {
+  const db = createPublicClient();
+  const { data: newest } = await db.from("cm_price_latest").select("as_of").in("cardmarket_id", ids).order("as_of", { ascending: false }).limit(1).maybeSingle();
+  if (!newest) return { dates: [], series: {} };
+  const rate = await loadRate(db);
+  const dates = Array.from({ length: weeks }, (_, i) => new Date(Date.parse(newest.as_of) - (weeks - 1 - i) * 7 * DAY).toISOString().slice(0, 10));
+  const series = Object.fromEntries(ids.map((id) => [id, dates.map(() => null)]));
+  for (let i = 0; i < ids.length; i += 50) {
+    const { data, error } = await db.from("cm_price_history").select("cardmarket_id,as_of,avg7").in("cardmarket_id", ids.slice(i, i + 50)).in("as_of", dates);
+    if (error) throw new Error(error.message);
+    for (const r of data || []) series[r.cardmarket_id][dates.indexOf(r.as_of)] = toPence(r.avg7, rate);
+  }
+  return { dates, series };
+}
+
+/** "1,2,3" → up to `max` whole ids. */
+export function parseIds(text, max = 60) {
+  return [...new Set(String(text || "").split(",").map(Number).filter((n) => Number.isSafeInteger(n) && n > 0))].slice(0, max);
+}
+
+export default { loadSnapshot, loadCards, loadHistory, loadHoldingsData, loadWeekly, parseIds };

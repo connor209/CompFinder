@@ -181,12 +181,12 @@ export default function SearchField({ seeds = [] }) {
 
       {chips.length > 0 && (
         <div style={{ marginTop: 14, display: "flex", flexDirection: "column", gap: 9 }}>
-          <span className="eyebrow">People are checking</span>
+          <span className="eyebrow">Try one</span>
           <div className="pills">
             {chips.map((c) => (
               <button key={c.q || c.name} type="button" className="pill" onClick={() => go(c.q || c.name)}>
                 <b>{c.name}</b>
-                <span>{typeof c.pence === "number" ? gbp(c.pence) : c.price}</span>
+                {typeof c.pence === "number" && <span>{gbp(c.pence)}</span>}
               </button>
             ))}
           </div>

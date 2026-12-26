@@ -201,7 +201,7 @@ export function useCard(query, windowDays = DEFAULT_SOLD_WINDOW, initial = null)
       // fetch. A card handed over by the dropdown reaches it immediately,
       // which is correct — nothing was resolved, so nothing should claim to
       // have been.
-      if (alive) setState({ status: "loading", query, stage: "pricing" });
+      if (alive) setState({ status: "loading", query, stage: "pricing", card: resolved || null });
 
       // BOTH REQUESTS GO OUT AT ONCE, and the price renders on the sold one.
       //

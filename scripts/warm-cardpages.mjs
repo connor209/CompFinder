@@ -144,11 +144,17 @@ let warmed = 0, alreadyCached = 0, failed = 0, spent = 0;
 for (const [i, c] of todo.entries()) {
   let res;
   try {
-    res = await fetch(`${BASE}/api/price`, {
+    const ask = () => fetch(`${BASE}/api/price`, {
       method: "POST",
       headers: auditHeaders(),
       body: JSON.stringify({ query: c.query, sold: true, soldAfterDays: DEFAULT_SOLD_WINDOW })
     });
+    res = await ask();
+    // A 502 is SoldComps having a moment. One more go settles most of them.
+    if (res.status === 502) {
+      await new Promise((r) => setTimeout(r, 4000));
+      res = await ask();
+    }
   } catch (err) {
     failed++;
     console.warn(`  ✗ ${c.query} — ${err.message}`);
@@ -175,4 +181,8 @@ console.log(
   `\nwarmed ${warmed} · already cached ${alreadyCached} · failed ${failed}\n` +
   `about ${spent} SoldComps request(s) spent. Starter plan is 2,000 a month, shared with live visitors.`
 );
-if (failed) process.exitCode = 1;
+// Red means something is wrong, not that three cards of 120 timed out: this
+// was red every week from 28 September while warming 97% of its list, and an
+// alarm that always rings is one nobody hears. A card that failed is still the
+// stalest, so next week's run takes it first.
+if (failed > Math.max(2, todo.length * 0.1)) process.exitCode = 1;

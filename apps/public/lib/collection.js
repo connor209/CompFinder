@@ -1,0 +1,173 @@
+/**
+ * The watchlist and the portfolio, kept on the visitor's own device.
+ *
+ * No account, so nothing here is ever sent anywhere: the pages ask for prices
+ * by card id and say nothing of quantities, costs or whose list it is. The
+ * cost of that is a list on one device, which is why both can be saved to a
+ * file and loaded back.
+ *
+ * Every read drops what it can't use. This is data from older builds, other
+ * people's spreadsheets and hand-edited files as much as from this one.
+ */
+const WATCH = "lc-watch";
+const HOLD = "lc-portfolio";
+export const LIMIT = 500;
+export const CONDITIONS = ["NM", "LP", "MP", "HP", "DMG", "Graded"];
+export const CHANGED = "lc-collection";
+
+const int = (v) => (Number.isFinite(Number(v)) && v !== null && v !== "" ? Math.round(Number(v)) : null);
+const pence = (v) => { const n = int(v); return n != null && n >= 0 && n < 1e9 ? n : null; };
+const text = (v) => (typeof v === "string" || typeof v === "number" ? String(v).slice(0, 160) : null);
+
+function base(r) {
+  const id = int(r?.id);
+  if (!id || id < 1 || !text(r.name)) return null;
+  return { id, q: text(r.q) || text(r.name), name: text(r.name), number: text(r.number), set: text(r.set), image: /^https:\/\//.test(r.image || "") ? r.image : null, added: text(r.added) || today() };
+}
+export const today = (d = new Date()) => d.toISOString().slice(0, 10);
+
+export function cleanWatch(list) {
+  const seen = new Set();
+  return (Array.isArray(list) ? list : []).map((r) => { const b = base(r); return b && { ...b, targetPence: pence(r.targetPence) || null }; })
+    .filter((r) => r && !seen.has(r.id) && seen.add(r.id)).slice(0, LIMIT);
+}
+export function cleanHoldings(list) {
+  return (Array.isArray(list) ? list : []).map((r, i) => {
+    const b = base(r);
+    return b && { ...b, key: text(r.key) || `${b.id}-${i}-${b.added}`, qty: Math.min(9999, Math.max(1, int(r.qty) || 1)),
+      condition: CONDITIONS.includes(r.condition) ? r.condition : "NM", costPence: pence(r.costPence), ownPence: pence(r.ownPence) || null };
+  }).filter(Boolean).slice(0, LIMIT);
+}
+
+function read(key, clean) { try { return clean(JSON.parse(localStorage.getItem(key) || "[]")); } catch { return []; } }
+function write(key, list) {
+  try { localStorage.setItem(key, JSON.stringify(list)); } catch { return false; }
+  window.dispatchEvent(new Event(CHANGED));
+  return true;
+}
+export const readWatch = () => read(WATCH, cleanWatch);
+export const writeWatch = (list) => write(WATCH, cleanWatch(list));
+export const readHoldings = () => read(HOLD, cleanHoldings);
+export const writeHoldings = (list) => write(HOLD, cleanHoldings(list));
+
+/**
+ * What one copy is counted at: your own figure, then what it sells for on
+ * eBay UK, then the guide. The source comes back with it, because those are
+ * three different claims. A slab is never given a raw card's price.
+ */
+export function unitValue(h, live) {
+  if (h.ownPence) return { pence: h.ownPence, from: "own" };
+  if (h.condition === "Graded") return { pence: null, from: "graded" };
+  if (live?.soldPence) return { pence: live.soldPence, from: "sold" };
+  if (live?.guidePence) return { pence: live.guidePence, from: "guide" };
+  return { pence: null, from: "none" };
+}
+
+/** Totals. Gain is only ever over cards carrying both a value and a cost. */
+export function summarise(holdings, live) {
+  const t = { cards: 0, valuePence: 0, costPence: 0, gainPence: 0, costed: 0, unvalued: 0, soldPence: 0, guidePence: 0, ownPence: 0 };
+  let costedCost = 0;
+  for (const h of holdings) {
+    t.cards += h.qty;
+    if (h.costPence != null) t.costPence += h.costPence * h.qty;
+    const v = unitValue(h, live.get(h.id));
+    if (v.pence == null) { t.unvalued += h.qty; continue; }
+    t.valuePence += v.pence * h.qty;
+    t[`${v.from}Pence`] += v.pence * h.qty;
+    if (h.costPence != null) { t.gainPence += (v.pence - h.costPence) * h.qty; t.costed += h.qty; costedCost += h.costPence * h.qty; }
+  }
+  t.gainPct = costedCost ? t.gainPence / costedCost : null;
+  return t;
+}
+
+/** What the cards held now were worth each week, on guide prices only. */
+export function worthOverTime(holdings, weekly) {
+  const rows = holdings.filter((h) => h.condition !== "Graded" && weekly.series[h.id]?.some((v) => v));
+  if (!rows.length) return { points: [], cards: 0 };
+  // A gap is carried from the price before it (or after, at the start), so a
+  // quiet week for one card doesn't look like the collection losing it.
+  const filled = rows.map((h) => {
+    const s = weekly.series[h.id];
+    let last = s.find((v) => v);
+    return s.map((v) => (last = v || last) * h.qty);
+  });
+  return { cards: rows.length, points: weekly.dates.map((date, i) => ({ date, value: filled.reduce((a, f) => a + f[i], 0) })) };
+}
+
+/* ---- files ------------------------------------------------------------- */
+const cell = (v) => {
+  let s = v == null ? "" : String(v);
+  // A name starting with = + - @ would run as a formula in Excel.
+  if (/^[=+\-@\t\r]/.test(s) && !/^-?\d+(\.\d+)?$/.test(s)) s = `'${s}`;
+  return /[",\n\r]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
+};
+const pounds = (p) => (p == null ? "" : (p / 100).toFixed(2));
+export function toCsv(holdings, live = new Map()) {
+  const head = ["Name", "Number", "Set", "Quantity", "Condition", "Cost each", "Your value each", "Value each", "Value from", "Added", "Card ID"];
+  const rows = holdings.map((h) => {
+    const v = unitValue(h, live.get(h.id));
+    return [h.name, h.number, h.set, h.qty, h.condition, pounds(h.costPence), pounds(h.ownPence), pounds(v.pence), v.from, h.added, h.id];
+  });
+  return [head, ...rows].map((r) => r.map(cell).join(",")).join("\r\n");
+}
+
+export function parseCsv(textIn) {
+  const out = [[]];
+  let cur = "", quoted = false;
+  const s = String(textIn).replace(/^\uFEFF/, "");
+  for (let i = 0; i < s.length; i++) {
+    const c = s[i];
+    if (quoted) { if (c === '"') { if (s[i + 1] === '"') { cur += '"'; i++; } else quoted = false; } else cur += c; }
+    else if (c === '"') quoted = true;
+    else if (c === ",") { out[out.length - 1].push(cur); cur = ""; }
+    else if (c === "\n") { out[out.length - 1].push(cur); cur = ""; out.push([]); }
+    else if (c !== "\r") cur += c;
+  }
+  out[out.length - 1].push(cur);
+  return out.filter((r) => r.some((v) => v.trim()));
+}
+
+const COLUMNS = {
+  name: ["name", "productname", "cardname", "card", "product"],
+  number: ["number", "cardnumber", "collectornumber", "no"],
+  set: ["set", "setname", "expansion", "edition"],
+  qty: ["quantity", "qty", "count", "amount"],
+  condition: ["condition", "cardcondition"],
+  cost: ["costeach", "averagecostpaid", "averagecost", "pricepaid", "purchaseprice", "cost", "paid"],
+  own: ["yourvalueeach"],
+  grade: ["grade", "graded"],
+  id: ["cardid"]
+};
+const amount = (v) => { const n = parseFloat(String(v ?? "").replace(/[^0-9.]/g, "")); return Number.isFinite(n) ? Math.round(n * 100) : null; };
+
+export function readCondition(v, grade = "") {
+  const g = String(grade).toLowerCase();
+  if (/\b(psa|cgc|bgs|ace|sgc|tag)\b|\d/.test(g)) return "Graded";
+  const s = String(v || "").toLowerCase();
+  if (/\b(psa|cgc|bgs|ace|graded)\b/.test(s)) return "Graded";
+  if (/damag|dmg|poor/.test(s)) return "DMG";
+  if (/heav|\bhp\b/.test(s)) return "HP";
+  if (/moder|\bmp\b/.test(s)) return "MP";
+  if (/light|\blp\b|excellent/.test(s)) return "LP";
+  return "NM";
+}
+
+/**
+ * A spreadsheet of cards: ours, or anything with a name column. Rows with our
+ * card id come back ready; the rest need matching by name, number and set.
+ */
+export function readCollectionCsv(textIn) {
+  const [head, ...rows] = parseCsv(textIn);
+  const keys = (head || []).map((h) => h.toLowerCase().replace(/[^a-z]/g, ""));
+  const at = Object.fromEntries(Object.entries(COLUMNS).map(([k, names]) => [k, names.map((n) => keys.indexOf(n)).find((i) => i >= 0) ?? -1]));
+  if (at.name < 0) return { error: "That file has no Name column, so we can't tell which cards are in it." };
+  const get = (r, k) => (at[k] >= 0 ? (r[at[k]] || "").trim().replace(/^'(?=[=+\-@])/, "") : "");
+  return {
+    rows: rows.map((r) => ({
+      id: /^\d+$/.test(get(r, "id")) ? Number(get(r, "id")) : null,
+      name: get(r, "name"), number: get(r, "number"), set: get(r, "set"),
+      qty: Math.max(1, int(get(r, "qty")) || 1), condition: readCondition(get(r, "condition"), get(r, "grade")),
+      costPence: get(r, "cost") ? amount(get(r, "cost")) : null, ownPence: get(r, "own") ? amount(get(r, "own")) : null
+    })).filter((r) => r.name)
+  };
+}

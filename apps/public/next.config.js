@@ -18,7 +18,8 @@ const nextConfig = {
   outputFileTracingIncludes: {
     "/launch-image": ["./assets/**"],
     "/card/**": ["./assets/**"],
-    "/set/**": ["./assets/**"]
+    "/set/**": ["./assets/**"],
+    "/post/**": ["./assets/**"]
   }
 };
 

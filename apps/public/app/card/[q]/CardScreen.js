@@ -17,6 +17,8 @@ import { VARIANTS, variantQueryTerms } from "@/lib/variants";
 import TrendChart from "../../TrendChart";
 import { CardArt, Crumb, SearchProgress, gbp } from "../../ui";
 import ShareButton from "../../ShareButton";
+import KeepButtons from "../../KeepButtons";
+import GuidePanel from "./GuidePanel";
 
 function when(iso) {
   const d = new Date(iso);
@@ -60,6 +62,14 @@ export default function CardScreen({ query, days, initial = null, set = null, si
         <Crumb label={query} />
         <div className="screen">
           <SearchProgress stage={state.stage} days={days} />
+          {/* The card is known a second in; the eBay search takes several
+              more. Show what we already hold rather than a bar. */}
+          {state.card?.id && (
+            <>
+              <h2 className="scr-h" style={{ margin: "22px 0 10px" }}>{[state.card.name, state.card.number].filter(Boolean).join(" ")}</h2>
+              <GuidePanel id={state.card.id} early />
+            </>
+          )}
         </div>
       </main>
     );
@@ -212,7 +222,7 @@ function Answer({ query, card, d, set = null, siblings = [], pending, days, setD
   const searchUrl = ebaySearchUrl(card.q || query, { sold: false, customId: tag("buy-see-all") });
 
   return (
-    <main>
+    <main className="cardpage">
       <Crumb
         label={[card.name, card.number].filter(Boolean).join(" ")}
         scope={`🇬🇧 ${days}d`}
@@ -269,6 +279,7 @@ function Answer({ query, card, d, set = null, siblings = [], pending, days, setD
         <p className="disclosure">
           Affiliate link — we get a small cut if you buy. Never changes the price or which listing we show first.
         </p>
+        <KeepButtons card={{ ...card, q: card.q || query }} />
       </div>
 
       <div className="screen tight">
@@ -412,6 +423,8 @@ function Answer({ query, card, d, set = null, siblings = [], pending, days, setD
             />
           </div>
         )}
+
+        {card.id && <GuidePanel id={card.id} />}
 
         <div className="panel pad13" style={{ marginTop: 10 }}>
           <span className="eyebrow">Someone&rsquo;s offering it to you at</span>

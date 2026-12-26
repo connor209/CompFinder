@@ -1,5 +1,6 @@
 import { pricedCards, publishedSets } from "@/lib/card-page";
 import { siteUrl } from "@/lib/indexing";
+import { loadSnapshot } from "@/lib/market/read";
 
 /**
  * Only pages with something on them.
@@ -27,6 +28,15 @@ export default async function sitemap() {
     { url: `${base}/privacy`, lastModified: now, changeFrequency: "yearly", priority: 0.3 },
     { url: `${base}/changelog`, lastModified: now, changeFrequency: "monthly", priority: 0.3 }
   ];
+
+  // Only once there is a snapshot: before that they say "not ready yet".
+  const market = await loadSnapshot();
+  if (market) {
+    for (const path of ["", "/movers", "/vintage", "/mid-era", "/modern", "/sleepers", "/artists"]) {
+      staticPages.push({ url: `${base}/market${path}`, lastModified: new Date(market.asOf), changeFrequency: "daily", priority: 0.9 });
+    }
+    for (const a of market.artists) staticPages.push({ url: `${base}/artist/${a.slug}`, lastModified: new Date(market.asOf), changeFrequency: "weekly", priority: 0.6 });
+  }
 
   let queries = [];
   try {

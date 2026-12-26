@@ -1,5 +1,6 @@
 import "./globals.css";
 import { Archivo, Martian_Mono, IBM_Plex_Mono, IBM_Plex_Sans } from "next/font/google";
+import SiteNav from "./SiteNav";
 import { indexingAllowed } from "@/lib/indexing";
 
 /**
@@ -149,6 +150,7 @@ export default function RootLayout({ children }) {
             painted. Not in a hand-written <head>: the App Router hoists
             metadata and a <head> here renders nothing. */}
         <script dangerouslySetInnerHTML={{ __html: SPLASH_DECIDER }} />
+        <SiteNav />
         <div className="app">{children}</div>
       </body>
     </html>

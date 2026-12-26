@@ -78,7 +78,7 @@ function http({ gapMs, headers, attempts = 4 }) {
  * derivation of one of these URLs is a thing that quietly stops matching what
  * the backfill wrote.
  */
-const TCGDEX_API = "https://api.tcgdex.net/v2/en";
+export const TCGDEX_API = "https://api.tcgdex.net/v2/en";
 const POKEMONTCG_API = "https://api.pokemontcg.io/v2";
 
 /**

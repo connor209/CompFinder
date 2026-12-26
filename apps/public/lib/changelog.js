@@ -25,6 +25,17 @@
  */
 export const CHANGELOG = [
   {
+    date: "2026-12-26",
+    changes: [
+      "There's a Market section. It shows which Pokémon cards rose and fell over the last week and month, split into vintage, mid-era and modern, plus sleepers that have climbed quietly for three months, and every artist's cards. The figures come from Cardmarket's European averages and are rebuilt every morning.",
+      "We leave out price spikes the rest of the data doesn't support, and show you those too. Averages for cheap cards swing wildly on one odd sale, so a card only makes a list if its trend, its newest sales and the copies on sale agree. The ones that failed are at the bottom of the Market page with the reason.",
+      "You can keep a watchlist and a portfolio, with no account. Set the price you'd pay for a card, or add what you own and what it cost. Both lists stay on your own device, so save a copy of your portfolio now and then.",
+      "Every card page now has a longer price chart. It appears while we're still searching eBay, so there's something to look at straight away.",
+      "The prices on the front page's example cards were wrong. They had been typed in by hand months ago and never updated: Umbreon VMAX still said £412 when it was selling for well over £1,000. They're gone.",
+      "The site uses the whole screen on a computer now, instead of one narrow column."
+    ]
+  },
+  {
     date: "2026-08-28",
     changes: [
       "Search for a graded card and you now get a graded price. Put a grade in your search — \"PSA 10 Umbreon VMAX 215/203\" — and until now we quietly threw away every sale of a slab, priced the raw card underneath it instead, and showed you that number as if it were the answer. On a card whose slabs sell for hundreds that could come back as a couple of pounds. Slab sales at the grade you asked for are now what the price is built from, raw copies are excluded, and the page says which. If there aren't enough sales at that grade we say so rather than falling back to the raw card — a wrong price is worse than none. Slabs listed the way the label reads — “PSA GEM MINT 10” rather than “PSA 10” — count too; the first version of this was missing them.",

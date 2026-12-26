@@ -75,7 +75,8 @@ const MIGRATIONS = [
   ["048", "pricing queue (batches priced one at a time under the SoldComps limit)", [["table", "pricing_jobs"], ["table", "pricing_leases"]]],
   ["049", "batch tiles (cover scan and value on each batch)", [["column", "lab_batches", "cover_url"], ["column", "lab_batches", "value_pence"]]],
   ["050", "your rules for a card (Add copies → see sales)", [["table", "card_price_rules"]]],
-  ["051", "who is working on which CardUploader job (CardCropper)", [["table", "work_claims"]]]
+  ["051", "who is working on which CardUploader job (CardCropper)", [["table", "work_claims"]]],
+  ["052", "Last Comp market pages", [["table", "market_snapshots"], ["table", "market_cards"]]]
 ];
 
 /**

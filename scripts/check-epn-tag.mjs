@@ -100,7 +100,9 @@ ok(
   `${SCREEN} builds every customId through cardCustomId (found literal ${literals.join(", ")})`,
   literals.length === 0
 );
-for (const slot of Object.keys(SLOTS)) {
+const watchlist = read("apps/public/app/watchlist/Watchlist.js");
+ok("the watchlist tags its eBay link with watch-row", watchlist.includes('cardCustomId("watch-row"') && !/customId:\s*"/.test(watchlist));
+for (const slot of Object.keys(SLOTS).filter((s) => s !== "watch-row")) {
   ok(`${SCREEN} still uses the ${slot} slot`, screen.includes(`tag("${slot}")`));
 }
 // Every tag() call on the screen names a slot we know about.
