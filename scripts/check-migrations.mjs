@@ -165,6 +165,34 @@ async function games() {
   }
 }
 
+/**
+ * How deep the Cardmarket price history goes, which decides what Last Comp's
+ * market pages can say: a 7- or 30-day change needs a row that old, and a
+ * nightly job that has quietly stopped looks exactly like a quiet market.
+ * Three single-row reads and the source's own status line; counts nothing.
+ */
+async function priceHistory() {
+  const one = async (path) => {
+    const res = await fetch(`${url}/rest/v1/${path}`, { headers: HEAD });
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    return (await res.json())[0] || null;
+  };
+  try {
+    // 574273 is Umbreon VMAX 215 Evolving Skies: priced every day there is one.
+    const card = "cm_price_history?cardmarket_id=eq.574273&select=as_of&limit=1&order=as_of.";
+    const [first, last, src] = await Promise.all([
+      one(`${card}asc`), one(`${card}desc`),
+      one("cm_price_sources?game=eq.pokemon&select=last_as_of,last_run_at,last_rows,last_error")
+    ]);
+    const res = await fetch(`${url}/rest/v1/cm_price_history?cardmarket_id=eq.574273&select=as_of`, { headers: HEAD });
+    const days = res.ok ? (await res.json()).length : "?";
+    return `one chase card has ${days} day(s), ${first?.as_of || "none"} to ${last?.as_of || "none"}; ` +
+      `last pull ${src?.last_as_of || "never"} (${src?.last_rows ?? 0} rows)${src?.last_error ? ` — LAST RUN FAILED: ${src.last_error}` : ""}`;
+  } catch (err) {
+    return `could not read it — ${err?.message || err}`;
+  }
+}
+
 async function main() {
   console.log(`Asking ${url.replace(/^https?:\/\//, "")} what it has.\n`);
   RPCS = await loadRpcs();
@@ -203,6 +231,8 @@ async function main() {
     g === null ? "could not read cm_games" :
     g.includes("yugioh") ? `applied — catalogue holds ${g.length} game(s)` :
     `NOT applied — catalogue holds ${g.length ? g.join(", ") : "nothing"}`}`);
+
+  console.log(`  ··  price history: ${await priceHistory()}`);
 
   console.log("");
 
