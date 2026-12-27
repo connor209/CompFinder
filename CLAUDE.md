@@ -1644,6 +1644,8 @@ history yet.
   once a week still gets a daily history.
 - **260 a day is the ceiling** (`DAILY_LIMIT`), about 8,000 of the plan's
   10,000. A second run the same day only gets what is left of it.
+- **`extra` goes past the 260**, for one-off builds only, and only when somebody
+  types a number into the workflow. The morning run never does.
 - **It asks /api/price with `daily: true`**, which our token alone may use: the
   24-hour cache would otherwise hand a daily job yesterday's answer.
 - **The price kept is `priceCard()`'s**, off the catalogue row, so it is the

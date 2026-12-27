@@ -38,6 +38,15 @@ export function trackedCards(items, builds = []) {
 }
 
 /**
+ * Lookups we chose to spend on top of the day's: one-off builds alone, so a
+ * catch-up can't go on refreshing cards that are already looked after.
+ */
+export function catchUp(cards, state, { now = Date.now(), limit = 0, builds = [] } = {}) {
+  const once = builds.filter((b) => b.repeat === "once" && !b.paused);
+  return dueCards(cards.filter((c) => once.some((b) => inBuild(b, c) && !hasLook(b, state.get(c.id)?.looked_at, now))), state, { now, limit, busy: 0, builds: once });
+}
+
+/**
  * Today's cards: the fastest sellers every day, then what the builds are
  * waiting for, then the dearest of every other set with what is left. Builds
  * take turns, or a big new one would hold up a weekly one for a month.

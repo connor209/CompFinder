@@ -4,7 +4,7 @@
  *   node scripts/check-tracksold.mjs      (or: npm run check)
  */
 import { readFileSync } from "node:fs";
-import { BUSY, DAILY_LIMIT, chooseCards, dueCards, leftToday, readLook, trackedCards } from "./lib/track-sold.mjs";
+import { BUSY, DAILY_LIMIT, catchUp, chooseCards, dueCards, leftToday, readLook, trackedCards } from "./lib/track-sold.mjs";
 import { cleanBuild, costOf, eraOf, hasLook, inBuild, progressOf, rankCards } from "../apps/public/lib/studio/builds.js";
 import { priceCard } from "../apps/public/lib/price.js";
 
@@ -68,6 +68,10 @@ eq("pressing Run again doesn't spend the day twice", [leftToday(st({ 1: [0.1, 1]
   eq("a made-up number of cards takes them all", "per_set" in cleanBuild({ eras: ["sv"], per_set: 7 }, sets), false);
   const pair = rankCards([...Array.from({ length: 9 }, (_, i) => c(i + 1, "2021-01-01", 9000 - i, `o${i}`)), ...Array.from({ length: 9 }, (_, i) => c(i + 11, "2024-01-01", 700 - i, `n${i % 2}`))]);
   eq("builds take turns, so a big one can't hold up a weekly one", dueCards(pair, new Map(), { now: +NOW, limit: 6, builds: [build(), { ...top, id: "t2" }] }).today.map((x) => x.id), [11, 1, 12, 2, 13, 3]);
+
+  eq("a catch-up is one-off builds only, skips what is done, and stops at its number", [
+    catchUp(pair, new Map([[1, { looked_at: ago(1), sales_week: 99 }]]), { now: +NOW, limit: 3, builds: [build(), top] }).today.map((x) => x.id),
+    catchUp(pair, new Map(), { now: +NOW, limit: 9, builds: [build()] }).today], [[2, 3, 4], []]);
 
   // The first build, among as many other cards as the live site has.
   const all = [...Array.from({ length: 917 }, (_, i) => c(i + 1, "2024-01-01", 3000 - i, `n${i % 34}`)), ...Array.from({ length: 3400 }, (_, i) => c(i + 5000, "2005-01-01", 90000 - i, `o${i % 170}`))];

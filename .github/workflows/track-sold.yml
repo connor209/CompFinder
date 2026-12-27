@@ -20,6 +20,10 @@ on:
         description: "How many cards at most (each costs one SoldComps request)"
         type: string
         default: '260'
+      extra:
+        description: "Past the 260: this many more, for one-off price builds only"
+        type: string
+        default: '0'
 
 permissions:
   contents: read
@@ -31,7 +35,7 @@ concurrency:
 jobs:
   track:
     runs-on: ubuntu-latest
-    timeout-minutes: 75
+    timeout-minutes: 350
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-node@v5
@@ -47,10 +51,12 @@ jobs:
           AUDIT_TOKEN: ${{ secrets.AUDIT_TOKEN }}
           PUBLIC_SITE_URL: ${{ vars.PUBLIC_SITE_URL }}
           CARD_LIMIT: ${{ inputs.limit || '260' }}
+          EXTRA: ${{ inputs.extra || '0' }}
           DRY_RUN: ${{ inputs.dry_run }}
         run: |
           set -o pipefail
           args=(--limit "$CARD_LIMIT")
+          [ "$EXTRA" != "0" ] && args+=(--extra "$EXTRA")
           [ "$DRY_RUN" = "true" ] && args+=(--dry-run)
           node scripts/track-sold.mjs "${args[@]}" | tee run.log
       - name: Summary
