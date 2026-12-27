@@ -37,8 +37,8 @@ minutes, **Post what's approved**) posts rows that say approved and are due.
 - **Never twice.** Progress is saved per platform. If Meta never answered the last
   call, that platform is left for a person to look at and isn't retried.
 - Secrets, in GitHub only: `TELEGRAM_BOT_TOKEN`, `TELEGRAM_CHAT_ID`,
-  `META_PAGE_TOKEN` (a Page token made from a long-lived user token doesn't
-  expire). `AUDIT_TOKEN` must be the same there and on Vercel.
+  `META_PAGE_TOKEN` (a system user's token that never expires, given Last Comp's
+  Page and nothing else; a Page's own token works too). `AUDIT_TOKEN` must be the same there and on Vercel.
 - **The Meta app must be in Live mode**, or its posts are only visible to us.
 - Instagram's API can't add a poll to a Story, so the quiz asks in the picture.
 
