@@ -10,11 +10,12 @@
  * looks up tonight's set. Nothing is posted from here. A post that can't be
  * trusted is held with its reason, never filled in with something close.
  */
-import { appendFileSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
+import { appendFileSync, existsSync, mkdirSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { basename, join } from "node:path";
 import { allowedPicture } from "../apps/public/lib/studio/pictures.js";
 import { CONFIG } from "../tools/social/config.mjs";
 import { CAPTIONS, addDays, londonDay, pickDay } from "../tools/social/pick.mjs";
+import { makeVideo } from "../tools/social/video.mjs";
 import { daySet } from "../tools/social/templates.mjs";
 import { setSize } from "./lib/image-sources.mjs";
 import { chunks, makeRest, pool } from "./lib/rest.mjs";
@@ -92,15 +93,18 @@ const each = async (d, f) => {
   const one = (c) => (c ? f(c) : null), many = async (cs) => { const r = []; for (const c of cs) r.push(await f(c)); return r; };
   return { ...d, comp: await one(d.comp), quiz: await one(d.quiz), answer: await one(d.answer), top: d.top && { ...d.top, cards: await many(d.top.cards) }, moves: d.moves && { ...d.moves, up: await many(d.moves.up), down: await many(d.moves.down) } };
 };
+if (!picked.top) picked.held.video = "there is no Top 5 today to make it from";
 picked = await each(picked, withTotal);
 if (picked.comp) picked.captions.comp = CAPTIONS.comp(picked.comp);
 
 const pic = await each(picked, async (c) => ({ ...c, image: pictures.get(c.image) }));
 if (!dry) {
+  // An earlier run's files, by name: --out could be anywhere.
+  if (existsSync(out)) readdirSync(out).filter((f) => /^[1-5]-[\w-]+\.(png|mp4)$/.test(f)).forEach((f) => rmSync(join(out, f)));
   const { render } = await import("../tools/social/render.mjs");
   const { made, held } = await render(daySet(pic), out);
   // One bad picture holds its whole post: half a carousel isn't one.
-  const slotOf = (name) => ({ 1: "comp", 2: "top", 3: "movers", 4: "top" })[name[0]] || (name.endsWith("answer") ? "answer" : "quiz");
+  const slotOf = (name) => ({ 1: "comp", 2: "top", 3: "movers", 4: "video" })[name[0]] || (name.endsWith("answer") ? "answer" : "quiz");
   for (const h of held) {
     const slot = slotOf(h.name);
     picked.held[slot] = `${h.name}: ${h.why.join("; ")}`; delete picked.captions[slot];
@@ -108,15 +112,17 @@ if (!dry) {
   }
   const drawn = made.filter((f) => !picked.held[slotOf(basename(f, ".png"))] || (rmSync(f), false));
   mkdirSync(out, { recursive: true });
+  if (picked.top && !picked.held.video) { const v = makeVideo(out); if (v.why) picked.held.video = v.why; else picked.captions.video = picked.captions.top; }
+  if (picked.held.video) drawn.filter((f) => slotOf(basename(f)) === "video").forEach((f) => rmSync(f, { force: true }));
   writeFileSync(join(out, "captions.txt"), Object.entries(picked.captions).map(([k, v]) => `${k.toUpperCase()}\n${v}\n`).join("\n"));
   writeFileSync(join(out, "day.json"), JSON.stringify(picked, null, 1));
-  console.log(`${drawn.length} pictures in ${out}`);
+  console.log(`${readdirSync(out).filter((f) => /\.(png|mp4)$/.test(f)).length} files in ${out}`);
   if (canSave) { await upsert("social_days", [{ day, payload: picked, made_at: new Date().toISOString() }], "day"); console.log("saved"); }
 }
 
-const pounds = (p) => `£${(p / 100).toFixed(2)}`, NAMES = { comp: "Comp of the Day", top: "Top 5 and its video", movers: "Movers", quiz: "Higher or Lower", answer: "Yesterday's answer" };
+const pounds = (p) => `£${(p / 100).toFixed(2)}`, NAMES = { comp: "Comp of the Day", top: "Top 5", movers: "Movers", video: "Top 5 video", quiz: "Higher or Lower", answer: "Yesterday's answer" };
 const lines = [`# Posts for ${day}`, ""];
-for (const [k, name] of Object.entries(NAMES)) lines.push(picked.held[k] ? `- **${name}: HELD.** ${picked.held[k]}` : `- **${name} (${CONFIG.at[k === "answer" ? "comp" : k]}):** ${picked.captions[k]}`);
+for (const [k, name] of Object.entries(NAMES)) lines.push(picked.held[k] ? `- **${name}: HELD.** ${picked.held[k]}` : `- **${name} (${CONFIG.at[k === "answer" ? "comp" : k]}):** ${picked.captions[k] || "not made on a dry run"}`);
 if (picked.top) lines.push("", `Top 5: ${picked.top.cards.map((c) => `${c.name} ${c.number} ${pounds(c.medianPence)} (${c.sales} sales)`).join(", ")}`);
 if (picked.moves) lines.push("", `Movers: ${[...picked.moves.up, ...picked.moves.down].map((c) => `${c.name} ${c.number} ${pounds(c.wasPence)} to ${pounds(c.nowPence)}`).join(", ")}`);
 if (picked.passedOver.length) lines.push("", ...picked.passedOver.map((w) => `Passed over: ${w}`));

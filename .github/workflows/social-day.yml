@@ -44,6 +44,7 @@ jobs:
           npm ci --no-audit --no-fund
           npm install --no-save --no-audit --no-fund playwright@1.63.0
           npx playwright install --with-deps chromium
+          command -v ffprobe || sudo apt-get install -y -q ffmpeg
       - name: Look up tonight's set
         if: ${{ github.event_name == 'schedule' || inputs.look_up }}
         # A few cards that won't look up is ordinary, and what is missing is held.

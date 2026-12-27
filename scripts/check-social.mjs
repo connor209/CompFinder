@@ -4,7 +4,8 @@
  * that the words keep the house style. No browser: render.mjs does the fitting.
  */
 import assert from "node:assert/strict";
-import { PLACEHOLDER, compOfTheDay, daySet, day, gbp, higherLowerAnswer, move, strip, unfilled } from "../tools/social/templates.mjs";
+import { MAX_SECONDS, MIN_SECONDS, PLAN, faults, makeVideo, seconds } from "../tools/social/video.mjs";
+import { PLACEHOLDER, compOfTheDay, daySet, day, gbp, higherLowerAnswer, move, strip, unfilled, videoCard } from "../tools/social/templates.mjs";
 
 const pic = "data:image/png;base64,AAAA";
 const card = (o = {}) => ({ name: "Umbreon VMAX", set: "Evolving Skies", number: "215/203", image: pic, medianPence: 102519, loPence: 90000, hiPence: 114065, sales: 9, lastPence: 100000, lastDate: "2026-12-06",
@@ -35,4 +36,19 @@ assert.ok(unfilled(higherLowerAnswer(card({ lastPence: 102000 }))).length, "sold
 assert.ok(!daySet(full()).some(([, h]) => /circle back|dearest|—|undefined/.test(h.replace(/<style>.*?<\/style>/gs, ""))));
 assert.ok(unfilled("<p>a — b</p>").length);
 for (const none of [undefined, [], [{ pence: 900, junk: true }]]) assert.ok(unfilled(compOfTheDay(card({ strip: none }))).length, "no counted sales: held, never drawn with example bars");
+
+// The video: 20 to 30 seconds, 5 down to 1, each price held back then shown.
+{
+  const frames = PLAN.map(([f]) => f), drawn = daySet(full()).map(([f]) => f);
+  assert.deepEqual(frames.filter((f) => !drawn.includes(f)), [], "every frame it needs is one that is drawn");
+  assert.deepEqual(drawn.filter((f) => f.startsWith("4-") && !frames.includes(f)), []);
+  assert.ok(seconds() >= MIN_SECONDS && seconds() <= MAX_SECONDS);
+  assert.deepEqual(frames.filter((f) => /number-\d$/.test(f)).map((f) => f.slice(-1)), ["5", "4", "3", "2", "1"]);
+  for (const f of frames.filter((x) => /number-\d$/.test(x))) assert.equal(frames[frames.indexOf(f) - 1], `${f}-hidden`);
+  assert.ok(videoCard(card(), 1, { hidden: true }).match(/visibility:hidden/g).length === 2 && !videoCard(card(), 1).includes("visibility:hidden"), "the price and its sales wait, nothing else");
+  const ok = { streams: [{ codec_type: "video", codec_name: "h264", pix_fmt: "yuv420p", width: 1080, height: 1920 }, { codec_type: "audio" }], format: { duration: String(seconds()) } };
+  assert.deepEqual(faults(ok), []);
+  assert.ok(faults({ ...ok, format: { duration: "12" } }).length && faults({ ...ok, streams: ok.streams.slice(0, 1) }).length && faults(null).length, "a short, silent or unreadable file is held");
+  assert.match(makeVideo("/nowhere-at-all").why, /no frame for/);
+}
 console.log("social: ok");
