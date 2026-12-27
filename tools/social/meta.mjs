@@ -1,5 +1,6 @@
 /**
- * Posting to Instagram and the Facebook Page, with the Page's own token.
+ * Posting to Instagram and the Facebook Page. Takes the Page's own token, or a
+ * system user's, which is swapped for the token of the one Page it was given.
  *
  * Everything up to the last call can be done again safely. The last call can't,
  * so `sending()` is awaited just before it: if we never hear back, that
@@ -8,7 +9,8 @@
 const V = "v27.0", G = `https://graph.facebook.com/${V}`, UP = `https://rupload.facebook.com/video-upload/${V}`;
 export const KIND = { comp: "feed", movers: "feed", top: "feed", video: "reel", quiz: "story", answer: "story" };
 
-export function makeMeta(token, { fetch: get = fetch, sleep = (ms) => new Promise((r) => setTimeout(r, ms)) } = {}) {
+export function makeMeta(given, { fetch: get = fetch, sleep = (ms) => new Promise((r) => setTimeout(r, ms)) } = {}) {
+  let token = given;
   /** Throws with `.said` when Meta answered no, and without it when nobody answered. */
   async function ask(url, { method = "GET", body, headers = {}, scheme = "Bearer" } = {}) {
     const json = body && !(body instanceof Uint8Array);
@@ -25,7 +27,13 @@ export function makeMeta(token, { fetch: get = fetch, sleep = (ms) => new Promis
 
   /** The Page this token is for and the Instagram account linked to it. */
   async function who() {
-    const me = await ask(`${G}/me?fields=id,name,instagram_business_account{id,username}`);
+    const about = "id,name,instagram_business_account{id,username}", all = await ask(`${G}/me/accounts?fields=${about},access_token&limit=50`).catch((err) => { if (err.said) return null; throw err; });
+    // More than one and we'd be choosing whose Page to post on.
+    if (all?.data?.length > 1) throw no(`the key covers ${all.data.length} Pages (${all.data.map((p) => p.name).join(", ")}). Give it Last Comp's Page only`);
+    const mine = all?.data?.[0];
+    if (mine?.access_token) token = mine.access_token;
+    else if (all) throw no("the key hasn't been given a Page");
+    const me = mine || await ask(`${G}/me?fields=${about}`);
     return { page: me.id, pageName: me.name, ig: me.instagram_business_account?.id || null, igName: me.instagram_business_account?.username || null };
   }
 

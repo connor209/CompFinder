@@ -27,6 +27,7 @@ const fake = (over = {}) => {
     const path = url.replace(/^https:\/\/[^/]+\/(v27\.0\/)?/, ""), body = typeof init.body === "string" ? JSON.parse(init.body) : init.body; calls.push({ path, body, init, url });
     for (const [k, v] of Object.entries(over)) if (path.includes(k)) { if (v === "drop") throw new Error("reset"); return new Response(JSON.stringify(v), { status: v.error ? 400 : 200 }); }
     if (path.includes("status_code")) return Response.json({ status_code: "FINISHED" });
+    if (path.startsWith("me/accounts")) return Response.json({ error: { message: "nonexisting field (accounts)" } }, { status: 400 });
     if (path.startsWith("me?")) return Response.json({ id: "P", name: "Last Comp", instagram_business_account: { id: "I", username: "lastcomp" } });
     return Response.json({ id: `c${++n}`, video_id: "v1", post_id: "p1", success: true });
   };
@@ -44,6 +45,12 @@ assert.ok(r.m.calls.filter((c) => c.path === "P/photos").every((c) => c.body.pub
 assert.ok(r.m.calls.every((c) => !c.url.includes("SECRET")), "the token never goes in an address");
 r = await go("quiz", ["a"]); assert.deepEqual(r.m.paths(), ["I/media", "I/media_publish", "P/photos", "P/photo_stories"]); assert.equal(r.m.calls.find((c) => c.path === "I/media").body.media_type, "STORIES");
 r = await go("video", ["https://x.test/v.mp4"]); assert.deepEqual(r.m.paths(), ["I/media", "I/media_publish", "P/video_reels", "video-upload/v27.0/v1", "P/video_reels"]);
+// A system user's key: swapped for its one Page's. Two Pages is a refusal, not a guess.
+const page = (n) => ({ id: `P${n}`, name: `Page ${n}`, access_token: `PAGE${n}`, instagram_business_account: { id: "I", username: "lastcomp" } });
+{ const m = fake({ "me/accounts": { data: [page(1)] } }), w = await m.meta.who(); assert.equal(w.page, "P1"); await sendPost(m.meta, w, { slot: "comp", files: ["a"], caption: "x" }, async () => {});
+  assert.ok(m.calls.slice(1).every((c) => c.init.headers.Authorization === "Bearer PAGE1")); }
+await assert.rejects(fake({ "me/accounts": { data: [page(1), page(2)] } }).meta.who(), /2 Pages \(Page 1, Page 2\)/);
+await assert.rejects(fake({ "me/accounts": { data: [] } }).meta.who(), /hasn't been given a Page/);
 // Turned down: tried again next time, on that platform alone.
 r = await go("comp", ["a"], { "I/media_publish": { error: { message: "too many" } } });
 assert.equal(r.results.instagram, undefined); assert.ok(r.results.facebook.id); assert.match(r.wrong[0], /Instagram: too many/);
