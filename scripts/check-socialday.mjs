@@ -70,6 +70,7 @@ const wizards = [...shelf, ...sets("jungle", "1999-06-16")], sunday = (d) => ton
 assert.deepEqual([sunday("2026-12-27").length, sunday("2026-12-27")[1]], [2, "a"], "the one standing by on a Sunday is modern");
 assert.notEqual(sunday("2026-12-27")[0], sunday("2027-01-03")[0], "and a different vintage set next Sunday");
 assert.notEqual(order([])[0], order([], "2026-12-29")[0], "nothing saved yet: still a different set each day");
+assert.deepEqual(order([past(DAY, "a")]), order([]), "made again on the first day: the same set, not a new one");
 
 /* -- what is looked up at night ------------------------------------------------ */
 const now = Date.parse("2026-12-28T02:00:00Z"), state = (at) => new Map([[1, { looked_at: at }]]);
