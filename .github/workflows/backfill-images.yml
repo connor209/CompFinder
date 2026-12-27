@@ -24,6 +24,10 @@ name: Backfill card images
 on:
   workflow_dispatch:
     inputs:
+      report:
+        description: 'Only list what has no picture, dearest first (writes nothing)'
+        type: boolean
+        default: false
       dry_run:
         description: "Look, don't write (leave ticked for a first run)"
         type: boolean
@@ -86,11 +90,22 @@ jobs:
             exit 1
           fi
 
+      - name: What has no picture
+        if: inputs.report
+        env:
+          NEXT_PUBLIC_SUPABASE_URL: ${{ secrets.NEXT_PUBLIC_SUPABASE_URL }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+        run: |
+          set -o pipefail
+          node scripts/missing-images.mjs | tee missing.log
+          { echo '```'; cat missing.log; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+
       # Inputs arrive as environment variables and go into an argv array, never
       # into the text of a command. Interpolating ${{ inputs.* }} straight into
       # a run block lets whoever fills the form write shell — the set name is a
       # free-text box, and "; curl evil.sh | sh" is a valid thing to type in it.
       - name: Backfill
+        if: ${{ !inputs.report }}
         env:
           NEXT_PUBLIC_SUPABASE_URL: ${{ secrets.NEXT_PUBLIC_SUPABASE_URL }}
           SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
@@ -115,7 +130,7 @@ jobs:
       # raw log is there if it's needed, but the numbers shouldn't require
       # scrolling through one line per set to find.
       - name: Summary
-        if: always()
+        if: ${{ always() && !inputs.report }}
         env:
           DRY_RUN: ${{ inputs.dry_run }}
         run: |
