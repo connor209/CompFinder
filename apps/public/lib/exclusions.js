@@ -24,7 +24,7 @@ export const EXCLUSION_LABELS = {
   pickYourOwn: "“Choose your card” pick-list",
   notACard: "Not a card: custom, proxy or sealed",
   proxy: "Proxy or custom-made",
-  nonUkLocation: "Seller outside the UK",
+  nonUkLocation: "Overseas seller",
   foreignPrint: "Japanese or other non-English print",
   setMismatch: "A different set",
   catalogMismatch: "Different product",

@@ -113,6 +113,7 @@ export async function GET(request, { params }) {
       card,
       marketPence: priced.pence,
       used: priced.used,
+      uk: priced.ukLeads,
       windowDays,
       lastSale: last,
       now: new Date()
@@ -160,6 +161,7 @@ async function renderFromBody(request) {
     used: Number.isFinite(body.used) ? Math.max(0, Math.min(9999, Math.round(body.used))) : 0,
     // Through the same allow-list the page and /api/price use, so the image
     // can't caption itself with a window the site doesn't offer.
+    uk: body.uk === true,
     windowDays: windowFromParam(body.windowDays == null ? undefined : String(body.windowDays)),
     lastSale: body.lastSale && typeof body.lastSale === "object"
       ? { pence: pence(body.lastSale.pence), endedAt: body.lastSale.endedAt }

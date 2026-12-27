@@ -19,11 +19,23 @@ import { UK, splitByMarket } from "./markets.js";
 import { settingsForCard } from "./settings.js";
 
 /**
+ * How many sales by UK sellers it takes for the price to be theirs alone.
+ *
+ * Two thirds of what sells on eBay UK comes from overseas sellers, and a card
+ * can go for a third more there with the postage on. Someone here pricing a
+ * card wants what it sells for here, so five UK sales make the price. Under
+ * five it is one or two buyers' luck, and the pooled figure is the safer one.
+ * Five is also where the page starts saying what most people paid.
+ */
+export const MIN_UK_SALES = 5;
+
+/**
  * `card` is { name, number, set, q } — q being the text the search was run
  * with. `comps` is the raw array from /api/price.
  *
- * Returns the worldwide figure (the headline the audit reports), the
- * chosen-market figure beside it, and enough detail to explain either.
+ * Returns the headline (`pence`, and the `rec` it came from): UK sellers alone
+ * where there are MIN_UK_SALES of them, everyone otherwise. `ukLeads` says
+ * which, and `wide` is always the pooled one, so a page can show both.
  */
 export function priceCard(card, comps = [], { market = UK } = {}) {
   const settings = settingsForCard(card);
@@ -52,26 +64,51 @@ export function priceCard(card, comps = [], { market = UK } = {}) {
     : null;
 
   const used = rec ? rec.included || [] : [];
-  const totals = used.map((c) => c.totalPence);
+  const marketUsed = marketRec ? (marketRec.included || []).length : 0;
+  const ukLeads = marketRec?.rawPence != null && marketUsed >= MIN_UK_SALES;
+  const wide = { rec, pence: rec?.rawPence ?? null, used: used.length };
+
+  // Every sale that isn't in the headline, each with the reason. When UK
+  // sellers lead, a good sale from abroad is left out for being from abroad
+  // and nothing else, and it has to be counted or the workings don't add up.
+  let excludedComps = rec ? rec.excluded || [] : [];
+  if (ukLeads) {
+    const abroad = rest.length
+      ? CompFinderPricing.recommend(rest, settings, tokens, "sold", card.number, card.set)
+      : null;
+    excludedComps = [
+      ...(marketRec.excluded || []),
+      ...((abroad && abroad.excluded) || []),
+      ...((abroad && abroad.included) || []).map((c) => ({ ...c, exclusionReason: "nonUkLocation" }))
+    ];
+  }
+  const lead = ukLeads ? marketRec : rec;
+  const leadUsed = lead ? lead.included || [] : [];
+  const totals = leadUsed.map((c) => c.totalPence);
 
   return {
-    rec,
+    rec: lead,
     marketRec,
+    ukLeads,
+    wide,
+    ukComps: chosen,
+    allComps: all,
     // rawPence ONLY. finalPence is a recommended LISTING price — floored at
     // £2.49 and rounded up a 50p charm ladder — which belongs to the business
     // app, where a listing floor is exactly right. This page answers "what is
     // this worth", and the ladder was quietly adding up to 30% on cheap cards:
     // against the Pulse best sellers, a third of which trade under £5, it put
     // our median at 1.11x their market price where the honest figure is 1.03x.
-    pence: rec?.rawPence ?? null,
+    pence: lead?.rawPence ?? null,
     marketPence: marketRec?.rawPence ?? null,
-    used: used.length,
-    marketUsed: marketRec ? (marketRec.included || []).length : 0,
+    used: leadUsed.length,
+    marketUsed,
     viaName,
     lo: totals.length ? Math.min(...totals) : null,
     hi: totals.length ? Math.max(...totals) : null,
-    excluded: rec ? (rec.excluded || []).length : 0
+    excludedComps,
+    excluded: excludedComps.length
   };
 }
 
-export default { priceCard };
+export default { priceCard, MIN_UK_SALES };

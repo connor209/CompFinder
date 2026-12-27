@@ -74,7 +74,7 @@ export default function Workings({ query, days }) {
       <Crumb back={backToCard} label={label} />
       <PageHead title="Every sale we counted">
           {spell(counted.length)} eBay UK sale{counted.length === 1 ? "" : "s"} in the last {days} days,
-          newest first. The last comp is the one at the top.
+          {d.ukLeads ? " all from UK sellers," : ""} newest first. The last comp is the one at the top.
       </PageHead>
       <div className="sheet narrow"><div className="screen">
 
@@ -98,8 +98,8 @@ export default function Workings({ query, days }) {
           <>
             <h3 className="sub-h">And what we threw out</h3>
             <p className="body" style={{ marginTop: 8 }}>
-              {spell(d.excludedCount)} more sale{d.excludedCount === 1 ? "" : "s"} matched the name and number
-              but not the card you have.
+              {spell(d.excludedCount)} more sale{d.excludedCount === 1 ? "" : "s"} came up in the search
+              but didn&rsquo;t count towards the price.
             </p>
             <div className="rows">
               {d.exclusions.map((x) => (

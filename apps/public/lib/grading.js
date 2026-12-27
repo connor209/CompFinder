@@ -12,6 +12,7 @@
  */
 import CompFinderPricing from "@compfinder/core/pricing.js";
 import { netPence } from "./verdict.js";
+import { conditionBands } from "./condition.js";
 import { money } from "./market/format.js";
 
 /** Fewest sales before a grade, or the raw card, gets a figure. The engine's own bar for pricing a slab. */
@@ -52,6 +53,23 @@ export function slabTiers(comps, settings, tokens, number) {
       { graded: true, ...g }, settings.subjectStamp, settings.subjectReverse);
   });
   return CompFinderPricing.gradedBreakdown(real, settings, tokens);
+}
+
+/**
+ * The two sides of the comparison, always from the same sellers. A UK raw
+ * price against a slab price full of overseas sales would call the difference
+ * between two countries a reason to grade. So it is UK against UK when some
+ * grade has enough UK sales to answer, and everyone against everyone if not.
+ */
+export function gradingSides(priced, card, settings, tokens) {
+  const uk = priced.ukLeads ? slabTiers(priced.ukComps, settings, tokens, card.number) : [];
+  const ukOnly = uk.some((t) => t.count >= MIN_SALES);
+  const from = ukOnly ? { rec: priced.rec, pence: priced.pence, used: priced.used } : priced.wide;
+  const bands = conditionBands((from.rec && from.rec.included) || [], settings, tokens, card.number, card.set);
+  return {
+    tiers: ukOnly ? uk : slabTiers(priced.allComps, settings, tokens, card.number),
+    raw: { ...rawSide({ bands, pence: from.pence, used: from.used, viaName: priced.viaName }), uk: ukOnly }
+  };
 }
 
 /** The raw side: near mint where sellers said so often enough, since nobody grades a played copy. */

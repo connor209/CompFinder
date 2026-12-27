@@ -63,6 +63,7 @@ export default function GradingPanel({ d, days }) {
           {a.thin.length > 0 && <p className="micro">Fewer than {MIN_SALES} sales, so no figure: {a.thin.map((t) => `${t.label} (${t.count})`).join(", ")}.</p>}
 
           {a.odd.length > 0 && <p className="micro">Left out: {a.odd.map((t) => `${t.label} (${t.count} sales at ${money(t.medianPence)})`).join(", ")}. The prices don&rsquo;t fall in line with the grades around {a.odd.length > 1 ? "them" : "it"}, so they&rsquo;re a few odd sales.</p>}
+          {d.ukLeads && !d.rawSide.uk && <p className="micro">Too few slabs sold from the UK, so both sides here count overseas sellers. That&rsquo;s why the raw price isn&rsquo;t the one at the top.</p>}
           {!d.rawSide.nm && <p className="micro">The raw price covers copies in every condition. One good enough to grade would usually sell for more than that raw, so the real gap is smaller.</p>}
 
           <div className="costs">

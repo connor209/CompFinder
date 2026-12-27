@@ -14,7 +14,7 @@ import { variantsPresent } from "./variants.js";
 import { caveatsFor } from "./caveats.js";
 import { safeListings } from "./listings.js";
 import { foreignCount } from "./settings.js";
-import { rawSide, slabTiers } from "./grading.js";
+import { gradingSides } from "./grading.js";
 import { challengeAvailable, ensurePass, lastChallengeFailure } from "./turnstile-client.js";
 import { DEFAULT_SOLD_WINDOW, deriveWindow } from "./windows.js";
 // Defined in card-query.js, not here: the sitemap, the card page and the
@@ -308,8 +308,10 @@ export function derive(card, searchText, soldRes, liveRes, windowDays = DEFAULT_
   );
   const liveUkCount = splitByMarket(liveGuarded, UK).chosen.length;
 
+  // How often the card sells is about every sale on eBay UK, wherever the
+  // seller is, so it doesn't narrow when the price does.
   const liquidity = assessLiquidity({
-    used,
+    used: (priced.wide.rec && priced.wide.rec.included) || [],
     response: soldRes,
     comps,
     activeCount: (liveRes.comps || []).length ? liveUkCount : null,
@@ -348,18 +350,7 @@ export function derive(card, searchText, soldRes, liveRes, windowDays = DEFAULT_
     condition: c.condition && c.condition !== "Unknown" ? c.condition : null
   }));
 
-  // The rest of the market, beside the UK figure. Both are real answers to
-  // "what's it worth" and they routinely differ by a third — showing only one
-  // hides the fact that there IS a difference.
-  const { chosen: ukComps, rest: restComps } = splitByMarket(
-    dropWrongNumerator(dropWrongSetTotal(comps, card.number), card.number), UK
-  );
-  const ukRec = ukComps.length
-    ? CompFinderPricing.recommend(ukComps, settings, tokens, "sold", card.number, card.set)
-    : null;
-  const restRec = restComps.length
-    ? CompFinderPricing.recommend(restComps, settings, tokens, "sold", card.number, card.set)
-    : null;
+  const sides = gradingSides(priced, card, settings, tokens);
 
   // Two condition figures, but only where the comps can support them. On a
   // vintage card the gap is the whole story — Meganium ex EX Unseen Forces is
@@ -380,10 +371,14 @@ export function derive(card, searchText, soldRes, liveRes, windowDays = DEFAULT_
 
   const base = {
     marketPence: priced.pence,
-    ukPence: ukRec ? ukRec.rawPence : null,
-    marketUsed: ukRec ? (ukRec.included || []).length : 0,
-    restPence: restRec ? restRec.rawPence : null,
-    restUsed: restRec ? (restRec.included || []).length : 0,
+    // Whose sales that is: UK sellers alone once enough of them sold (MIN_UK_SALES),
+    // everyone otherwise. The other figure is shown beside it, because
+    // they routinely differ by a third and hiding that helps nobody.
+    ukLeads: priced.ukLeads,
+    ukPence: priced.marketPence,
+    marketUsed: priced.marketUsed,
+    widePence: priced.wide.pence,
+    wideUsed: priced.wide.used,
     bands,
     gradedTiers: rec ? (rec.graded || []).length : 0,
     // The search asked about a SLAB, so the answer is about a slab: raw copies
@@ -405,22 +400,22 @@ export function derive(card, searchText, soldRes, liveRes, windowDays = DEFAULT_
     listingFloorPence: safe.floorPence,
     liquidity,
     confidence,
-    exclusions: groupExclusions((rec && rec.excluded) || []),
+    exclusions: groupExclusions(priced.excludedComps),
     // The same sales, dated, for the crosses under the chart.
-    leftOut: ((rec && rec.excluded) || []).map((c) => ({
+    leftOut: priced.excludedComps.map((c) => ({
       pence: c.totalPence ?? c.itemPricePence,
       t: c._source && c._source.endedAt ? new Date(c._source.endedAt).getTime() : 0,
       why: shortLabel(c.exclusionReason)
     })).filter((x) => x.t),
-    excludedCount: rec ? (rec.excluded || []).length : 0,
+    excludedCount: priced.excluded,
     viaName: priced.viaName,
     lo: priced.lo,
     hi: priced.hi,
     windowDays,
     // Judged the way this page would judge them if the slab were the card asked
     // about, so the strip and "Is it worth grading?" quote one set of figures.
-    graded: slabTiers([...ukComps, ...restComps], settings, tokens, card.number),
-    rawSide: rawSide({ bands, pence: priced.pence, used: used.length, viaName: priced.viaName }),
+    graded: sides.tiers,
+    rawSide: sides.raw,
     // The most recent sale that actually counted. The product is named after
     // it, and until now it only appeared on the workings screen. sales is
     // already newest-first, so this is the head of it and never a second sort.

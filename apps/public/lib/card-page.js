@@ -26,11 +26,9 @@ import { stripAsk } from "./grade-ask.js";
 import { cacheKeyFor } from "./cache-key.js";
 import { DEFAULT_SOLD_WINDOW, deriveWindow } from "./windows.js";
 import { priceCard } from "./price.js";
-import { boardRow, rawSide, slabTiers } from "./grading.js";
-import { conditionBands } from "./condition.js";
+import { boardRow, gradingSides } from "./grading.js";
 import { settingsForCard } from "./settings.js";
-import { buildCompTokens, dropWrongNumerator, dropWrongSetTotal } from "./tokens.js";
-import { UK, splitByMarket } from "./markets.js";
+import { buildCompTokens } from "./tokens.js";
 import PUBLISHED from "./published-cards.js";
 
 /**
@@ -379,7 +377,7 @@ export async function loadAllSets({ windowDays = DEFAULT_SOLD_WINDOW, maxAgeDays
         const priced = priceCard(subject, comps);
         if (priced?.pence == null) continue;
         const t0 = Date.now();
-        const graded = gradingMs < 4000 ? gradingRow(subject, comps, priced) : null;
+        const graded = gradingMs < 4000 ? gradingRow(subject, priced) : null;
         gradingMs += Date.now() - t0;
         if (graded) grading.push({ ...graded, id: entry.id, q: entry.q, name: card.name, number: card.number, set: entry.set, image: card.image, asOf: String(row.fetched_at || "").slice(0, 10) });
         const set = bySlug.get(entry.slug);
@@ -408,15 +406,11 @@ export async function loadAllSets({ windowDays = DEFAULT_SOLD_WINDOW, maxAgeDays
 }
 
 /** One card for /grading, compared by the same rules as its own page. */
-function gradingRow(card, comps, priced) {
+function gradingRow(card, priced) {
   const settings = settingsForCard(card);
   const tokens = buildCompTokens({ name: card.name, number: card.number }, card.q);
-  const guarded = dropWrongNumerator(dropWrongSetTotal(comps, card.number), card.number);
-  const { chosen, rest } = splitByMarket(guarded, UK);
-  const tiers = slabTiers([...chosen, ...rest], settings, tokens, card.number);
-  if (!tiers.length) return null;
-  const bands = conditionBands(priced.rec?.included || [], settings, tokens, card.number, card.set);
-  return boardRow({ raw: rawSide({ bands, pence: priced.pence, used: priced.used, viaName: priced.viaName }), tiers });
+  const { raw, tiers } = gradingSides(priced, card, settings, tokens);
+  return tiers.length ? boardRow({ raw, tiers }) : null;
 }
 
 /**

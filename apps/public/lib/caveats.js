@@ -83,10 +83,10 @@ export function caveatsFor({ rec, derived, card }) {
       tone: "info",
       text: "No UK-seller sales in the window, so this is priced from the wider market."
     });
-  } else if (derived.marketUsed > 0 && derived.marketUsed < 3 && used.length > derived.marketUsed) {
+  } else if (derived.marketUsed > 0 && !derived.ukLeads && used.length > derived.marketUsed) {
     out.push({
       tone: "info",
-      text: `Only ${derived.marketUsed} of these ${used.length} sales came from UK sellers.`
+      text: `Only ${derived.marketUsed} of these ${used.length} sales came from UK sellers, so the price counts overseas sellers too.`
     });
   }
 

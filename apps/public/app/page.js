@@ -22,7 +22,7 @@ export const revalidate = 600;
 
 const POINTS = [
   ["A name and number will do", "The number is at the bottom of the card. We look up the set for you."],
-  ["Junk left out", "Slabs, bundles, overseas sellers and damaged cards don’t count towards a price."],
+  ["Junk left out", "Slabs, bundles, fakes and damaged cards don’t count towards a price."],
   ["Every sale on show", "See each one we counted, and each one we didn’t, with the reason."],
   ["Moves you can believe", "A spike only counts if the rest of the numbers agree with it."]
 ];

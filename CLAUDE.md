@@ -476,6 +476,11 @@ stream` (the relay, only while streaming).
   Studio route asks for the password and an unset one lets nobody in, and the
   page a post leads to says its eBay links are affiliate links.
 
+- `scripts/check-ukprice.mjs` — whose sales Last Comp's price is made of: UK
+  sellers alone from five counted UK sales, everyone under that; that every
+  sale is counted or left out exactly once ("Overseas seller"), and that
+  grading never sets a UK raw price against worldwide slabs.
+
 - `scripts/check-grading.mjs` — "Is it worth grading?" on Last Comp's card
   pages and `/grading`: the sums as a table, the headline, everything it must
   refuse to say (a grade or a raw price on under three sales, a gap between
@@ -1484,6 +1489,23 @@ or with no snapshot, each says the figures aren't ready; none errors.
   image still has none.
 - **Emails or push with an eBay link need eBay Partner Network's written
   approval first.** Link to the card page instead.
+
+## The price is the UK's, where five UK sales say so (2026-12-27)
+
+Decided 2026-12-27, Last Comp only; core and the app are untouched. A saved
+Umbreon VMAX read £1,422 with every seller in it and £1,025 from UK ones.
+`priceCard()` leads with UK sellers from `MIN_UK_SALES` (5) counted sales and
+with everyone under that, and every page, set total, share picture and
+wishlist figure takes `pence`, so none can disagree.
+
+- **`rec`, `used`, the chart, the workings and the confidence are the lead's.**
+  `wide` is always the pooled figure, shown beside the price.
+- **An overseas sale is left out by name** (`excludedComps`,
+  `nonUkLocation`), so counted plus left out is still every sale.
+- **How fast a card sells still counts everyone**: it is about eBay UK, not
+  about sellers.
+- **Grading compares the same sellers on both sides** (`gradingSides()`), so
+  its raw figure can be the pooled one, and it says so.
 
 ## Every card of one Pokémon (2026-12-27)
 

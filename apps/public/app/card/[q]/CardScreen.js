@@ -188,6 +188,7 @@ function Answer({ query, card, d, set = null, siblings = [], pokemon = [], pendi
     card: { name: card.name, set: card.set, number: card.number, image: card.image },
     marketPence: d.marketPence,
     used: d.used,
+    uk: d.ukLeads,
     windowDays: days,
     lastSale: d.sales && d.sales[0]
       ? { pence: d.sales[0].pence, endedAt: d.sales[0].endedAt }
@@ -291,15 +292,18 @@ function Answer({ query, card, d, set = null, siblings = [], pokemon = [], pendi
           {d.marketPence != null ? (
             <div className="price">
               <div>
-                <p className="price-l">{d.subjectGrade ? "This slab usually sells for" : "Usually sells for"}</p>
+                <p className="price-l">{d.subjectGrade ? "This slab usually sells for" : "Usually sells for"}{d.ukLeads && " in the UK"}</p>
                 <b className="block">{gbp(d.marketPence)}</b>
               </div>
               <div className="price-r">
                 {move && Math.abs(move.pct) >= 0.01 && <p><Pct value={move.pct} /> in 30 days, from {money(move.was)}</p>}
-                <p><b>{d.used}</b> sale{d.used === 1 ? "" : "s"} counted{d.excludedCount > 0 && <>, <b>{d.excludedCount}</b> left out</>}</p>
+                <p><b>{d.used}</b> {d.ukLeads && "UK "}sale{d.used === 1 ? "" : "s"} counted{d.excludedCount > 0 && <>, <b>{d.excludedCount}</b> left out</>}</p>
                 {paid && <p>Most people paid <b>{money(paid.lo)} to {money(paid.hi)}</b></p>}
-                {d.restPence != null && d.marketUsed > 0 && (
-                  <p>UK <b>{gbp(d.ukPence)}</b>, rest of the market <b>{gbp(d.restPence)}</b>{premiumLine(d.ukPence, d.restPence)}</p>
+                {d.ukLeads && d.wideUsed > d.used && d.widePence != null && (
+                  <p>With overseas sellers too, <b>{gbp(d.widePence)}</b> from {d.wideUsed} sales</p>
+                )}
+                {!d.ukLeads && d.ukPence != null && d.used > d.marketUsed && (
+                  <p>UK sellers alone, <b>{gbp(d.ukPence)}</b> from {d.marketUsed} sale{d.marketUsed === 1 ? "" : "s"}</p>
                 )}
               </div>
             </div>
@@ -319,6 +323,7 @@ function Answer({ query, card, d, set = null, siblings = [], pokemon = [], pendi
               <p className="micro">
                 {d.bands && <>Condition only counts sellers who stated one. </>}
                 {d.graded.length > 0 && !d.subjectGrade && "Slabs are a different market, and none of them are in the price above."}
+                {d.graded.length > 0 && d.ukLeads && !d.rawSide.uk && " Too few sold from the UK, so slab prices count overseas sellers too."}
               </p>
             </section>
           )}
@@ -428,14 +433,6 @@ function Answer({ query, card, d, set = null, siblings = [], pokemon = [], pendi
       </div>
     </div></main>
   );
-}
-
-/** UK against the rest, when the gap is big enough to be worth a sentence. */
-function premiumLine(ukPence, restPence) {
-  if (!ukPence || !restPence) return null;
-  const diff = ukPence / restPence - 1;
-  if (Math.abs(diff) < 0.05) return ". About the same.";
-  return `. The UK is ${Math.abs(Math.round(diff * 100))}% ${diff > 0 ? "higher" : "lower"}.`;
 }
 
 /** "~2 a week on eBay UK", or the honest version when there's nothing to rate. */

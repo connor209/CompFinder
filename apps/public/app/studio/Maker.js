@@ -133,7 +133,7 @@ export default function Maker({ facets, eras, ideas, open, fromTray }) {
       try {
         const res = await price(x.q, true, DEFAULT_SOLD_WINDOW);
         const r = priceCard({ name: x.name, number: x.number, set: x.set, q: x.q }, res.comps || []);
-        const ten = (r.rec?.graded || []).find((g) => g.label === "PSA 10");
+        const ten = (r.wide.rec?.graded || []).find((g) => g.label === "PSA 10");
         edit(x.id, { looked: "both", at: new Date().toISOString().slice(0, 10), sold: r.marketPence || null, sales: r.marketUsed || null, psa10: ten?.medianPence || null, salesPsa10: ten?.count || null });
       } catch (err) { setSaid(`Stopped at ${x.name}: ${err.message}`); break; }
     }
