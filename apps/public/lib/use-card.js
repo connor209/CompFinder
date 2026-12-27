@@ -14,6 +14,7 @@ import { variantsPresent } from "./variants.js";
 import { caveatsFor } from "./caveats.js";
 import { safeListings } from "./listings.js";
 import { foreignCount } from "./settings.js";
+import { rawSide, slabTiers } from "./grading.js";
 import { challengeAvailable, ensurePass, lastChallengeFailure } from "./turnstile-client.js";
 import { DEFAULT_SOLD_WINDOW, deriveWindow } from "./windows.js";
 // Defined in card-query.js, not here: the sitemap, the card page and the
@@ -416,7 +417,10 @@ export function derive(card, searchText, soldRes, liveRes, windowDays = DEFAULT_
     lo: priced.lo,
     hi: priced.hi,
     windowDays,
-    graded: rec ? rec.graded || [] : [],
+    // Judged the way this page would judge them if the slab were the card asked
+    // about, so the strip and "Is it worth grading?" quote one set of figures.
+    graded: slabTiers([...ukComps, ...restComps], settings, tokens, card.number),
+    rawSide: rawSide({ bands, pence: priced.pence, used: used.length, viaName: priced.viaName }),
     // The most recent sale that actually counted. The product is named after
     // it, and until now it only appeared on the workings screen. sales is
     // already newest-first, so this is the head of it and never a second sort.

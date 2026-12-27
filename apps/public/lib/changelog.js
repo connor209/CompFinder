@@ -27,6 +27,8 @@ export const CHANGELOG = [
   {
     date: "2026-12-27",
     changes: [
+      "Card pages now answer \"is it worth grading?\". It takes what raw copies and slabs have really sold for, takes off eBay's cut and what grading costs you, and tells you the lowest grade where you'd come out ahead. If a grade has fewer than three sales we say we can't tell. There's a list of the biggest gaps under Market.",
+      "Slab prices on card pages are stricter. Japanese copies, proxies and other printings in a graded case used to slip in, and now they're left out like they are for raw cards.",
       "Sealed Pokémon now has its own section: booster boxes, Elite Trainer Boxes, tins and packs, with pictures and what they go for.",
       "So do Japanese cards, listed under their English names. Prices for both are European averages, and every page says so. The UK sold prices are still for English cards only.",
       "Seen one of our price lists on social media? The address on the picture brings you to the same list with today's prices on it."

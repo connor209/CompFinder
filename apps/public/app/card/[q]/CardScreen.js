@@ -20,6 +20,7 @@ import { TrayButton } from "../../PostTray";
 import KeepButtons from "../../KeepButtons";
 import GuidePanel from "./GuidePanel";
 import SalesChart from "./SalesChart";
+import GradingPanel from "./GradingPanel";
 import { Note, PageHead } from "../../Brand";
 import { Pct } from "../../Pct";
 import { money } from "@/lib/market/format";
@@ -262,7 +263,6 @@ function Answer({ query, card, d, set = null, siblings = [], pending, days, setD
                 : <>Type what they&rsquo;re asking and we&rsquo;ll tell you how it compares.</>}
             </p>
           </section>
-          <Grading d={d} />
           {d.marketPence != null && (
             <section>
               <h2>Send the price to someone</h2>
@@ -351,6 +351,8 @@ function Answer({ query, card, d, set = null, siblings = [], pending, days, setD
             </section>
           </div>
 
+          <GradingPanel d={d} days={days} />
+
           {d.listings.length > 0 && (
             <section>
               <h2>Cheapest for sale now</h2>
@@ -422,28 +424,6 @@ function Answer({ query, card, d, set = null, siblings = [], pending, days, setD
         </div>
       </div>
     </div></main>
-  );
-}
-
-/**
- * What a slab of it goes for over a raw one. Only from two sales up at that
- * grade, only for PSA (the one with sales on most cards), and never for a
- * search that was already about a slab.
- */
-function Grading({ d }) {
-  const raw = d.bands ? d.bands.nmPence : d.marketPence;
-  if (d.subjectGrade || raw == null) return null;
-  const rows = [10, 9].map((n) => d.graded.find((g) => g.company === "PSA" && Number(g.grade) === n && g.count >= 2)).filter(Boolean);
-  if (!rows.length) return null;
-  return (
-    <section>
-      <h2>Worth grading?</h2>
-      {rows.map((g) => {
-        const more = g.medianPence - raw;
-        return <div className="ln" key={g.key}><span>If it gets a {g.label}</span><b className="pct" data-tone={more > 0 ? "up" : "down"}>{money(Math.abs(more))} {more > 0 ? "more" : "less"}</b></div>;
-      })}
-      <p className="micro">Against {d.bands ? "a near mint raw copy" : "the price here"}, before the grading fee.</p>
-    </section>
   );
 }
 

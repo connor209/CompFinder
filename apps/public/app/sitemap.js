@@ -2,6 +2,8 @@ import { pricedCards, publishedSets } from "@/lib/card-page";
 import { siteUrl } from "@/lib/indexing";
 import { loadSnapshot } from "@/lib/market/read";
 import { loadItems } from "@/lib/market/items";
+import { gradingBoard } from "@/lib/grading";
+import { cachedAllSets } from "./sets/cached-sets";
 
 /**
  * Only pages with something on them.
@@ -43,6 +45,11 @@ export default async function sitemap() {
     const newest = (await loadItems({ ...where, size: 1 }))?.rows[0];
     if (newest) staticPages.push({ url: `${base}${path}`, lastModified: new Date(newest.asOf), changeFrequency: "daily", priority: 0.8 });
   }
+
+  // Only while there are enough cards on it to be a page. It carries its own
+  // noindex the rest of the time, off the same function.
+  const grading = gradingBoard(await cachedAllSets().catch(() => null));
+  if (grading.ready) staticPages.push({ url: `${base}/grading`, lastModified: new Date(grading.to || now), changeFrequency: "weekly", priority: 0.8 });
 
   let queries = [];
   try {

@@ -72,6 +72,10 @@ export default function PrivacyPage() {
             data removes both lists, so save a copy from the collection page if you want one.
           </li>
           <li>
+            <b>What grading costs you.</b> If you change the grading cost or postage on a card page, both figures are
+            kept in your own browser so you don&rsquo;t have to type them again. They are never sent to us.
+          </li>
+          <li>
             <b>A spreadsheet you load into your collection.</b> It is read in your browser and never uploaded. Card names
             in it are looked up in our catalogue one at a time, the same as typing them into the search box.
           </li>

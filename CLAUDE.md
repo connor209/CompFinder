@@ -468,6 +468,12 @@ stream` (the relay, only while streaming).
   Studio route asks for the password and an unset one lets nobody in, and the
   page a post leads to says its eBay links are affiliate links.
 
+- `scripts/check-grading.mjs` — "Is it worth grading?" on Last Comp's card
+  pages and `/grading`: the sums as a table, the headline, everything it must
+  refuse to say (a grade or a raw price on under three sales, a gap between
+  grades, a worse grade dearer than a better one, a blank cost read as free),
+  and greps that it makes no request, types out no fee and gives no odds.
+
 Every case in the first two is a real expansion code or a real sold-listing title. The
 false-positive cases matter more than the true ones: each is something a draft
 rule wrongly excluded, kept so a later "obvious" widening of a pattern fails
@@ -1503,6 +1509,34 @@ cards or sealed. It is ours, behind `STUDIO_PASSWORD` on `compfinder-public`
   device and shown only once signed in.
 - UK sold and PSA 10 lookups go through `/api/price` one card at a time on a
   press, and share its cache. Fifteen cold cards is fifteen of the month's 2,000.
+
+## Is it worth grading? (Last Comp, 2026-12-27)
+
+`apps/public/lib/grading.js` owns it, for the card page
+(`app/card/[q]/GradingPanel.js`) and the `/grading` list. It compares selling
+raw now with selling a slab, both through `netPence()` in `lib/verdict.js`,
+less the visitor's own grading cost and postage. No request of its own, ever.
+
+- **Never a chance of a grade.** Sales can't say, so nothing does.
+- **Three sales or no figure**, for a grade and for the raw card
+  (`gradedMinComps`), and the gap is said out loud. "You need a PSA 10" is
+  only printed when the 9 is priced too; under a tenth of the raw price is
+  "only just pays".
+- **A worse grade that sold for more than a better one loses its figure**
+  (`inOrder()`), or the thinner of the pair does: a real Umbreon VMAX had seven
+  PSA 8s dearer than twenty-three PSA 9s, and the first draft said an 8 pays.
+- **Companies are kept apart here**, unlike the engine: the visitor pays one
+  of them, and their prices differ.
+- **Slab sales go through `slabTiers()`**, which judges each as if that slab
+  were the card. Core's `gradedBreakdown()` only checks the name, so Japanese,
+  proxy and other-number slabs got in. The Studio still reads core's.
+- **The starting cost is ACE's published £18 (Basic), called an example.**
+  PSA's UK price and insured postage could not be confirmed, so postage starts
+  blank and the answer says "before any postage". Recheck `EXAMPLE_FEE` now
+  and then; it carries the date it was read.
+- **`/grading` rides on `loadAllSets()`**, the hourly cache read `/sets`
+  already makes. Under `MIN_BOARD` cards it says so, is noindex and leaves the
+  sitemap. How many of the 455 qualify on live data has not been measured.
 
 ## The copy on the shelf is only the same card if it is the same printing
 

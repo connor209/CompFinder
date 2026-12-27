@@ -255,6 +255,16 @@ a.ln:hover > :first-child, a.ln:hover .title { text-decoration:underline; }
 .verdict[data-tone="good"] { color:var(--up); }
 .verdict[data-tone="warn"] { color:var(--warn); }
 .verdict[data-tone="bad"] { color:var(--down); }
+.grading > .seg { margin-top:10px; }
+.grading > .body { margin-top:8px; max-width:46em; }
+.grading .micro { margin-top:12px; max-width:52em; }
+.gradingrows { margin-top:8px; }
+/* Three columns, so the prices line up; the last drops below on a small phone. */
+.gradingrows .ln { display:grid; grid-template-columns:minmax(74px,1fr) auto; gap:2px 14px; }
+.gradingrows .pct { grid-column:1 / -1; }
+.costs { display:flex; flex-wrap:wrap; align-items:flex-end; gap:14px 26px; margin-top:20px; }
+.costs label { display:flex; flex-direction:column; gap:6px; font-size:15px; font-weight:600; }
+.costs .link { padding:12px 0; font-size:15px; }
 .guide .linechart { margin-top:4px; }
 .guidefig { display:flex; flex-wrap:wrap; align-items:baseline; gap:4px 14px; margin:8px 0 0; }
 .guidefig b { font-size:26px; line-height:1.1; font-weight:900; letter-spacing:-.03em; }
@@ -432,6 +442,8 @@ a.stat:hover .eyebrow { text-decoration:underline; }
 }
 
 @media (min-width:600px) {
+  .gradingrows .ln { grid-template-columns:150px minmax(0,1fr) auto; }
+  .gradingrows .pct { grid-column:auto; }
   .gallery { grid-template-columns:repeat(3,minmax(0,1fr)); gap:34px 22px; }
   .points { grid-template-columns:1fr 1fr; }
   .kinds { grid-template-columns:repeat(4,minmax(0,1fr)); }

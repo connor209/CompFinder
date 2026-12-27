@@ -23,6 +23,17 @@ export const FEE_RATE = 0.1325;
 export const FEE_FIXED_PENCE = 30;
 export const DEFAULT_POSTAGE_PENCE = 135;
 
+/** What a seller keeps of a sale at `pence`, once eBay has taken its cut and the postage the buyer paid has been spent. */
+export function netPence(pence, postagePence = DEFAULT_POSTAGE_PENCE) {
+  return Math.round((pence + postagePence) * (1 - FEE_RATE) - FEE_FIXED_PENCE - postagePence);
+}
+
+/** The fee in words, "13.25% and 30p", so no caption ever types it out. */
+export function feeWords() {
+  const fixed = FEE_FIXED_PENCE >= 100 ? gbp(FEE_FIXED_PENCE) : `${FEE_FIXED_PENCE}p`;
+  return `${Number((FEE_RATE * 100).toFixed(2))}% and ${fixed}`;
+}
+
 export function assessAsk({ askPence, comps = [], marketPence, liquidity = null, postagePence = DEFAULT_POSTAGE_PENCE }) {
   if (!askPence || askPence <= 0 || marketPence == null) return null;
 
@@ -38,9 +49,7 @@ export function assessAsk({ askPence, comps = [], marketPence, liquidity = null,
   const percentile = sold.length ? below / sold.length : null;
   const vsMarket = askPence / marketPence - 1;
 
-  const netIfResold = Math.round(
-    (marketPence + postagePence) * (1 - FEE_RATE) - FEE_FIXED_PENCE - postagePence
-  );
+  const netIfResold = netPence(marketPence, postagePence);
   const marginPence = netIfResold - askPence;
 
   let call, tone;
@@ -79,4 +88,4 @@ export function assessAsk({ askPence, comps = [], marketPence, liquidity = null,
   return { call, tone, vsMarket, percentile, below, of: sold.length, netIfResold, marginPence, notes };
 }
 
-export default { assessAsk, FEE_RATE, FEE_FIXED_PENCE, DEFAULT_POSTAGE_PENCE };
+export default { assessAsk, netPence, feeWords, FEE_RATE, FEE_FIXED_PENCE, DEFAULT_POSTAGE_PENCE };

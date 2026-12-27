@@ -7,7 +7,7 @@ import SearchField from "./SearchField";
 
 const TABS = [
   ["/", "Search", "M10 4a6 6 0 1 0 0 12 6 6 0 0 0 0-12Zm4.5 10.5L20 20", (p) => p === "/" || p.startsWith("/card")],
-  ["/market", "Market", "M4 17l5-6 4 3 7-9M15 5h5v5", (p) => /^\/(market|artist|sealed|japanese|item)/.test(p)],
+  ["/market", "Market", "M4 17l5-6 4 3 7-9M15 5h5v5", (p) => /^\/(market|artist|sealed|japanese|item|grading)/.test(p)],
   ["/sets", "Sets", "M5 4h9v13H5zM9 7h10v13H9", (p) => p.startsWith("/set")],
   ["/wishlist", "Wishlist", "M12 20C5 15 3 11.5 3 8.5a4.5 4.5 0 0 1 9-1 4.5 4.5 0 0 1 9 1c0 3-2 6.5-9 11.5z", (p) => p.startsWith("/wishlist")],
   ["/collection", "Collection", "M4 8h16v11H4zM9 8V5h6v3", (p) => p.startsWith("/collection")]

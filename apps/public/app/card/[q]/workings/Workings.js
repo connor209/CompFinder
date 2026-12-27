@@ -1,7 +1,7 @@
 "use client";
 
 import CompFinderPricing from "@compfinder/core/pricing.js";
-import { FEE_RATE, FEE_FIXED_PENCE, DEFAULT_POSTAGE_PENCE } from "@/lib/verdict";
+import { FEE_RATE, FEE_FIXED_PENCE, DEFAULT_POSTAGE_PENCE, netPence } from "@/lib/verdict";
 import { useCard } from "@/lib/use-card";
 import { cardHref } from "@/lib/windows";
 import { noteFor } from "@/lib/sale-note";
@@ -65,9 +65,7 @@ export default function Workings({ query, days }) {
   // above it is the worst bug available.
   const postage = DEFAULT_POSTAGE_PENCE;
   const base = d.marketPence;
-  const net = base == null
-    ? null
-    : Math.round((base + postage) * (1 - FEE_RATE) - FEE_FIXED_PENCE - postage);
+  const net = base == null ? null : netPence(base, postage);
   const feePct = `${(FEE_RATE * 100).toFixed(2).replace(/\.?0+$/, "")}%`;
   const fixed = FEE_FIXED_PENCE >= 100 ? gbp(FEE_FIXED_PENCE) : `${FEE_FIXED_PENCE}p`;
 
