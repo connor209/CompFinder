@@ -19,7 +19,7 @@
 import { cardFromRow, queryForCard } from "../apps/public/lib/card-query.js";
 import { DEFAULT_SOLD_WINDOW } from "../apps/public/lib/windows.js";
 import { auditHeaders } from "./lib/audit-headers.mjs";
-import { makeRest, chunks } from "./lib/rest.mjs";
+import { makeRest, chunks, pool } from "./lib/rest.mjs";
 import { DAILY_LIMIT, catchUp, dueCards, leftToday, readLook, trackedCards } from "./lib/track-sold.mjs";
 
 const args = process.argv.slice(2), dry = args.includes("--dry-run");
@@ -90,20 +90,29 @@ const ask = async (query) => {
 
 const missed = [];
 let done = 0, free = 0, kept = 0, blank = 0, failed = 0, inARow = 0, stopped = false;
-for (const c of today) {
+// SoldComps allows 60 a minute over the whole key. A catch-up keeps five going
+// but starts at most 40 a minute, so visitors and the app still get theirs. The
+// morning run is in no hurry.
+const LANES = extra ? 5 : 1, GAP_MS = 1500, GIVE_UP = 4 + LANES;
+let nextStart = 0;
+const turn = () => { const at = Math.max(Date.now(), nextStart); nextStart = at + GAP_MS; return wait(at - Date.now()); };
+await pool(today, LANES, async (c) => {
+  if (stopped) return;
   const card = byId.get(c.id);
-  if (!card) { console.log(`  not in the catalogue, skipped: ${c.q}`); continue; }
+  if (!card) { console.log(`  not in the catalogue, skipped: ${c.q}`); return; }
   let json;
+  await turn();
+  if (stopped) return;
   try { json = await ask(queryForCard(card)); inARow = 0; }
   catch (err) {
     failed++; inARow++;
     console.log(`  ✗ ${c.q}: ${err.message}`);
     // Out of requests, or the site is down. Either way the next one fails too.
-    if (inARow >= 5) { stopped = true; break; }
+    if (inARow >= GIVE_UP) { stopped = true; return; }
     // Only once the next one has worked do we know it was the card and not the site.
     missed.push({ id: card.id, q: queryForCard(card), tried_at: new Date().toISOString() });
     await wait(5000);
-    continue;
+    return;
   }
   const look = readLook(card, json, new Date(json.fetchedAt || Date.now()));
   await upsert("sold_cards", [look.row], "id");
@@ -112,8 +121,9 @@ for (const c of today) {
   done++; kept += look.sales.length;
   if (json.cached) free++;
   if (look.row.pence == null) blank++;
-}
+  if (extra && done % 100 === 0) console.log(`  ${done} done, ${failed} failed`);
+});
 if (builds && !stopped && missed.length) for (const m of missed) await upsert("sold_cards", [m], "id");
 console.log(`looked up ${done} · ${free} already on hand, so free · ${kept} sales kept · ${blank} with too few sales for a price · ${failed} failed`);
-if (stopped) console.log("::error::Stopped after five failures in a row. If they say 429, this month's SoldComps requests may be used up.");
+if (stopped) console.log(`::error::Stopped after ${GIVE_UP} failures in a row. If they say 429, this month's SoldComps requests may be used up.`);
 if (stopped || failed > Math.max(3, today.length * 0.1)) process.exitCode = 1;
