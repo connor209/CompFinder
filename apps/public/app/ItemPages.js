@@ -143,7 +143,7 @@ export async function ItemList({ which, searchParams }) {
           <button className="btn">Show</button>
         </form>
         {sealed && f.set && <p className="body listcount">Only {setName}. <Link className="link" href={list.path}>Show every set</Link></p>}
-        {!res && page > 1 ? <Note>There&rsquo;s nothing on this page. <Link className="link" href={href(1)}>Go to the first one</Link></Note>
+        {res && !res.rows.length && page > 1 ? <Note>There&rsquo;s nothing on this page. <Link className="link" href={href(1)}>Go to the first one</Link></Note>
           : !res ? <Note>These prices aren&rsquo;t ready yet. They are rebuilt every morning. In the meantime you can <Link className="link" href="/">price any English card</Link>.</Note>
           : !res.rows.length ? <Note>{list.none} <Link className="link" href={list.path}>Show everything</Link></Note> : (
             <>

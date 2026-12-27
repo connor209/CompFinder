@@ -70,6 +70,13 @@ const MIGRATIONS = [
   ["036", "Cardmarket stock prices", [["table", "cardmarket_prices"]]],
   ["037", "CardUploader inventory (variation listings on the pull sheet)", [["column", "stack_cards", "listing_sku"], ["column", "stack_cards", "pulled_line"]]],
   ["038", "Stack check log (who checked a stack, and when)", [["table", "stack_checks"]]],
+  ["039", "the lab (quantity listings)", [["table", "lab_listings"], ["table", "lab_copies"], ["table", "lab_events"]]],
+  ["040", "lab card keys", [["column", "lab_listings", "card_key"]]],
+  ["041", "listing settings", [["table", "listing_settings"], ["column", "lab_listings", "market_pence"]]],
+  ["042", "lab copies on the stacks", [["column", "stack_cards", "lab_listing_id"], ["column", "stack_cards", "reserved_line"]]],
+  ["043", "euro rate (Last Comp's market figures are turned into pounds with it)", [["table", "fx_rates"]]],
+  ["044", "what a card cost", [["column", "stack_cards", "cost_pence"]]],
+  ["045", "one identity per card", [["column", "stack_cards", "cardmarket_id"]]],
   ["046", "price feedback (👍 / 👎 on a price)", [["table", "price_feedback"]]],
   ["047", "Add copies batches (each upload kept on the server)", [["table", "lab_batches"]]],
   ["048", "pricing queue (batches priced one at a time under the SoldComps limit)", [["table", "pricing_jobs"], ["table", "pricing_leases"]]],
@@ -85,9 +92,9 @@ const MIGRATIONS = [
  *
  * A network failure and a missing table must never look alike. Reporting a
  * table as absent because the request timed out invites someone to re-run a
- * migration against a database that already has it, and while every migration
- * here is written to be safely re-runnable, "I was told it was missing" is a
- * bad reason to run anything against production.
+ * migration against a database that already has it. Most say "policy already
+ * exists" and change nothing, but "I was told it was missing" is a bad reason
+ * to run anything against production.
  */
 const PRESENT = "present", ABSENT = "absent", UNKNOWN = "unknown";
 
@@ -266,8 +273,8 @@ async function main() {
     const file = `supabase/migrations/${num}_*.sql`;
     console.log(`  ${file.padEnd(34)} ${name} — ${why}`);
   }
-  console.log("\nEvery file is written to be safely re-runnable, so a partly-applied one is fixed");
-  console.log("by running the whole file again. 012–016 can also go in together via supabase/APPLY_PENDING.sql.");
+  console.log("\nThe SQL Editor runs a file as one transaction, so one that fails has changed nothing.");
+  console.log("\"already exists\" means it had been run before. 012–016 can also go in together via supabase/APPLY_PENDING.sql.");
 }
 
 main().catch((err) => { console.error(err?.message || err); process.exit(1); });

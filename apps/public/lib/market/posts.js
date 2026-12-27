@@ -107,7 +107,7 @@ function captions(p) {
   while (n > 1 && [...x()].length > 280) n--;
   return {
     x: fit(x(), 280),
-    long: `${p.hook}.\n\n${lines.map((l, i) => `${i + 1}. ${l}`).join("\n")}\n\nEvery move is checked against the trend, the newest sales and what copies are listed for before it makes the list.\n\nPrices: ${basis}\nMore at ${printedPath(p.path)} (link in bio)\n\n#pokemontcg #pokemoncards #pokemoncommunity #tcguk #pokemoncollector`
+    long: `${/[.?!]$/.test(p.hook) ? p.hook : `${p.hook}.`}\n\n${lines.map((l, i) => `${i + 1}. ${l}`).join("\n")}\n\nEvery move is checked against the trend, the newest sales and what copies are listed for before it makes the list.\n\nPrices: ${basis}\nMore at ${printedPath(p.path)} (link in bio)\n\n#pokemontcg #pokemoncards #pokemoncommunity #tcguk #pokemoncollector`
   };
 }
 

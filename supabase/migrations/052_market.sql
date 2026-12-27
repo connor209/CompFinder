@@ -52,3 +52,18 @@ notify pgrst, 'reload schema';
 
 -- Supabase no longer grants new tables to its own server key by default.
 grant select, insert, update, delete on public.market_snapshots, public.market_cards to service_role;
+
+-- The market pages are worked out from price history, and 017 and 019 left the
+-- two clean-up functions callable by anybody holding the public key, which is
+-- in every visitor's browser. One call could delete the lot. Only the server
+-- calls them, always with the service-role key.
+do $$
+declare f text;
+begin
+  foreach f in array array['public.prune_price_history(integer)', 'public.prune_public_price_page()'] loop
+    if to_regprocedure(f) is not null then
+      execute format('revoke execute on function %s from public, anon, authenticated', f);
+      execute format('grant execute on function %s to service_role', f);
+    end if;
+  end loop;
+end $$;

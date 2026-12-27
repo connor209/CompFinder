@@ -10,7 +10,7 @@ export const dynamic = "force-dynamic";
 export const metadata = { title: "Find Pokémon cards by era, price and movement", robots: { index: false, follow: true } };
 
 const SIZE = 48;
-const pounds = (v) => { const n = Number(v); return Number.isFinite(n) && n > 0 ? Math.round(n * 100) : null; };
+const pounds = (v) => { const n = Number(v); return Number.isFinite(n) && n > 0 && n < 1e6 ? Math.round(n * 100) : null; };
 const slug = (v) => (/^[a-z0-9-]{1,80}$/.test(v || "") ? v : null);
 
 export default async function CardsPage({ searchParams }) {

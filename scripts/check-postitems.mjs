@@ -147,6 +147,7 @@ const job = readFileSync(new URL("./build-post-items.mjs", import.meta.url), "ut
 eq("the job never asks SoldComps", /soldcomps/i.test(job), false);
 eq("a missing migration is a warning, not a crash", /err\.missing/.test(job) && /053_post_items\.sql/.test(job), true);
 eq("it refuses to replace a full table with a thin one", /refusing to replace/.test(job), true);
+eq("a first run that fell over is finished by the next one", /post_facets\?select=id/.test(job) && /!finished/.test(job), true);
 
 if (failed) { console.error(`\npost items: ${failed} of ${ran} failed.`); process.exit(1); }
 console.log(`post items: ${ran} cases hold.`);

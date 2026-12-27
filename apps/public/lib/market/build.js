@@ -45,6 +45,18 @@ export function windowDates(dates, asOf) {
   return { week: pickDate(dates, asOf, 7, 3), month: pickDate(dates, asOf, 30, 5), quarter: pickDate(dates, asOf, 90, 8) };
 }
 
+/**
+ * The index's points: one a week, ending today. Only the last 17 weeks, because
+ * past that the history is thinned to Sundays, so a Sunday build would reach
+ * back further than a Saturday one and every line would restart somewhere else.
+ */
+export function indexDates(held, asOf, weeks = 17) {
+  const ago = (d) => Math.round((Date.parse(asOf) - Date.parse(d)) / 86400000);
+  const dates = held.filter((d) => ago(d) >= 0 && ago(d) <= weeks * 7 && ago(d) % 7 === 0);
+  if (dates.at(-1) !== asOf) dates.push(asOf);
+  return dates;
+}
+
 function entry(c, pct, was) {
   return {
     id: c.id, q: c.q, name: c.name, number: c.number, set: c.set, image: c.image,
@@ -203,4 +215,4 @@ export function buildMarket({ rows, latest, past, series, dates, windows, asOf, 
   };
 }
 
-export default { buildMarket, windowDates, isBoardCard, isSleeper, guideEur, BOARD_FLOOR };
+export default { buildMarket, windowDates, indexDates, isBoardCard, isSleeper, guideEur, BOARD_FLOOR };

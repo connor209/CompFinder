@@ -10,7 +10,7 @@
  * English half. Sealed names come from Cardmarket's public product list;
  * pictures, Japanese release dates and the supporter flag from tcgcsv, a daily
  * copy of TCGplayer's catalogue. That is ~690 paced requests, so it is read on
- * a Monday, when the table is empty, or with --pictures. On other days those
+ * a Monday, until one full run has been saved, or with --pictures. On other days those
  * facts are kept from the rows already saved, and a source that fails never
  * blanks anything.
  */
@@ -59,15 +59,17 @@ async function productList(name) {
 }
 
 // -- what is already saved --------------------------------------------------
-let stored = new Map();
+let stored = new Map(), finished = false;
 try {
+  // Written last, so without it the first full read never finished.
+  finished = (await call("post_facets?select=id&limit=1")).length > 0;
   stored = new Map((await keyset("post_items", "*", "", "id")).map((r) => [Number(r.id), r]));
 } catch (err) {
   if (!err.missing) throw err;
   console.log("::warning::post_items doesn't exist yet: run supabase/migrations/053_post_items.sql in Supabase.");
   if (!dry) process.exit(0);
 }
-const pictures = process.argv.includes("--pictures") || !stored.size || new Date().getUTCDay() === 1;
+const pictures = process.argv.includes("--pictures") || !finished || new Date().getUTCDay() === 1;
 console.log(`${stored.size} items saved already · pictures and set facts: ${pictures ? "read again" : "kept from those"}`);
 
 // -- prices -----------------------------------------------------------------
@@ -81,6 +83,7 @@ if (!asOf || !market.length) { console.error("No prices, or market_cards is empt
 const latest = new Map([...singles, ...sealed].filter((r) => r.as_of === asOf).map((r) => [r.cardmarket_id, r]));
 const fx = await call("fx_rates?pair=eq.EURGBP&select=rate").catch(() => []);
 const rate = Number(fx[0]?.rate) || 0.85;
+if (!fx[0]) console.log("::warning::No euro rate in fx_rates, so £0.85 to the euro was used.");
 const rarityOf = (r) => (!r || /^none$/i.test(r) ? null : r);
 const pence = (eur) => (Number(eur) > 0 ? Math.round(Number(eur) * rate * 100) : null);
 const round = (v) => (v == null ? null : Math.round(v * 1e4) / 1e4);
@@ -101,7 +104,8 @@ if (pictures) for (const lang of ["en", "ja"]) {
   const list = await tcg.groups(lang);
   if (!list) { console.log(`::warning::tcgcsv's ${lang} sets wouldn't load; keeping what's stored.`); unread++; continue; }
   for (const g of list) {
-    const products = await tcg.products(g);
+    // Twenty sets that wouldn't load is the site being down, not twenty bad sets.
+    const products = unread < 20 ? await tcg.products(g) : null;
     if (!products) unread++;
     groups.push({ ...g, products: products || [], index: products && indexProducts(products) });
   }

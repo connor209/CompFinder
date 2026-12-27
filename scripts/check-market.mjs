@@ -13,7 +13,7 @@ import { readFileSync, readdirSync, statSync } from "node:fs";
 import { join, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
 import { judgeMove, indexSeries, trimmedMean, pickDate, WHY } from "../apps/public/lib/market/signals.js";
-import { buildMarket, isBoardCard, isSleeper, guideEur } from "../apps/public/lib/market/build.js";
+import { buildMarket, indexDates, isBoardCard, isSleeper, guideEur } from "../apps/public/lib/market/build.js";
 import { laneForDate } from "../apps/public/lib/market/facts.js";
 import { WEEK, buildPost, postsFor, slotTime } from "../apps/public/lib/market/posts.js";
 import { cleanHoldings, cleanWatch, parseCsv, readCollectionCsv, readCondition, summarise, toCsv, unitValue, worthOverTime } from "../apps/public/lib/collection.js";
@@ -176,6 +176,29 @@ ok("the studio isn't for the index", /index: false/.test(read(PUBLIC + "app/stud
 ok("card pictures on a post come through the one loader", /loadArt\(r\.image \|\| extra/.test(read(PUBLIC + "app/post/[date]/[kind]/[shape]/route.js")) && !/src=\{r\.image/.test(read(PUBLIC + "app/post/[date]/[kind]/[shape]/route.js")));
 ok("the front page carries no hand-typed price", !/£\d/.test(read(PUBLIC + "app/page.js").replace(/\/\/.*$/gm, "")));
 ok("the era facts stay on the server", !walk(PUBLIC + "app").some((f) => /^\s*["']use client/.test(read(f)) && /market\/(facts|build|read)/.test(read(f))));
+
+/* -- found by the launch rehearsal -------------------------------------------------------- */
+{
+  const daily = Array.from({ length: 170 }, (_, i) => new Date(Date.parse("2026-12-27") - i * 86400000).toISOString().slice(0, 10)).reverse();
+  const line = indexDates(daily, "2026-12-27");
+  ok("the index is a point a week and ends today", line.length === 18 && line.at(-1) === "2026-12-27" && line.at(-2) === "2026-12-20");
+  // Past 120 days the app keeps Sundays only, which used to make the line longer on a Sunday than any other day.
+  const kept = (today) => daily.filter((d) => d <= today && (Date.parse(today) - Date.parse(d) <= 120 * 86400000 || new Date(d).getUTCDay() === 0));
+  eq("and is as long whichever day it is", indexDates(kept("2026-12-26"), "2026-12-26").length, indexDates(kept("2026-12-27"), "2026-12-27").length);
+  eq("a day nobody pulled still gets today's point", indexDates(["2026-12-13", "2026-12-20"], "2026-12-27"), ["2026-12-13", "2026-12-20", "2026-12-27"]);
+}
+const job = readFileSync(new URL("./build-market.mjs", import.meta.url), "utf8");
+ok("half a price pull can't replace a full table", /cards\.length < Math\.max\(1000, saved \* 0\.6\)/.test(job));
+ok("a card with no price today doesn't keep its last one", /remove\("market_cards", `as_of=lt\./.test(job));
+ok("a missing migration is one plain line", /err\.missing/.test(job) && /052_market\.sql/.test(job));
+const m052 = readFileSync(new URL("../supabase/migrations/052_market.sql", import.meta.url), "utf8");
+ok("a visitor's key can't wipe the price history", /revoke execute on function %s from public, anon, authenticated/.test(m052) && /prune_price_history\(integer\)/.test(m052) && /prune_public_price_page\(\)/.test(m052));
+for (const f of ["read.js", "items.js"]) {
+  const src = read(PUBLIC + "lib/market/" + f);
+  ok(`${f}: past the last page is an empty page, not "not ready"`, /if \(pastTheEnd\(error\)\) return \{ rows: \[\], total: 0 \};\s+if \(error\)/.test(src));
+  ok(`${f}: an empty table is "not ready", not "nothing matches"`, /if \(!count && !\[/.test(src));
+}
+ok("a hook that asks a question doesn't get a full stop as well", ["index", "movers", "month-down"].some((k) => buildPost(s, k)) && !["index", "movers", "month-down"].map((k) => ({ post: buildPost(s, k) })).some(({ post }) => post && /[?!]\./.test(post.captions.long.split("\n")[0])));
 
 if (failed) { console.error(`\nmarket: ${failed} of ${ran} failed`); process.exit(1); }
 console.log(`market: ${ran} cases hold.`);
