@@ -1,0 +1,204 @@
+/**
+ * Last Comp's market pages: what may be called a move, what may be posted,
+ * and what a visitor's own lists may do.
+ *
+ *   node scripts/check-market.mjs      (or: npm run check)
+ *
+ * The engine cases are the shapes Cardmarket's real file threw up on
+ * 26 Dec 2026, when the raw riser list was led by a Doduo "up 323%" with
+ * copies on sale for pennies. A refusal matters more than an acceptance: a
+ * wrong move is published under our name three times a day.
+ */
+import { readFileSync, readdirSync, statSync } from "node:fs";
+import { join, dirname } from "node:path";
+import { fileURLToPath } from "node:url";
+import { judgeMove, indexSeries, trimmedMean, pickDate, WHY } from "../apps/public/lib/market/signals.js";
+import { buildMarket, indexDates, isBoardCard, isSleeper, guideEur } from "../apps/public/lib/market/build.js";
+import { laneForDate } from "../apps/public/lib/market/facts.js";
+import { WEEK, buildPost, postsFor, slotTime } from "../apps/public/lib/market/posts.js";
+import { cleanHoldings, cleanWatch, parseCsv, readCollectionCsv, readCondition, summarise, toCsv, unitValue, worthOverTime } from "../apps/public/lib/collection.js";
+import { middleLine, mostPaid, soldMove } from "../apps/public/lib/sold-stats.js";
+import { plotCards, STEADY } from "../apps/public/lib/market/plot.js";
+import { pctText, tone } from "../apps/public/lib/market/format.js";
+
+const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
+const read = (p) => readFileSync(join(ROOT, p), "utf8");
+let failed = 0, ran = 0;
+const ok = (name, cond) => { ran++; if (!cond) { failed++; console.error(`  ${name}`); } };
+const eq = (name, got, want) => ok(`${name}: got ${JSON.stringify(got)}, want ${JSON.stringify(want)}`, JSON.stringify(got) === JSON.stringify(want));
+
+/* -- 1. what counts as a move -------------------------------------------- */
+const day = (avg7, over = {}) => ({ avg1: avg7, avg7, avg30: avg7 * 0.95, trend: avg7, low: avg7 * 0.7, ...over });
+const MOVES = [
+  ["a clean rise", day(130), day(100), null],
+  ["a clean fall", day(75, { avg30: 90, low: 50 }), day(100), null],
+  ["up, with copies still at pennies", day(42, { low: 0.13 }), day(10), "cheapcopies"],
+  ["down, but played copies explain it", day(60, { low: 8 }), day(100), "played"],
+  ["up, trend hasn't moved", day(130, { trend: 101 }), day(100), "trend"],
+  ["up, newest sales back at the old price", day(130, { avg1: 100 }), day(100), "latest"],
+  ["the earlier average was the odd one", day(100), day(40, { trend: 100 }), "oddbase"],
+  ["one sale is the whole month", { avg1: 90, avg7: 90, avg30: 90, trend: 88, low: 80 }, day(60), "onesale"],
+  ["none for sale", day(130, { low: null }), day(100), "unlisted"],
+  ["down, nobody selling that low", day(75, { avg30: 90, low: 95 }), day(100), "notcheaper"],
+  ["doubled, asking prices didn't", day(210, { low: 72 }), day(100), "toobig"],
+  ["no history", day(130), undefined, "nodata"],
+  ["a wobble is always fine", day(101), day(100), null]
+];
+for (const [name, now, then, why] of MOVES) eq(name, judgeMove(now, then).why, why);
+for (const why of new Set(MOVES.map((m) => m[3]).filter(Boolean))) ok(`${why} has words`, WHY[why]);
+eq("missing base gives no percentage", judgeMove(day(10), { avg7: 0 }).pct, null);
+
+/* -- 2. eras, index, dates ------------------------------------------------ */
+eq("Base Set is vintage", laneForDate("1999-01-09"), "vintage");
+eq("Skyridge is vintage", laneForDate("2003-05-12"), "vintage");
+eq("Ruby & Sapphire is mid-era", laneForDate("2003-07-18"), "mid-era");
+eq("Evolutions is mid-era", laneForDate("2016-11-02"), "mid-era");
+eq("Sun & Moon is modern", laneForDate("2017-02-03"), "modern");
+const dates = ["2026-12-12", "2026-12-19", "2026-12-26"];
+const flat = new Map(Array.from({ length: 40 }, (_, i) => [i + 1, new Map(dates.map((d, j) => [d, 50 * (1 + j * 0.1)]))]));
+eq("an index starts at 100 and follows its cards", indexSeries(flat, dates).points.map((p) => p.value), [100, 110, 120]);
+flat.set(99, new Map([[dates[0], 30], [dates[1], 3000], [dates[2], 30000]]));
+eq("one absurd card can't move it", indexSeries(flat, dates).points.map((p) => p.value), [100, 110, 120]);
+flat.set(100, new Map([[dates[0], 1], [dates[2], 900]]));
+eq("a card that got dear later is not in the basket", indexSeries(flat, dates).size, 41);
+eq("too few cards is no index", indexSeries(new Map([...flat].slice(0, 5)), dates), null);
+eq("trimmed mean of nothing", trimmedMean([]), null);
+eq("a missed night uses the day beside it", pickDate(["2026-12-18", "2026-11-26"], "2026-12-26", 7), "2026-12-18");
+eq("a long gap uses nothing", pickDate(["2026-11-01"], "2026-12-26", 7), null);
+eq("guide figure is the 7-day average", guideEur({ avg7: 5, trend: 9 }), 5);
+eq("and falls back to trend", guideEur({ avg7: 0, trend: 9 }), 9);
+
+/* -- 3. the boards -------------------------------------------------------- */
+const card = (id, name, over = {}) => ({ cardmarket_id: id, name, collector_number: String(id), expansion: "Base Set", expansion_code: "BS", game: "pokemon", language: "English", rarity: "Rare", image_small: null, ...over });
+ok("a single is a board card", isBoardCard(card(1, "Gengar")));
+ok("another game's isn't", !isBoardCard(card(1, "Gengar", { game: "magic" })));
+ok("a card with no number isn't", !isBoardCard(card(1, "Booster Box", { collector_number: null })));
+const rows = Array.from({ length: 12 }, (_, i) => card(i + 1, i < 5 ? "Pikachu" : `Card ${i}`));
+const latest = new Map(rows.map((r, i) => [r.cardmarket_id, day(100 + 5 * (i + 1))]));
+latest.set(12, day(4)); // under the floor
+const base = new Map(rows.map((r) => [r.cardmarket_id, day(r.cardmarket_id === 12 ? 2 : 100)]));
+const built = buildMarket({ rows, latest, past: { week: base, month: base, quarter: null }, series: new Map(), dates, windows: {}, asOf: "2026-12-26", rate: 0.85, factsFor: () => ({ artist: "Test Artist", released: "1999-01-09", lane: "vintage" }) });
+const up = built.snapshot.boards.all.week.up;
+eq("risers are biggest first", up.map((r) => r.pct), [...up.map((r) => r.pct)].sort((a, b) => b - a));
+ok("two printings of a name at most", up.filter((r) => r.name === "Pikachu").length === 2);
+ok("nothing under the floor", !up.some((r) => r.id === 12));
+eq("pounds, at the day's rate", up[0].pence, Math.round(155 * 0.85 * 100));
+eq("an era's board is its own", built.snapshot.boards.modern.week.up, []);
+const steady = { eur: 26, now: { low: 20 }, then: { quarter: { avg7: 20, low: 15 }, month: { avg7: 23 }, week: { avg7: 25 } }, moves: { quarter: { ok: true }, month: { ok: true } } };
+ok("steady climbing is a sleeper", isSleeper(steady));
+ok("one big jump isn't", !isSleeper({ ...steady, then: { ...steady.then, month: { avg7: 20 }, week: { avg7: 20 } }, eur: 40 }));
+ok("a dip on the way isn't", !isSleeper({ ...steady, then: { ...steady.then, week: { avg7: 22 } } }));
+
+/* -- 4. posts ------------------------------------------------------------- */
+eq("seven days", Object.keys(WEEK).length, 7);
+for (const [d, kinds] of Object.entries(WEEK)) ok(`day ${d} has three different posts`, new Set(kinds).size === 3);
+const s = built.snapshot;
+for (const kind of new Set(Object.values(WEEK).flat())) {
+  const p = buildPost(s, kind);
+  if (!p) continue;
+  ok(`${kind} fits X`, [...p.captions.x].length <= 280);
+  for (const c of Object.values(p.captions)) {
+    ok(`${kind} is dated`, c.includes("26 Dec 2026"));
+    ok(`${kind} says it isn't advice`, /not advice/.test(c));
+    ok(`${kind} carries no eBay link`, !/ebay/i.test(c));
+    ok(`${kind} has no holes`, !/undefined|null|NaN/.test(c));
+  }
+}
+ok("a board with two rows is no post", buildPost({ ...s, boards: { ...s.boards, all: { week: { up: up.slice(0, 2), down: [] }, month: { up: [], down: [] } } } }, "movers") === null);
+eq("an unknown post is nothing", [buildPost(s, "nope"), buildPost(s, "constructor")], [null, null]);
+eq("a Saturday is Saturday's list", postsFor(s).map((x) => x.kind), WEEK[6]);
+eq("18:30 in December is 18:30 UTC", slotTime("2026-12-26", "18:30").toISOString(), "2026-12-26T18:30:00.000Z");
+eq("18:30 in July is 17:30 UTC", slotTime("2027-07-01", "18:30").toISOString(), "2027-07-01T17:30:00.000Z");
+eq("percentages", [pctText(0.123), pctText(-0.5), pctText(null), tone(0)], ["+12%", "−50%", "—", "flat"]);
+
+/* -- 5. a visitor's own lists --------------------------------------------- */
+eq("junk is dropped", cleanWatch([null, {}, { id: "x", name: "A" }, { id: 5, name: "Ok" }, { id: 5, name: "Again" }]).map((w) => w.id), [5]);
+eq("a picture must be https", cleanWatch([{ id: 1, name: "A", image: "javascript:alert(1)" }])[0].image, null);
+const [h, slab, noCost] = cleanHoldings([{ id: 1, name: "A", qty: 2, costPence: 1000 }, { id: 2, name: "B", condition: "Graded", costPence: 5000 }, { id: 3, name: "C" }]);
+const live = new Map([[1, { soldPence: 1500, guidePence: 900 }], [2, { soldPence: 2000, guidePence: 2000 }], [3, { soldPence: null, guidePence: 700 }]]);
+eq("sold beats guide", unitValue(h, live.get(1)), { pence: 1500, from: "sold" });
+eq("yours beats both", unitValue({ ...h, ownPence: 1 }, live.get(1)), { pence: 1, from: "own" });
+eq("a slab is never given a raw price", unitValue(slab, live.get(2)), { pence: null, from: "graded" });
+const t = summarise([h, slab, noCost], live);
+eq("totals", [t.valuePence, t.gainPence, t.gainPct, t.unvalued], [3700, 1000, 0.5, 1]);
+eq("nothing costed is no percentage", summarise([noCost], live).gainPct, null);
+eq("a missing week isn't a loss", worthOverTime([h], { dates: ["a", "b", "c"], series: { 1: [null, 100, null] } }).points.map((p) => p.value), [200, 200, 200]);
+const file = toCsv(cleanHoldings([{ id: 7, name: 'Mr. "Mime", the\nfirst', number: "4/99", set: "=cmd()", qty: 3, condition: "LP", costPence: 1234, ownPence: 99 }]), new Map());
+const [back] = readCollectionCsv(file).rows;
+eq("a saved file loads back", [back.id, back.name, back.number, back.set, back.qty, back.condition, back.costPence, back.ownPence], [7, 'Mr. "Mime", the\nfirst', "4/99", "=cmd()", 3, "LP", 1234, 99]);
+ok("a formula is defused", file.includes("'=cmd()"));
+eq("another app's columns", readCollectionCsv("Product Name,Card Number,Set,Card Condition,Average Cost Paid,Quantity,Grade\nGengar,5/62,Fossil,Lightly Played,£12.50,2,Ungraded").rows[0], { id: null, name: "Gengar", number: "5/62", set: "Fossil", qty: 2, condition: "LP", costPence: 1250, ownPence: null });
+ok("a file without names is refused", readCollectionCsv("a,b\n1,2").error);
+eq("grades", [readCondition("Near Mint", "PSA 10"), readCondition("Near Mint", "Ungraded"), readCondition("Heavily Played")], ["Graded", "NM", "HP"]);
+eq("quoted commas", parseCsv('a,"b,c"\r\n'), [["a", "b,c"]]);
+
+/* -- the sales chart on a card page --------------------------------------- */
+const T0 = Date.parse("2026-12-26T12:00:00Z");
+const sold = (...rows) => rows.map(([pence, ago]) => ({ pence, t: T0 - ago * 86400000 }));
+{
+  const nine = sold([900, 1], [100, 2], [500, 3], [510, 4], [520, 5], [530, 6], [540, 7], [550, 8], [560, 9]);
+  eq("most people paid drops the odd one at each end", mostPaid(nine), { lo: 500, hi: 560 });
+  eq("four sales can't say what most people paid", mostPaid(nine.slice(0, 4)), null);
+}
+eq("a move needs four sales each side", soldMove(sold([100, 1], [100, 2], [100, 3], [100, 40], [100, 41], [100, 42], [100, 43]), T0), null);
+eq("a move is the middle of each side", soldMove(sold([110, 1], [110, 2], [110, 3], [999, 4], [100, 40], [100, 41], [100, 42], [1, 43]), T0), { pct: 110 / 100 - 1, was: 100, is: 110 });
+
+{
+  // The front page's chart: a card's place is a fact, so one is left off rather than moved.
+  const c = (id, pct, pence, image = "x") => ({ id, pct, pence, image, name: `Card ${id}` });
+  const board = {
+    week: { up: [c(1, 0.8, 5000), c(2, 0.79, 5100), c(3, 0.3, 900), c(4, 0.2, 90000), c(5, 0.5, 700, null)], down: [c(6, -0.4, 2000), c(7, -0.1, 40000)] },
+    dear: [c(8, 0.002, 200000), c(4, 0.2, 90000), c(9, null, 100000)]
+  };
+  const p = plotCards(board);
+  const ids = p.points.map((x) => x.id).sort();
+  eq("each card once, none on top of another, none without a picture or a move", ids, [1, 3, 4, 6, 7, 8]);
+  ok("every point is inside the plot", p.points.every((q) => q.x >= 0 && q.x <= 1 && q.y >= 0 && q.y <= 1));
+  const at = Object.fromEntries(p.points.map((q) => [q.id, q]));
+  ok("risers right, fallers left, dearer higher", at[1].x > at[3].x && at[3].x > 0.5 && at[7].x < 0.5 && at[6].x < at[7].x && at[8].y < at[4].y && at[4].y < at[1].y);
+  ok("a card that held still sits in the steady band", Math.abs(at[8].pct) < STEADY && at[8].x > p.steady[0] && at[8].x < p.steady[1]);
+  ok("a phone shows some of the same cards", p.points.some((q) => q.phone) && p.points.filter((q) => q.phone).length <= 9);
+  eq("too few cards is no chart", plotCards({ week: { up: [c(1, 0.5, 500)], down: [] } }), null);
+}
+
+/* -- 6. what these pages must never do ------------------------------------ */
+const walk = (d) => readdirSync(join(ROOT, d)).flatMap((n) => { const p = join(d, n); return statSync(join(ROOT, p)).isDirectory() ? walk(p) : p.endsWith(".js") ? [p] : []; });
+const PUBLIC = "apps/public/";
+const files = [...["app/market", "app/artist", "app/post", "app/wishlist", "app/collection", "app/posts.xml", "app/api/cards", "app/api/history", "app/api/worth", "lib/market"].flatMap((d) => walk(PUBLIC + d)), PUBLIC + "app/page.js", PUBLIC + "app/CardChart.js", PUBLIC + "app/Pct.js", PUBLIC + "app/KeepButtons.js", PUBLIC + "app/AddCard.js", PUBLIC + "lib/use-live.js", PUBLIC + "lib/collection.js"];
+for (const f of files) {
+  const src = read(f);
+  ok(`${f} can't spend a SoldComps request`, !/api\/price|fetchSoldComps|soldcomps\.js|SOLDCOMPS_API/.test(src));
+  if (!/^\s*["']use client/.test(src) && f.includes("/app/")) ok(`${f} (server) doesn't read the device's lists`, !/lib\/collection/.test(src));
+}
+ok("what someone owns never leaves the device", !/method:\s*["']POST|sendBeacon/.test(files.map(read).join("\n")));
+// The Studio is ours, behind a password, and has a check of its own.
+ok("the studio isn't for the index", /index: false/.test(read(PUBLIC + "app/studio/page.js")));
+ok("card pictures on a post come through the one loader", /loadArt\(r\.image \|\| extra/.test(read(PUBLIC + "app/post/[date]/[kind]/[shape]/route.js")) && !/src=\{r\.image/.test(read(PUBLIC + "app/post/[date]/[kind]/[shape]/route.js")));
+ok("the front page carries no hand-typed price", !/£\d/.test(read(PUBLIC + "app/page.js").replace(/\/\/.*$/gm, "")));
+ok("the era facts stay on the server", !walk(PUBLIC + "app").some((f) => /^\s*["']use client/.test(read(f)) && /market\/(facts|build|read)/.test(read(f))));
+
+/* -- found by the launch rehearsal -------------------------------------------------------- */
+{
+  const daily = Array.from({ length: 170 }, (_, i) => new Date(Date.parse("2026-12-27") - i * 86400000).toISOString().slice(0, 10)).reverse();
+  const line = indexDates(daily, "2026-12-27");
+  ok("the index is a point a week and ends today", line.length === 18 && line.at(-1) === "2026-12-27" && line.at(-2) === "2026-12-20");
+  // Past 120 days the app keeps Sundays only, which used to make the line longer on a Sunday than any other day.
+  const kept = (today) => daily.filter((d) => d <= today && (Date.parse(today) - Date.parse(d) <= 120 * 86400000 || new Date(d).getUTCDay() === 0));
+  eq("and is as long whichever day it is", indexDates(kept("2026-12-26"), "2026-12-26").length, indexDates(kept("2026-12-27"), "2026-12-27").length);
+  eq("a day nobody pulled still gets today's point", indexDates(["2026-12-13", "2026-12-20"], "2026-12-27"), ["2026-12-13", "2026-12-20", "2026-12-27"]);
+}
+const job = readFileSync(new URL("./build-market.mjs", import.meta.url), "utf8");
+ok("half a price pull can't replace a full table", /cards\.length < Math\.max\(1000, saved \* 0\.6\)/.test(job));
+ok("a card with no price today doesn't keep its last one", /remove\("market_cards", `as_of=lt\./.test(job));
+ok("a missing migration is one plain line", /err\.missing/.test(job) && /052_market\.sql/.test(job));
+const m052 = readFileSync(new URL("../supabase/migrations/052_market.sql", import.meta.url), "utf8");
+ok("a visitor's key can't wipe the price history", /revoke execute on function %s from public, anon, authenticated/.test(m052) && /prune_price_history\(integer\)/.test(m052) && /prune_public_price_page\(\)/.test(m052));
+for (const f of ["read.js", "items.js"]) {
+  const src = read(PUBLIC + "lib/market/" + f);
+  ok(`${f}: past the last page is an empty page, not "not ready"`, /if \(pastTheEnd\(error\)\) return \{ rows: \[\], total: 0 \};\s+if \(error\)/.test(src));
+  ok(`${f}: an empty table is "not ready", not "nothing matches"`, /if \(!count && !\[/.test(src));
+}
+ok("a hook that asks a question doesn't get a full stop as well", ["index", "movers", "month-down"].some((k) => buildPost(s, k)) && !["index", "movers", "month-down"].map((k) => ({ post: buildPost(s, k) })).some(({ post }) => post && /[?!]\./.test(post.captions.long.split("\n")[0])));
+
+if (failed) { console.error(`\nmarket: ${failed} of ${ran} failed`); process.exit(1); }
+console.log(`market: ${ran} cases hold.`);

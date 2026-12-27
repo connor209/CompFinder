@@ -20,10 +20,9 @@
  * `fit` and `shortDate` are imported rather than re-written so the two images
  * cut long names and write dates identically.
  */
-import CompFinderPricing from "@compfinder/core/pricing.js";
+import { gbp } from "./money.js";
 import { fit, shortDate } from "./share-card.js";
 
-const gbp = (pence) => (pence == null ? "—" : CompFinderPricing.toPoundsStr(pence));
 
 /**
  * A SET's total, which is a different kind of figure from a card's price.

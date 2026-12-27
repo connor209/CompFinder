@@ -3,6 +3,7 @@ import { unstable_cache } from "next/cache";
 import { notFound } from "next/navigation";
 import { loadSetCards, publishedSets } from "@/lib/card-page";
 import { Crumb, CardArt } from "../../ui";
+import { PageHead } from "../../Brand";
 // gbp from lib/money, NOT from ui: ui.js is "use client", so calling one of
 // its exports on the server throws at request time. This page did exactly
 // that, and only once the cards had prices to format.
@@ -73,47 +74,39 @@ export default async function SetPage({ params }) {
 
   return (
     <main>
-      <Crumb label={set.name} scope={`${set.cards.length} cards`} />
+      <Crumb back="/sets" label="All sets" scope={`${set.cards.length} cards`} />
 
-      <div className="screen tight">
-        <h1 className="hero-h" style={{ fontSize: 30, margin: "6px 0 8px" }}>
-          {set.name} card values
-        </h1>
-        <p className="body" style={{ margin: "0 0 4px", maxWidth: "46ch" }}>
+      <PageHead title={`${set.name} card values`}>
           Priced from real eBay UK sold listings, dearest first.
           {priced.length < set.cards.length
-            ? ` ${priced.length} of ${set.cards.length} have a current price — the rest are waiting on their next refresh.`
+            ? ` ${priced.length} of ${set.cards.length} have a current price. The rest are waiting on their next refresh.`
             : ""}
-        </p>
-
-        <div className="setgrid">
+      </PageHead>
+      <div className="sheet"><div className="screen">
+        <div className="gallery">
           {set.cards.map((c) => (
-            <a className="setcard" href={`/card/${encodeURIComponent(c.q)}`} key={c.q}>
-              <CardArt src={c.image} alt={c.name} className="setart" />
-              <span className="setmeta">
-                <span className="setname">{c.name}</span>
-                <span className="setnum">{[c.number, c.rarity].filter(Boolean).join(" · ")}</span>
-                <span className="setprice">{c.pence == null ? "—" : gbp(c.pence)}</span>
-                <span className="setnum">
-                  {c.used ? `${c.used} sold ${c.used === 1 ? "listing" : "listings"}` : "not priced yet"}
-                </span>
-              </span>
+            <a className="shelf" href={`/card/${encodeURIComponent(c.q)}`} key={c.q}>
+              <span className="stand"><CardArt src={c.image} alt={c.name} /></span>
+              {c.pence != null && <b className="amount">{gbp(c.pence)}</b>}
+              <b>{c.name}</b>
+              <span>{[c.number, c.rarity].filter(Boolean).join(", ")}</span>
+              <span>{c.used ? `${c.used} ${c.used === 1 ? "sale" : "sales"} counted` : "Not priced yet"}</span>
             </a>
           ))}
         </div>
 
         <p className="body soft" style={{ marginTop: 22 }}>
           Every price comes from real {set.name} sales on eBay UK, with the listings that would distort the
-          answer taken out first — bundles and job lots, &ldquo;choose your card&rdquo; pick-lists, proxies and
+          answer taken out first: bundles and job lots, &ldquo;choose your card&rdquo; pick-lists, proxies and
           customs, damaged copies, and graded slabs, which trade as a different product. Click any card for the
           sales behind its number, including the ones we didn&rsquo;t count.
         </p>
         <p className="body">
-          <a className="link" href="/sets">&larr; All sets</a>
+          <a className="link" href="/sets">All sets</a>
           {" · "}
-          <a className="link" href="/">Price a card that isn&rsquo;t listed here &rarr;</a>
+          <a className="link" href="/">Price a card that isn&rsquo;t listed here</a>
         </p>
-      </div>
+      </div></div>
     </main>
   );
 }

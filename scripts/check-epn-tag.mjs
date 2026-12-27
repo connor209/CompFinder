@@ -100,8 +100,24 @@ ok(
   `${SCREEN} builds every customId through cardCustomId (found literal ${literals.join(", ")})`,
   literals.length === 0
 );
+// Each slot, and the one file that uses it. The card screen goes through its
+// own tag() wrapper; the others call cardCustomId() directly.
+const USED_IN = {
+  "buy-hero": SCREEN,
+  "buy-row": SCREEN,
+  "buy-see-all": SCREEN,
+  "watch-row": "apps/public/app/wishlist/Wishlist.js",
+  "item-buy": "apps/public/app/item/[slug]/page.js",
+  "post-card": "apps/public/app/p/[code]/page.js"
+};
 for (const slot of Object.keys(SLOTS)) {
-  ok(`${SCREEN} still uses the ${slot} slot`, screen.includes(`tag("${slot}")`));
+  const file = USED_IN[slot];
+  ok(`${slot} has no file listed as using it`, Boolean(file));
+  if (!file) continue;
+  let src = "";
+  try { src = read(file); } catch { /* reported below */ }
+  ok(`${file} still uses the ${slot} slot`, src.includes(file === SCREEN ? `tag("${slot}")` : `cardCustomId("${slot}"`));
+  ok(`${file} never writes a customId by hand`, !/customId:\s*["'`]/.test(src));
 }
 // Every tag() call on the screen names a slot we know about.
 for (const used of screen.match(/tag\("([^"]+)"\)/g) || []) {

@@ -1,6 +1,4 @@
-import { readFile } from "node:fs/promises";
-import { join } from "node:path";
-import { ImageResponse } from "next/og";
+import { boardImage } from "@/lib/og-board";
 import { setShareFields } from "@/lib/set-share";
 import { loadSetCards, findSet } from "@/lib/card-page";
 
@@ -25,35 +23,6 @@ import { loadSetCards, findSet } from "@/lib/card-page";
  */
 export const runtime = "nodejs";
 
-// Force-traced by next.config.js, same as the card image and the launch image:
-// the bundler cannot infer a readFile path, and the route builds perfectly
-// well without the file and then draws in the wrong face in production.
-let fontData;
-async function archivo() {
-  if (fontData === undefined) {
-    try {
-      fontData = await readFile(join(process.cwd(), "assets", "Archivo-Expanded-800.ttf"));
-    } catch (err) {
-      console.error("set share.png: Archivo not on disk, falling back to the default face", err);
-      fontData = null;
-    }
-  }
-  return fontData;
-}
-
-const W = 1200;
-const H = 630;
-
-const C = {
-  ground: "#0B1011",
-  line: "#232F2D",
-  ink: "#E9F1EF",
-  inkSoft: "#9BAEAD",
-  inkFaint: "#6B7F80",
-  accent: "#2BBAA6",
-  accentLight: "#4BCBB8"
-};
-
 export async function GET(request, { params }) {
   const { slug } = await params;
   // A slug we don't publish has no page either, so nothing advertises this
@@ -74,7 +43,7 @@ export async function GET(request, { params }) {
   // back to the plain link, which is what it had before this existed.
   if (!fields.rows.length) return new Response("Not found", { status: 404 });
 
-  return await settled(await image(fields), {
+  return await settled(await boardImage(fields), {
     // An hour at the edge. The numbers only move when the warmer runs, and a
     // set link doing the rounds in a group is one render rather than hundreds.
     "Cache-Control": "public, max-age=0, s-maxage=3600, stale-while-revalidate=86400"
@@ -98,83 +67,4 @@ async function settled(response, headers) {
     console.error("set share.png: could not draw the set image", err);
     return new Response("Not found", { status: 404 });
   }
-}
-
-/**
- * NO CARD ART, deliberately.
- *
- * Five cards means five remote fetches on a route an unfurler will hit hard,
- * each one a chance to time out or hand back a WEBP that Satori cannot draw —
- * for pictures rendered at postage-stamp size next to the thing anyone
- * actually came for, which is the numbers. The card image fetches one picture
- * because the card IS the subject there. Here the leaderboard is.
- */
-async function image(fields) {
-  const font = await archivo();
-  return new ImageResponse(
-    (
-      <div style={{
-        width: W, height: H, display: "flex", flexDirection: "column",
-        background: C.ground, color: C.ink, fontFamily: "Archivo", padding: 56
-      }}>
-        <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between" }}>
-          <div style={{ display: "flex", fontSize: 30, letterSpacing: 1, textTransform: "uppercase" }}>
-            <span style={{ color: C.ink }}>Last</span>
-            <span style={{ color: C.accent }}>Comp</span>
-          </div>
-          <div style={{ display: "flex", whiteSpace: "nowrap", fontSize: 19, color: C.inkFaint, letterSpacing: 2, textTransform: "uppercase" }}>
-            {fields.domain}
-          </div>
-        </div>
-
-        <div style={{ display: "flex", fontSize: 20, color: C.inkFaint, letterSpacing: 3, textTransform: "uppercase", marginTop: 26 }}>
-          {fields.eyebrow}
-        </div>
-        <div style={{ display: "flex", fontSize: 58, color: C.ink, lineHeight: 1.05, marginTop: 6 }}>
-          {fields.name}
-        </div>
-
-        <div style={{ display: "flex", flexDirection: "column", flex: 1, marginTop: 22 }}>
-          {fields.rows.map((row) => (
-            <div key={row.rank} style={{
-              display: "flex", alignItems: "center", justifyContent: "space-between",
-              borderTop: `1px solid ${C.line}`, paddingTop: 11, paddingBottom: 11
-            }}>
-              {/* Every one of these is a flex child with nowrap: Satori lays a
-                  bare text node out differently and wraps them into each other
-                  instead of pushing them apart. */}
-              <div style={{ display: "flex", alignItems: "baseline" }}>
-                <span style={{ display: "flex", whiteSpace: "nowrap", fontSize: 22, color: C.inkFaint, width: 42 }}>
-                  {row.rank}
-                </span>
-                <span style={{ display: "flex", whiteSpace: "nowrap", fontSize: 31, color: C.ink }}>
-                  {row.name}
-                </span>
-                <span style={{ display: "flex", whiteSpace: "nowrap", fontSize: 21, color: C.inkFaint, marginLeft: 12 }}>
-                  {row.number}
-                </span>
-              </div>
-              <span style={{ display: "flex", whiteSpace: "nowrap", fontSize: 34, color: C.accentLight }}>
-                {row.value}
-              </span>
-            </div>
-          ))}
-        </div>
-
-        <div style={{
-          display: "flex", alignItems: "center", justifyContent: "space-between",
-          borderTop: `1px solid ${C.line}`, paddingTop: 18,
-          fontSize: 18, color: C.inkFaint, letterSpacing: 2, textTransform: "uppercase"
-        }}>
-          <span style={{ display: "flex", whiteSpace: "nowrap" }}>{fields.basis}</span>
-          <span style={{ display: "flex", whiteSpace: "nowrap" }}>{fields.stamp}</span>
-        </div>
-      </div>
-    ),
-    {
-      width: W,
-      height: H,
-      ...(font ? { fonts: [{ name: "Archivo", data: font, style: "normal", weight: 800 }] } : {})
-    }
-  );
 }

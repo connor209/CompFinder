@@ -14,9 +14,17 @@ import { carryGrade } from "@/lib/grade-ask";
 import { remember as rememberHandoff } from "@/lib/card-handoff";
 import { SOLD_WINDOWS, cardHref } from "@/lib/windows";
 import { VARIANTS, variantQueryTerms } from "@/lib/variants";
-import TrendChart from "../../TrendChart";
 import { CardArt, Crumb, SearchProgress, gbp } from "../../ui";
 import ShareButton from "../../ShareButton";
+import { TrayButton } from "../../PostTray";
+import KeepButtons from "../../KeepButtons";
+import GuidePanel from "./GuidePanel";
+import SalesChart from "./SalesChart";
+import GradingPanel from "./GradingPanel";
+import { Note, PageHead } from "../../Brand";
+import { Pct } from "../../Pct";
+import { money } from "@/lib/market/format";
+import { mostPaid, soldMove } from "@/lib/sold-stats";
 
 function when(iso) {
   const d = new Date(iso);
@@ -25,14 +33,7 @@ function when(iso) {
     : d.toLocaleDateString("en-GB", { day: "numeric", month: "short" });
 }
 
-function median(nums) {
-  if (!nums.length) return null;
-  const s = [...nums].sort((a, b) => a - b);
-  const m = Math.floor(s.length / 2);
-  return s.length % 2 ? s[m] : Math.round((s[m - 1] + s[m]) / 2);
-}
-
-export default function CardScreen({ query, days, initial = null, set = null, siblings = [] }) {
+export default function CardScreen({ query, days, initial = null, set = null, siblings = [], pokemon = [] }) {
   const router = useRouter();
   // The window comes from the URL, the same way a variant does: changing it is
   // a different search, not a filter over what we already hold, and the
@@ -58,9 +59,17 @@ export default function CardScreen({ query, days, initial = null, set = null, si
     return (
       <main>
         <Crumb label={query} />
-        <div className="screen">
+        <div className="sheet narrow"><div className="screen">
           <SearchProgress stage={state.stage} days={days} />
-        </div>
+          {/* The card is known a second in; the eBay search takes several
+              more. Show what we already hold rather than a bar. */}
+          {state.card?.id && (
+            <>
+              <h1 style={{ marginTop: 30 }}>{[state.card.name, state.card.number].filter(Boolean).join(" ")}</h1>
+              <GuidePanel id={state.card.id} early />
+            </>
+          )}
+        </div></div>
       </main>
     );
   }
@@ -75,12 +84,12 @@ export default function CardScreen({ query, days, initial = null, set = null, si
     return (
       <main>
         <Crumb label={query} />
-        <div className="screen">
-          <h2 className="scr-h">{state.needsChallenge ? "Still there?" : "No luck"}</h2>
-          <p className="body" style={{ marginTop: 9 }}>{state.error}</p>
-          <p style={{ marginTop: 14, display: "flex", gap: 16, alignItems: "baseline", flexWrap: "wrap" }}>
-            <button type="button" className="link" onClick={state.retry}>Try again →</button>
-            <Link className="link" href="/">← Try another card</Link>
+        <PageHead title={state.needsChallenge ? "Still there?" : "No luck"} />
+        <div className="sheet narrow"><div className="screen">
+          <Note>{state.error}</Note>
+          <p className="keep" style={{ marginTop: 22 }}>
+            <button type="button" className="btn" onClick={state.retry}>Try again</button>
+            <Link className="btn ghost" href="/">Try another card</Link>
           </p>
           {/* Small print, and it earns its place: this site has no analytics
               by promise, so a check that fails on a stranger's phone is
@@ -88,13 +97,13 @@ export default function CardScreen({ query, days, initial = null, set = null, si
           {state.diagnostic && (
             <p className="micro" style={{ marginTop: 18 }}>Check reported: {state.diagnostic}</p>
           )}
-        </div>
+        </div></div>
       </main>
     );
   }
 
   return (
-    <Answer query={query} card={state.card} d={state.derived} set={set} siblings={siblings} pending={state.listingsPending}
+    <Answer query={query} card={state.card} d={state.derived} set={set} siblings={siblings} pokemon={pokemon} pending={state.listingsPending}
             days={days} setDays={setDays} />
   );
 }
@@ -108,10 +117,6 @@ function WhichOne({ query, candidates, fuzzy }) {
   const count = candidates.length;
   const spelled = ["", "One", "Two", "Three", "Four", "Five", "Six"][count] || String(count);
 
-  // The first two get the full treatment; the long tail is a compact row, so a
-  // six-way collision doesn't become six identical squares to read through.
-  const big = candidates.slice(0, 2);
-  const rest = candidates.slice(2);
   // carryGrade: the visitor may have typed a grade into the search that led
   // here, and picking which printing they meant is not withdrawing that
   // question. The handoff saves the pick a second resolve, same as the
@@ -125,47 +130,28 @@ function WhichOne({ query, candidates, fuzzy }) {
   return (
     <main>
       <Crumb label={query} />
-      <div className="screen roomy">
-        <h2 className="scr-h">Which {name}?</h2>
-        <p className="body" style={{ margin: "9px 0 0" }}>
+      <PageHead title={`Which ${name}?`}>
           {fuzzy
             ? <>Nothing matched exactly. Tap the one that looks like your card.</>
+            : !candidates.every((c) => c.number === number) ? <>There&rsquo;s more than one. Tap the one that matches your card.</>
             : <>{spelled} sets print a {number}. Tap the one that matches your card&rsquo;s set symbol.</>}
-        </p>
-
-        <div className="picks">
-          {big.map((c, i) => (
-            <button key={c.id} type="button" className="pick" data-best={i === 0} onClick={() => go(c)}>
-              <CardArt src={c.image} alt={c.name} />
-              <span className="meta">
-                <span className="set">{c.set}</span>
-                <span className="num">
-                  {[c.number, c.rarity].filter(Boolean).join(" · ")}
-                </span>
-                {c.language && c.language !== "English"
-                  ? <span className="num" style={{ color: "var(--warn)" }}>{c.language} print</span>
-                  : null}
-              </span>
-            </button>
-          ))}
-          {rest.map((c) => (
-            <button key={c.id} type="button" className="pick compact" onClick={() => go(c)}>
-              <CardArt src={c.image} alt={c.name} className="xs" />
-              <span className="meta">
-                <span className="set">{c.set}</span>
-                <span className="num">
-                  {[c.number, c.rarity, c.language !== "English" ? c.language : null]
-                    .filter(Boolean).join(" · ")}
-                </span>
-              </span>
+      </PageHead>
+      <div className="sheet"><div className="screen">
+        <div className="gallery">
+          {candidates.map((c) => (
+            <button key={c.id} type="button" className="shelf" onClick={() => go(c)}>
+              <span className="stand"><CardArt src={c.image} alt={c.name} /></span>
+              <b>{c.name}</b>
+              <span>{[c.set, c.number].filter(Boolean).join(" ")}</span>
+              <span>{[c.rarity, c.language && c.language !== "English" ? `${c.language} print` : null].filter(Boolean).join(", ")}</span>
             </button>
           ))}
         </div>
 
-        <p className="micro" style={{ margin: "18px 0 0" }}>
-          Still stuck? Check the tiny number in the bottom corner of the card — that&rsquo;s the one we want.
+        <p className="micro" style={{ margin: "26px 0 0" }}>
+          Still stuck? Check the tiny number in the bottom corner of the card. That&rsquo;s the one we want.
         </p>
-      </div>
+      </div></div>
     </main>
   );
 }
@@ -173,7 +159,7 @@ function WhichOne({ query, candidates, fuzzy }) {
 /* -------------------------------------------------------------------------
    Screen 3 — the answer
 ------------------------------------------------------------------------- */
-function Answer({ query, card, d, set = null, siblings = [], pending, days, setDays }) {
+function Answer({ query, card, d, set = null, siblings = [], pokemon = [], pending, days, setDays }) {
   const [ask, setAsk] = useState("");
 
   const askPence = useMemo(() => {
@@ -189,8 +175,6 @@ function Answer({ query, card, d, set = null, siblings = [], pending, days, setD
   );
 
   const cheapest = d.cheapest;
-  const heroPence = cheapest ? cheapest.totalPence : d.marketPence;
-  const med = median(d.usedComps.map((c) => c.totalPence ?? c.itemPricePence).filter(Boolean));
   const workings = cardHref(query, days, "/workings");
   // Every outbound eBay link reports which card it was on, not just which
   // module — the EPN dashboard is the only per-page traffic signal this site
@@ -204,6 +188,7 @@ function Answer({ query, card, d, set = null, siblings = [], pending, days, setD
     card: { name: card.name, set: card.set, number: card.number, image: card.image },
     marketPence: d.marketPence,
     used: d.used,
+    uk: d.ukLeads,
     windowDays: days,
     lastSale: d.sales && d.sales[0]
       ? { pence: d.sales[0].pence, endedAt: d.sales[0].endedAt }
@@ -211,332 +196,252 @@ function Answer({ query, card, d, set = null, siblings = [], pending, days, setD
   };
   const searchUrl = ebaySearchUrl(card.q || query, { sold: false, customId: tag("buy-see-all") });
 
-  return (
-    <main>
-      <Crumb
-        label={[card.name, card.number].filter(Boolean).join(" ")}
-        scope={`🇬🇧 ${days}d`}
-      />
-      {set && (
-        <p className="body soft" style={{ margin: "-4px 0 10px", fontSize: 12.5 }}>
-          in <a className="link" href={`/set/${set.slug}`}>{set.name}</a> · {set.total} cards priced
-        </p>
-      )}
+  const move = days >= 90 ? soldMove(d.sales) : null;
+  const name = [card.name, card.number].filter(Boolean).join(" ");
 
-      <div className="headblock answer">
-        <span className="wash" aria-hidden="true" />
-        <span className="sheen" aria-hidden="true" />
-        <div className="hero">
-          <CardArt src={card.image} alt={card.name} className="lg" />
-          <span className="col">
-            <span className="eyebrow lg soft">
-              {[card.set, card.rarity].filter(Boolean).join(" · ") || "Sold comps"}
-            </span>
-            <span className="name">{card.name}</span>
-            <span className="eyebrow soft" style={{ letterSpacing: ".11em" }}>
-              {cheapest ? "Buy it today for" : "Sells for"}
-            </span>
-            <span className="figure" style={{ marginTop: 3 }}>{gbp(heroPence)}</span>
-            <span className="prov">
-              {cheapest
-                ? <>cheapest of {d.listings.length} UK listing{d.listings.length === 1 ? "" : "s"}
-                    {cheapest.postagePence ? <> · +{gbp(cheapest.postagePence)} post</> : <> · free post</>}</>
-                : pending
-                  // The sold figure is on screen within a second; what's listed
-                  // right now takes longer, and saying so beats a spinner where
-                  // the answer should be.
-                  ? <><span className="spinner" /> &nbsp;checking what&rsquo;s listed right now…</>
-                  : <>nothing listed in the UK right now · {d.used} recent sale{d.used === 1 ? "" : "s"}</>}
-            </span>
-          </span>
+  const paid = mostPaid(d.sales);
+  // Raw copies by condition, then slabs: one strip, because "what if mine is
+  // played, or graded?" is one question. None of the slabs feed the price above.
+  const kinds = [
+    ...(d.bands ? [
+      { label: "Near mint", pence: d.bands.nmPence, n: d.bands.nmCount },
+      { label: "Played", pence: d.bands.playedPence, n: d.bands.playedCount }
+    ] : []),
+    ...d.graded.map((g) => ({ label: g.label, pence: g.medianPence, n: g.count }))
+  ].slice(0, 8);
+  const listedSales = d.sales.slice(0, 6);
+
+  return (
+    <main className="cardpage"><div className="screen">
+      <div className="cd-left">
+        <div className="cd-pic"><CardArt src={card.image} alt={card.name} className="lg" big /></div>
+
+        <div className="cd-buy">
+          {cheapest && cheapest.url ? (
+            <a className="cta" href={epnLink(cheapest.url, { customId: tag("buy-hero") })}
+               target="_blank" rel={relFor(cheapest.url, "noopener noreferrer")}>
+              Buy one today for {gbp(cheapest.totalPence)}
+            </a>
+          ) : pending ? (
+            // The sold figure is on screen within a second; what's listed right
+            // now takes longer, and saying so beats holding the answer back.
+            <span className="cta" data-pending="true">Checking what&rsquo;s for sale right now&hellip;</span>
+          ) : (
+            // Nothing to buy is a real state: the useful next move is a
+            // standing eBay search rather than a dead button.
+            <a className="cta" href={searchUrl} target="_blank"
+               rel={relFor("https://www.ebay.co.uk/", "noopener noreferrer")}>
+              None for sale. Watch for one on eBay
+            </a>
+          )}
+          <p className="disclosure">
+            {cheapest && <>The cheapest of {d.listings.length} UK listing{d.listings.length === 1 ? "" : "s"},{" "}
+              {cheapest.postagePence ? <>with {gbp(cheapest.postagePence)} postage in the price</> : "with free postage"}. </>}
+            Affiliate link: we get a small cut if you buy. It never changes the price or which listing we show first.
+          </p>
+          <KeepButtons card={{ ...card, q: card.q || query }} />
+          <TrayButton id={card.id} className="btn ghost tray-one" />
         </div>
 
-        {cheapest && cheapest.url ? (
-          <a className="cta" href={epnLink(cheapest.url, { customId: tag("buy-hero") })}
-             target="_blank" rel={relFor(cheapest.url, "noopener noreferrer")}>
-            See it on eBay UK →
-          </a>
-        ) : pending ? (
-          <span className="cta" data-pending="true">Finding the cheapest one…</span>
-        ) : (
-          // Nothing to buy is a real state, not an empty one: the useful next
-          // move is a standing eBay search rather than a dead button.
-          <a className="cta" href={searchUrl} target="_blank"
-             rel={relFor("https://www.ebay.co.uk/", "noopener noreferrer")}>
-            Watch this card on eBay →
-          </a>
-        )}
-        <p className="disclosure">
-          Affiliate link — we get a small cut if you buy. Never changes the price or which listing we show first.
-        </p>
+        <div className="cd-side">
+          <section>
+            <h2>Being offered one?</h2>
+            <div className="askrow">
+              <label className="askbox">£
+                <input
+                  value={ask}
+                  onChange={(e) => setAsk(e.target.value.replace(/[^0-9.]/g, ""))}
+                  inputMode="decimal"
+                  aria-label="The price you are being asked"
+                  placeholder="0"
+                />
+              </label>
+              <span className="verdict" data-tone={verdict ? verdict.tone : undefined} aria-live="polite">{verdict ? verdict.call : ""}</span>
+            </div>
+            <p className="micro">
+              {askPence
+                ? <>{onlineLine(askPence, cheapest)} {verdict ? verdict.notes[0] : null}</>
+                : <>Type what they&rsquo;re asking and we&rsquo;ll tell you how it compares.</>}
+            </p>
+          </section>
+          {d.marketPence != null && (
+            <section>
+              <h2>Send the price to someone</h2>
+              <ShareButton
+                payload={sharePayload}
+                filename={`lastcomp-${name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "") || "card"}.png`}
+              />
+            </section>
+          )}
+        </div>
       </div>
 
-      <div className="screen tight">
-        {d.caveats.length > 0 && (
-          <div className="caveats">
-            {d.caveats.map((c, i) => (
-              <p className="caveat" data-tone={c.tone} key={i}>{c.text}</p>
-            ))}
-          </div>
-        )}
+      <div className="cd-right">
+        <header className="cd-head">
+          <h1>{card.name}</h1>
+          <p>
+            {[set ? <a key="set" href={`/set/${set.slug}`}>{set.name}</a> : card.set, card.number, card.rarity]
+              .filter(Boolean).map((part, i) => <span key={i}>{i > 0 && ", "}{part}</span>)}
+          </p>
+        </header>
 
-        {/* variantsPresent returns a COUNT MAP, not a list — reading .length off
-            it silently hid this control entirely on the first attempt. */}
-        {Object.keys(d.variantsHere).length > 0 && (
-          <div className="variants">
-            <span className="eyebrow">Which printing</span>
-            <div className="pills" style={{ marginTop: 7 }}>
-              {VARIANTS.filter((v) => v.key === "any" || d.variantsHere[v.key]).map((v) => {
-                // A variant is just a different search, so it gets its own URL
-                // rather than being a control that mutates this one.
-                const target = [card.name, card.number, card.set, ...variantQueryTerms(v.key)]
-                  .filter(Boolean).join(" ").replace(/\s+/g, " ").trim();
-                const on = (card.q || "") === target;
-                return (
-                  <a key={v.key} className="pill" data-on={on}
-                     href={`/card/${encodeURIComponent(target)}`}>
-                    <b>{v.label}</b>
-                    {d.variantsHere[v.key] ? <span>{d.variantsHere[v.key]}</span> : null}
-                  </a>
-                );
-              })}
-            </div>
-          </div>
-        )}
-
-        <div className="pair">
-          <div className="panel">
-            <span className="eyebrow">Sells for</span>
-            <span className="figure sm">{gbp(d.marketPence)}</span>
-            <span style={{ display: "block", fontSize: 11.5, color: "var(--ink-soft)", marginTop: 2 }}>
-              {d.used} sale{d.used === 1 ? "" : "s"}{med != null ? <> · median {gbp(med)}</> : null}
-            </span>
-            {d.lastComp && (
-              <span className="split">
-                Last one sold <b className="lastcomp">{gbp(d.lastComp.pence)}</b>
-                {d.lastComp.endedAt ? <> · {when(d.lastComp.endedAt)}</> : null}
-              </span>
-            )}
-            {d.restPence != null && d.marketUsed > 0 && (
-              <span className="split">
-                UK {gbp(d.ukPence)} · rest of the market {gbp(d.restPence)}
-                {premiumLine(d.ukPence, d.restPence)}
-              </span>
-            )}
-          </div>
-          <div className="panel">
-            <span className="eyebrow">Shifts</span>
-            <span className="dsp dsp-700" style={{ fontSize: 13, color: liquidityColour(d.liquidity.band) }}>
-              {d.liquidity.label}
-            </span>
-            <span style={{ display: "block", fontSize: 11.5, color: "var(--ink-soft)", marginTop: 2 }}>
-              {rateLine(d.liquidity)}
-            </span>
-          </div>
-        </div>
-
-        <div className="panel pad13" style={{ marginTop: 10 }}>
-          <div style={{ display: "flex", alignItems: "baseline", gap: 8 }}>
-            <span className="eyebrow">Confidence</span>
-            <span className="confpill" data-level={d.confidence.level}>{d.confidence.tier}</span>
-          </div>
-          <div className="confbar" aria-hidden="true">
-            {[0, 1, 2].map((i) => <i key={i} data-on={i < d.confidence.filled} />)}
-          </div>
-          <p className="body" style={{ margin: "9px 0 0", fontSize: 12.5 }}>{d.confidence.prose}</p>
-          <div style={{ display: "flex", alignItems: "center", flexWrap: "wrap", gap: 12, marginTop: 9 }}>
-            <a className="link" href={workings}>See the workings →</a>
-            {/* Sits beside the workings rather than under the price: both are
-                for someone who intends to pass the answer on. */}
-            <ShareButton
-              payload={sharePayload}
-              filename={`lastcomp-${[card.name, card.number].filter(Boolean).join("-")
-                .toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "") || "card"}.png`}
-            />
-          </div>
-        </div>
-
-        {d.bands && (
-          <div className="panel pad13" style={{ marginTop: 10 }}>
-            <span className="eyebrow">Condition is doing the work here</span>
-            <div className="bands">
+        <section className="cd-price">
+          <span className="seg">
+            {SOLD_WINDOWS.map((w) => <button key={w} type="button" aria-pressed={w === days} onClick={() => setDays(w)}>{w} days</button>)}
+          </span>
+          {d.marketPence != null ? (
+            <div className="price">
               <div>
-                <span className="bandlabel">Near mint</span>
-                <span className="figure sm">{gbp(d.bands.nmPence)}</span>
-                <span className="bandn">{d.bands.nmCount} sale{d.bands.nmCount === 1 ? "" : "s"}</span>
+                <p className="price-l">{d.subjectGrade ? "This slab usually sells for" : "Usually sells for"}{d.ukLeads && " in the UK"}</p>
+                <b className="block">{gbp(d.marketPence)}</b>
               </div>
-              <div>
-                <span className="bandlabel">Played</span>
-                <span className="figure sm">{gbp(d.bands.playedPence)}</span>
-                <span className="bandn">{d.bands.playedCount} sale{d.bands.playedCount === 1 ? "" : "s"}</span>
+              <div className="price-r">
+                {move && Math.abs(move.pct) >= 0.01 && <p><Pct value={move.pct} /> in 30 days, from {money(move.was)}</p>}
+                <p><b>{d.used}</b> {d.ukLeads && "UK "}sale{d.used === 1 ? "" : "s"} counted{d.excludedCount > 0 && <>, <b>{d.excludedCount}</b> left out</>}</p>
+                {paid && <p>Most people paid <b>{money(paid.lo)} to {money(paid.hi)}</b></p>}
+                {d.ukLeads && d.wideUsed > d.used && d.widePence != null && (
+                  <p>With overseas sellers too, <b>{gbp(d.widePence)}</b> from {d.wideUsed} sales</p>
+                )}
+                {!d.ukLeads && d.ukPence != null && d.used > d.marketUsed && (
+                  <p>UK sellers alone, <b>{gbp(d.ukPence)}</b> from {d.marketUsed} sale{d.marketUsed === 1 ? "" : "s"}</p>
+                )}
               </div>
             </div>
-            <p className="micro" style={{ marginTop: 9 }}>
-              Only sellers who stated a condition. On this card that is a{" "}
-              {Math.round((d.bands.nmPence / d.bands.playedPence - 1) * 100)}% difference,
-              so which one you are holding matters more than the headline.
-            </p>
-          </div>
-        )}
+          ) : (
+            <p className="says">We couldn&rsquo;t find enough good sales in the last {days} days to put a price on this one.</p>
+          )}
+          {d.caveats.map((c, i) => <p className="caveat" data-tone={c.tone} key={i}>{c.text}</p>)}
+          <SalesChart sales={d.sales} leftOut={d.leftOut} windowDays={days} />
+        </section>
 
-        {d.graded.length > 0 && (
-          <div className="panel pad13" style={{ marginTop: 10 }}>
-            <span className="eyebrow">Graded, if yours were slabbed</span>
-            <div className="graded">
-              {d.graded.slice(0, 6).map((g) => (
-                <div className="gradedrow" key={g.key}>
-                  <span className="gtier">{g.label}</span>
-                  <span className="gprice">{gbp(g.medianPence)}</span>
-                  <span className="gn">{g.count} sale{g.count === 1 ? "" : "s"}</span>
-                </div>
-              ))}
-            </div>
-            <p className="micro" style={{ marginTop: 8 }}>
-              A different market from a raw card, and none of these are in the price above.
-            </p>
-          </div>
-        )}
-
-        {d.sales.length >= 2 && (
-          <div className="panel pad13" style={{ marginTop: 10 }}>
-            <div style={{ display: "flex", alignItems: "baseline", gap: 8 }}>
-              <span className="section-title">What it&rsquo;s been doing</span>
-              <span style={{ fontSize: 11, color: "var(--ink-faint)" }}>
-                daily median · dashed line is the {days}-day figure
-              </span>
-            </div>
-            <TrendChart
-              sales={d.sales.filter((s) => s.t).map((s) => ({ t: s.t, v: s.pence }))}
-              medianPence={d.marketPence}
-              windowDays={days}
-            />
-          </div>
-        )}
-
-        <div className="panel pad13" style={{ marginTop: 10 }}>
-          <span className="eyebrow">Someone&rsquo;s offering it to you at</span>
-          <div className="askrow">
-            <span className="cur">£</span>
-            <input
-              value={ask}
-              onChange={(e) => setAsk(e.target.value.replace(/[^0-9.]/g, ""))}
-              inputMode="decimal"
-              aria-label="The price you are being asked"
-              placeholder="0"
-            />
-            <span className="verdict" data-tone={verdict ? verdict.tone : undefined}>
-              {verdict ? verdict.call : ""}
-            </span>
-          </div>
-          <p className="body" style={{ margin: "9px 0 0", fontSize: 12.5, lineHeight: 1.6 }}>
-            {askPence
-              ? <>{onlineLine(askPence, cheapest)} {verdict ? verdict.notes[0] : null}</>
-              : <>Type what they&rsquo;re asking and we&rsquo;ll tell you how it compares to what this card actually sells for.</>}
-          </p>
-        </div>
-
-        <div className="windowrow">
-          <span className="eyebrow">Sold window</span>
-          <div className="pills" style={{ marginTop: 7 }}>
-            {SOLD_WINDOWS.map((w) => (
-              <button key={w} type="button" className="pill" data-on={w === days}
-                      onClick={() => setDays(w)}>
-                <b>Last {w} days</b>
-              </button>
-            ))}
-          </div>
-          <p className="micro" style={{ marginTop: 7 }}>
-            Ninety days finds more sales; thirty is more current on a card that&rsquo;s moving.
-          </p>
-        </div>
-
-        {d.listings.length > 0 && (
-          <div className="panel list" style={{ marginTop: 10 }}>
-            <div style={{ display: "flex", alignItems: "baseline", gap: 8, marginBottom: 6, paddingTop: 9 }}>
-              <span className="section-title">Cheapest listings now</span>
-              <span style={{ fontSize: 11, color: "var(--ink-faint)" }}>
-                {d.listings.length} on eBay UK
-              </span>
-            </div>
-            {/* Said out loud rather than quietly dropped: a count that shrinks
-                with no explanation reads as having found less than we did, and
-                "too cheap to be this card" is the useful half of the answer —
-                it tells someone what they'll see if they go and look. */}
-            {d.suppressedListings > 0 && (
-              <p className="body soft" style={{ margin: "0 0 8px", fontSize: 12 }}>
-                {d.suppressedListings} cheaper {d.suppressedListings === 1 ? "listing is" : "listings are"} hidden
-                {d.listingFloorPence ? <> — under {gbp(d.listingFloorPence)}</> : null}, which is too far below what
-                this card sells for to be the same card. Fakes and wrong printings collect at the bottom of the list.
+        <div className="cd-rest">
+          {kinds.length > 0 && (
+            <section className="kinds-w">
+              <div className="kinds">
+                {kinds.map((k) => <div key={k.label}><span>{k.label}</span><b>{gbp(k.pence)}</b><span>{k.n} sale{k.n === 1 ? "" : "s"}</span></div>)}
+              </div>
+              <p className="micro">
+                {d.bands && <>Condition only counts sellers who stated one. </>}
+                {d.graded.length > 0 && !d.subjectGrade && "Slabs are a different market, and none of them are in the price above."}
+                {d.graded.length > 0 && d.ukLeads && !d.rawSide.uk && " Too few sold from the UK, so slab prices count overseas sellers too."}
               </p>
-            )}
-            {d.listings.slice(0, 4).map((l, i) => (
-              <a key={l.url || i} className="listing" href={epnLink(l.url, { customId: tag("buy-row") })}
-                 target="_blank" rel={relFor(l.url, "noopener noreferrer")}>
-                <span className="rowprice">{gbp(l.totalPence)}</span>
-                <span className="title">{l.title}</span>
-                <span className="cond">{l.condition || ""}</span>
-              </a>
-            ))}
-            <a className="link" style={{ display: "inline-block", margin: "10px 0 6px" }}
-               href={searchUrl} target="_blank"
-               rel={relFor("https://www.ebay.co.uk/", "noopener noreferrer")}>
-              All {d.listings.length} on eBay →
-            </a>
-          </div>
-        )}
+            </section>
+          )}
 
-        {/* Somewhere to go next, and the internal linking this site had none
-            of. Rendered from the manifest, so it costs no query — the prices
-            live on the set page, one click away, which does the database work
-            once for the whole set instead of on every card view. */}
-        {set && siblings.length > 0 && (
-          <div className="panel list" style={{ marginTop: 10 }}>
-            <div style={{ display: "flex", alignItems: "baseline", gap: 8, marginBottom: 8, paddingTop: 9 }}>
-              <span className="section-title">More from {set.name}</span>
-              <span className="spacer" style={{ flex: 1 }} />
-              <a className="link" style={{ fontSize: 12 }} href={`/set/${set.slug}`}>
-                All {set.total} by value →
-              </a>
-            </div>
-            <div className="siblings">
-              {siblings.map((c) => (
-                <a className="sibling" key={c.q} href={`/card/${encodeURIComponent(c.q)}`}>
-                  <span className="nm">{c.name}</span>
-                  <span className="mt">{c.number}</span>
+          <div className="counted">
+            <section>
+              <h2>The sales we counted</h2>
+              {listedSales.length === 0 && <p className="body">None in the last {days} days.</p>}
+              {listedSales.map((x, i) => (
+                <div className="ln" key={x.url || i}><span className="when">{(x.endedAt && when(x.endedAt)) || "Sold"}</span><span className="title">{x.title}</span><b>{gbp(x.pence)}</b></div>
+              ))}
+              <p style={{ marginTop: 14 }}><a className="link" href={workings}>{d.sales.length > listedSales.length ? `See all ${d.sales.length}` : "See the workings"}, and what you&rsquo;d keep if you sold it</a></p>
+            </section>
+            {d.excludedCount > 0 && (
+              <section>
+                <h2>And the ones we didn&rsquo;t</h2>
+                {d.exclusions.map((x) => <div className="ln" key={x.reason}><span>{x.reason}</span><b>{x.n}</b></div>)}
+              </section>
+            )}
+          </div>
+
+          <div className="counted even">
+            <section>
+              <h2>How sure are we? <em>{d.confidence.tier}</em></h2>
+              <p className="body">{d.confidence.prose}</p>
+            </section>
+            <section>
+              <h2>Does it sell? <em>{d.liquidity.label}</em></h2>
+              {!rateLine(d.liquidity).startsWith(d.liquidity.label) && <p className="body">{rateLine(d.liquidity)}.</p>}
+            </section>
+          </div>
+
+          <GradingPanel d={d} days={days} />
+
+          {d.listings.length > 0 && (
+            <section>
+              <h2>Cheapest for sale now</h2>
+              {/* Said out loud rather than quietly dropped: a count that shrinks
+                  with no explanation reads as having found less than we did. */}
+              {d.suppressedListings > 0 && (
+                <p className="body" style={{ marginTop: 8 }}>
+                  We&rsquo;ve hidden {d.suppressedListings} cheaper {d.suppressedListings === 1 ? "listing" : "listings"}
+                  {d.listingFloorPence ? <> under {gbp(d.listingFloorPence)}</> : null}. That is too far below what this
+                  card sells for to be the same card. Fakes and wrong printings collect at the bottom of the list.
+                </p>
+              )}
+              {d.listings.slice(0, 4).map((l, i) => (
+                <a key={l.url || i} className="ln" href={epnLink(l.url, { customId: tag("buy-row") })}
+                   target="_blank" rel={relFor(l.url, "noopener noreferrer")}>
+                  <span className="title">{l.title}</span>
+                  {l.condition && <span className="when wide">{l.condition}</span>}
+                  <b>{gbp(l.totalPence)}</b>
                 </a>
               ))}
-            </div>
-          </div>
-        )}
+              <p style={{ marginTop: 14 }}><a className="link" href={searchUrl} target="_blank"
+                 rel={relFor("https://www.ebay.co.uk/", "noopener noreferrer")}>
+                {d.listings.length === 1 ? "See it on eBay" : `See all ${d.listings.length} on eBay`}
+              </a></p>
+            </section>
+          )}
 
+          {card.id && <GuidePanel id={card.id} />}
+
+          {/* variantsPresent returns a COUNT MAP, not a list. Reading .length
+              off it silently hid this control on the first attempt. */}
+          {Object.keys(d.variantsHere).length > 0 && (
+            <section>
+              <h2>Which printing is yours?</h2>
+              <div className="pills">
+                {VARIANTS.filter((v) => v.key === "any" || d.variantsHere[v.key]).map((v) => {
+                  // A variant is just a different search, so it gets its own URL
+                  // rather than being a control that mutates this one.
+                  const target = [card.name, card.number, card.set, ...variantQueryTerms(v.key)]
+                    .filter(Boolean).join(" ").replace(/\s+/g, " ").trim();
+                  const on = (card.q || "") === target;
+                  return (
+                    <a key={v.key} className="pill" data-on={on}
+                       href={`/card/${encodeURIComponent(target)}`}>
+                      <b>{v.label}</b>
+                      {d.variantsHere[v.key] ? <span>{d.variantsHere[v.key]}</span> : null}
+                    </a>
+                  );
+                })}
+              </div>
+            </section>
+          )}
+
+          {/* The internal linking. Rendered from the manifest, so it costs no
+              query: the prices live on the set page, one click away. */}
+          {set && siblings.length > 0 && (
+            <section>
+              <h2>More from {set.name}</h2>
+              <div className="pills">
+                {siblings.map((c) => (
+                  <a className="pill" key={c.q} href={`/card/${encodeURIComponent(c.q)}`}>
+                    <b>{c.name}</b><span>{c.number}</span>
+                  </a>
+                ))}
+              </div>
+              <p style={{ margin: "14px 0 0" }}><a className="link" href={`/set/${set.slug}`}>See all {set.total} by value</a></p>
+            </section>
+          )}
+          {pokemon.length > 0 && (
+            <p className="body">{pokemon.map((s) => <a className="link next" key={s.slug} href={`/pokemon/${s.slug}`}>Every {s.name} card</a>)}</p>
+          )}
+        </div>
       </div>
-    </main>
+    </div></main>
   );
 }
 
-/** UK against the rest, when the gap is big enough to be worth a sentence. */
-function premiumLine(ukPence, restPence) {
-  if (!ukPence || !restPence) return null;
-  const diff = ukPence / restPence - 1;
-  if (Math.abs(diff) < 0.05) return <> · in line</>;
-  return <> · UK is <b className={diff > 0 ? "up" : "down"}>
-    {Math.abs(Math.round(diff * 100))}% {diff > 0 ? "higher" : "lower"}
-  </b></>;
-}
-
-function liquidityColour(band) {
-  if (band === "very-liquid" || band === "liquid") return "var(--good)";
-  if (band === "slow") return "var(--warn)";
-  return "var(--ink-soft)";
-}
-
-/** "~2 a week in the UK", or the honest version when there's nothing to rate. */
+/** "~2 a week on eBay UK", or the honest version when there's nothing to rate. */
 function rateLine(liq) {
-  if (!liq || liq.band === "unknown") return "not enough sales to say";
+  if (!liq || liq.band === "unknown") return "Not enough sales to say";
   const perWeek = liq.recentPerWeek;
-  if (perWeek >= 1) return `~${Math.round(perWeek)} a week in the UK`;
-  if (perWeek > 0) return `about one every ${Math.round(7 / perWeek)} days`;
-  return "nothing recently";
+  if (perWeek >= 1) return `About ${Math.round(perWeek)} a week on eBay UK`;
+  if (perWeek > 0) return `About one every ${Math.round(7 / perWeek)} days`;
+  return "Nothing recently";
 }
 
 /** The vendor's price against the cheapest thing you could buy instead. */
@@ -544,6 +449,6 @@ function onlineLine(askPence, cheapest) {
   if (!cheapest) return "Nothing is listed in the UK right now, so there's nothing to buy it against.";
   const diff = Math.abs(askPence - cheapest.totalPence);
   return askPence > cheapest.totalPence
-    ? `You could buy it online for ${gbp(cheapest.totalPence)} — that's ${gbp(diff)} less than they're asking.`
+    ? `You could buy it online for ${gbp(cheapest.totalPence)}, which is ${gbp(diff)} less than they're asking.`
     : `Cheapest online is ${gbp(cheapest.totalPence)}, so this is ${gbp(diff)} cheaper than buying it.`;
 }

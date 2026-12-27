@@ -43,6 +43,7 @@ tools/           stream-relay: a local server OBS points at during an eBay Live
 Start Stream…    double-click launchers for the relay, at the root because the
                  point of them is not having to find a folder
 supabase/        migrations, shared by both
+scripts/build-market.mjs   Last Comp's market pages, built daily by Actions
 docs/            research reports; MARKETING.md is the current acquisition plan
                  HOW_PRICING_WORKS.md is the app's pricing in plain English
                  PRICING_RESEARCH.md is where to strengthen it next
@@ -54,7 +55,7 @@ stream` (the relay, only while streaming).
 
 ## Checks
 
-`npm run check` runs forty table tests, no framework, non-zero exit on failure:
+`npm run check` runs seventy-odd table tests, no framework, non-zero exit on failure:
 
 - `scripts/check-language.mjs` — which sets `languageOf` calls English.
 - `scripts/check-corebrowser.mjs` — what shared code ships to a BROWSER: a
@@ -447,6 +448,47 @@ stream` (the relay, only while streaming).
   warns (never your own, a finished one or a stale one), a heartbeat keeps
   the start and a change of hands resets it, one row per job per stage, and
   the table named in its store alone.
+
+- `scripts/check-market.mjs` — Last Comp's market section
+  (`apps/public/lib/market`): which price moves count and why the rest don't,
+  the eras and their index, the boards, sleepers, that a post is dated, fits
+  and carries no eBay link, the wishlist and collection (`lib/collection.js`:
+  sold beats guide, a slab never takes a raw price, gain only over costed
+  cards, a saved file loads back), and greps that none of these pages can
+  spend a SoldComps request or send what somebody owns off their device.
+
+- `scripts/check-items.mjs` — Last Comp's sealed and Japanese pages: that they
+  say European averages rather than UK sold prices, which of them are for the
+  index, that nothing on them can cost a SoldComps request, and that every eBay
+  link is tagged.
+
+- `scripts/check-pokemon.mjs` — Last Comp's `/pokemon` pages: which Pokémon a
+  card is, mostly the refusals ("mew" is never Mewtwo, Porygon-Z never Porygon,
+  a Nidoran with no sex is on neither page, a Spirit Link or a doll is no
+  Pokémon), that a Tag Team is on both pages, that every page is linked to from
+  six others, that the page and the sitemap ask one function whether it is for
+  the index, and that nothing on them can cost a SoldComps request.
+
+- `scripts/check-studio.mjs` — Last Comp's Studio: the browser's prices and
+  pictures are never believed, what each kind of post may hold, that a guess
+  isn't given away, that a video runs 8 to 15 seconds and only a press loads it, one kind of price per post, every grid fits,
+  captions dated and inside X's and Instagram's limits, addresses, every
+  Studio route asks for the password and an unset one lets nobody in, and the
+  page a post leads to says its eBay links are affiliate links.
+
+- `scripts/check-ukprice.mjs` — whose sales Last Comp's price is made of: UK
+  sellers alone from five counted UK sales, everyone under that; that every
+  sale is counted or left out exactly once ("Overseas seller"), and that
+  grading never sets a UK raw price against worldwide slabs.
+
+- `scripts/check-grading.mjs` — "Is it worth grading?" on Last Comp's card
+  pages and `/grading`: the sums as a table, the headline, everything it must
+  refuse to say (a grade or a raw price on under three sales, a gap between
+  grades, a worse grade dearer than a better one, a blank cost read as free),
+  and greps that it makes no request, types out no fee and gives no odds.
+
+- `scripts/check-vercelignore.mjs` — the public page's Vercel ignoreCommand only
+  ever exits 0 or 1: a previous SHA missing from the shallow clone means build.
 
 Every case in the first two is a real expansion code or a real sold-listing title. The
 false-positive cases matter more than the true ones: each is something a draft
@@ -1205,40 +1247,45 @@ few one-off promos, which neither index holds.
 
 ## Last Comp: the public page's design system
 
-Dark only, three fonts, four screens. `apps/public/app/globals.css` holds the
-tokens; there is no light palette to fall back to, so nothing is behind a
-`prefers-color-scheme` query.
+**Black and white, 2026-12-27.** The brief was friendly, analytical, and not
+something a machine reaches for. A pink page with a magpie was built first and
+turned down (it read as car insurance), as was a yellow one. What stayed is
+cards sitting at an angle. `apps/public/app/globals.css` holds the tokens.
 
-- **Archivo at width 125%** for anything that shouts — headings, brand, labels,
-  buttons, verdicts — always uppercase. The width axis is the identity, which
-  is why `layout.js` asks next/font for `weight: "variable"` and `axes:
-  ["wdth"]`: request fixed weights instead and next/font refuses the axis, the
-  build still passes, and every heading quietly renders at normal width.
-- **Martian Mono** for exactly two figures a screen (the buy-it-today price and
-  the sells-for figure) and nothing else.
-- **IBM Plex Mono** for rows, dates and inputs; **IBM Plex Sans** for prose.
-
-Fonts are self-hosted through `next/font`, not linked to Google.
+- **The cards are the colour.** White page, `#14161A` ink, greys. Green and red
+  are for up and down only, never without an arrow, a sign or a word. Light only.
+- **Three things hold a page together**: a bold heading, a thin rule, and the
+  black block (the name, the headline price, the one button to press). No
+  gradients, glow, pills, spaced-out capitals or boxes round everything. Tabs
+  are words with an underline. If a change adds one of those, it is drifting.
+- **One typeface, Schibsted Grotesk**, self-hosted through `next/font`.
+  **Never `tabular-nums` with it**: its tabular figures look like a typewriter's.
+- **The front page is a chart made of cards** (`app/CardChart.js`, placed by
+  `lib/market/plot.js`): across is the week's move, up is the price. A card's
+  place is a fact, so one that would land on another is left off, never nudged.
+- **`app/Brand.js` is server-safe** (no `"use client"`): `Mark`, `Lockup` for
+  the PNG routes, `Note`, `PageHead`. So is `app/Pct.js`.
+- **Every sale is a dot** on the card page (`SalesChart.js`), and each one left
+  out is a cross under it with the reason. `lib/sold-stats.js` owns the
+  summaries: "most people paid" is the range less the top and bottom fifth, and
+  says nothing under five sales; the 30-day move needs four sales each side.
+- **The headline is what a card USUALLY SELLS FOR**, not the cheapest listing,
+  which is the black button. The section above on the hero being a minimum
+  still governs that button: it is the cheapest live listing, as the loudest
+  thing to press, with an affiliate link on it.
+- **Every generated picture shares `lib/og.js`** (palette and the two TTFs in
+  `assets/`, read off disk and force-traced in `next.config.js`).
+  `fetch(new URL(…, import.meta.url))` can't be fetched at build time. A
+  missing font draws in the fallback rather than failing.
+- **Chart lines differ by shade and dash, not hue**: modern solid black,
+  mid-era grey, vintage dotted.
 
 **The splash and the iOS launch image are one picture.** iOS draws a static PNG
-before any of our code runs, and the splash animation continues from exactly
-that state — so `lib/splash-frame.js` holds the geometry as numbers and both
-`app/Splash.js` and `app/launch-image/route.js` are generated from it. Hand-
-matching them is how the handoff becomes a visible jump. Frame one is
-deliberately complete-looking on its own (wordmark all white, flat grey rule,
-no holo, no tagline), because a slow network leaves the visitor sitting on it.
-
-Two things learned building it. The launch image needs a real Archivo file —
-`apps/public/assets/Archivo-Expanded-800.ttf`, read off disk and force-traced
-via `outputFileTracingIncludes`, because `fetch(new URL(…, import.meta.url))`
-resolves to a static asset path the bundler can't fetch at build time. And the
-mock's teal bloom is absent from BOTH sides: Satori renders no radial gradient
-at any syntax tried, and a bloom in the DOM against a flat PNG is exactly the
-jump this file exists to prevent.
-
-Startup images go through `metadata.appleWebApp.startupImage`, not a
-hand-written `<head>` — the App Router hoists metadata and a `<head>` in the
-root layout renders nothing.
+before any of our code runs, and the splash continues from exactly that state,
+so `lib/splash-frame.js` holds the geometry and `app/Splash.js` and
+`app/launch-image/route.js` are both generated from it. Startup images go
+through `metadata.appleWebApp.startupImage`: a `<head>` in the root layout
+renders nothing.
 
 ```
 /                        search
@@ -1250,15 +1297,9 @@ root layout renders nothing.
 /card/[q]/share.png      the answer as a 1200x630 PNG — POST any card, GET published
 ```
 
-**The answer screen carries the mark, because it is the screen people
-screenshot.** Price guidance gets given by snipping a rectangle of this site
-into a thread, and the one screen most likely to be passed around was the one
-screen with no brand on it. `Crumb` now ends with a horizontal `<Wordmark
-inline />` — the same two-tone, on one line, because the stacked lockup would
-double the height of a single-row bar. In that row the card NAME is the only
-thing allowed to shrink: it is already on screen in larger type just below,
-and a narrow phone pushing the mark off would undo the point of putting it
-there.
+**The mark is on every screen, because people screenshot the answer.** Price
+guidance gets given by snipping a rectangle of this site into a thread. The
+name sits in the top bar on every page, right above the card.
 
 **`share.png` answers to both methods, and the split is the point.** POST is
 the Save-image button: the figures arrive in the body from the client that
@@ -1318,8 +1359,8 @@ Copy button where the clipboard takes images. The clipboard is handed a
 PROMISE inside the click, not an awaited blob, because Safari requires the
 `ClipboardItem` be constructed within the gesture.
 
-**Nothing on that image is an asking price.** "Buy it today for" is the
-headline everywhere else and is forbidden here for the same reason it is never
+**Nothing on that image is an asking price.** The asking price is
+the button on the card page and is forbidden here for the same reason it is never
 server-rendered — except worse, because a PNG pasted into a Facebook group is
 still being quoted in March while the listing sold in August. Sold figures are
 facts about things that already happened. The image is also always DATED, for
@@ -1412,6 +1453,161 @@ disagreed with the figure above it.
 condition field out of the listing. The mock also shows "sold at auction",
 "14 bids" and "private seller"; SoldComps returns none of those, so they are
 absent rather than guessed.
+
+## Last Comp's market section, wishlist, collection and posts (2026-12-26)
+
+`scripts/build-market.mjs` runs daily (Actions → **Build the market pages**,
+after the nightly Cardmarket pull), reads `cm_price_latest` and
+`cm_price_history`, and writes `market_snapshots` (one JSON a day, every board
+on it) and `market_cards` (one row a card, for lists and filters): migration
+052. The pages only read those, so a visit costs one cached row. Before 052,
+or with no snapshot, each says the figures aren't ready; none errors.
+
+- **Two prices, never blended.** eBay UK sold prices are the answer to "what is
+  it worth". Cardmarket's average is a different market with every condition
+  in it; it is there because it covers every card every day, which 2,000
+  SoldComps requests a month never could. Every figure says which it is. The
+  one guide figure is `guideEur()`: the 7-day average, then trend, then 30-day.
+- **A move has to be backed up** (`judgeMove()` in `signals.js`). The raw file's
+  top riser was a Doduo up 323% with copies on sale for pennies. The trend and
+  the newest sales must both have come a quarter of the way, and the cheapest
+  copy must be at least 30% of the average, or the "move" is just which
+  condition sold. The refused ones are published with their reasons: that is
+  the feature nobody else has. Tuned on one real file and a simulated past, so
+  **look at the first real boards before posting from them.**
+- **Eras are by release date**: vintage to June 2003, mid-era to January 2017,
+  modern after. An index's basket is fixed by the FIRST date's prices; picking
+  it by today's would choose the winners and report that they won.
+- **Artists and release dates** come from `apps/public/data/tcg-facts.json`,
+  built from TCGdex by `scripts/build-tcg-facts.mjs`. Rerun it for a new set.
+- **The wishlist and collection live in localStorage** (`/wishlist`, `/collection`) and nowhere else. The
+  pages ask for prices by card id and send no quantity, cost or target; the
+  privacy page promises exactly that. A CSV import adds only confident matches
+  and names the rest.
+- **Daily posts** (`posts.js`): three a day off a fixed week, under Studio →
+  Daily posts, with pictures from `/post/<date>/<kind>/<shape>` and captions,
+  and at `/posts.xml` for a scheduler, each item appearing at its UK time. No
+  eBay link on any (it would make the post an advert), no set logos, always
+  dated. **Card pictures ARE on posts, decided 2026-12-27**; the set share
+  image still has none.
+- **Emails or push with an eBay link need eBay Partner Network's written
+  approval first.** Link to the card page instead.
+
+## The price is the UK's, where five UK sales say so (2026-12-27)
+
+Decided 2026-12-27, Last Comp only; core and the app are untouched. A saved
+Umbreon VMAX read £1,422 with every seller in it and £1,025 from UK ones.
+`priceCard()` leads with UK sellers from `MIN_UK_SALES` (5) counted sales and
+with everyone under that, and every page, set total, share picture and
+wishlist figure takes `pence`, so none can disagree.
+
+- **`rec`, `used`, the chart, the workings and the confidence are the lead's.**
+  `wide` is always the pooled figure, shown beside the price.
+- **An overseas sale is left out by name** (`excludedComps`,
+  `nonUkLocation`), so counted plus left out is still every sale.
+- **How fast a card sells still counts everyone**: it is about eBay UK, not
+  about sellers.
+- **Grading compares the same sellers on both sides** (`gradingSides()`), so
+  its raw figure can be the pooled one, and it says so.
+
+## Every card of one Pokémon (2026-12-27)
+
+`/pokemon/<name>` is every card we price for one Pokémon, English and Japanese
+apart, and `/pokemon` is the way in. No migration: the cards are `post_items`
+rows, and the list of which Pokémon have any is **row 2 of `post_facets`**,
+written by `build-post-items.mjs`. Until that has run once after a deploy,
+`/pokemon` says it isn't ready, and the pages carry no neighbours.
+
+- **The name is all there is to go on**, so `pokemonOn()` in
+  `apps/public/lib/market/pokemon.js` reads it against the real species list
+  (`species.js`, from PokéAPI, rebuilt by `scripts/build-pokemon-species.mjs`
+  when a generation comes out). Whole words, longest name first. Measured
+  against TCGdex's own Pokédex numbers on 20,140 English cards: it disagrees on
+  six names, three of them TCGdex's own mistakes.
+- **A Nidoran keeps its sex**: cleaning a Cardmarket name takes "[F]" off with
+  the attacks, so `withSex()` puts it back when the table is built.
+- **Under three cards is `noindex`** and out of the sitemap. So is any filtered
+  or later page. `pokemonDirectives()` is the one answer.
+- **Prices are Cardmarket averages**, never UK sold prices, and say so.
+- A card page links to its Pokémon from the text BEFORE the card's number,
+  because sets are named after Pokémon too (Deoxys).
+
+## Last Comp's Studio: posts made of cards, and where they lead (2026-12-27)
+
+`/studio` is where we make "top 15" picture posts: English cards, Japanese
+cards or sealed. It is ours, behind `STUDIO_PASSWORD` on `compfinder-public`
+(eight characters or more). **Unset means nobody gets in.** Migration 053.
+
+- **`post_items` is what a post can be made of**, one row a thing with a
+  Cardmarket price, filled by `scripts/build-post-items.mjs` straight after the
+  market build. `/sealed`, `/japanese` and `/item/<id>` read it too. An English
+  card's page is still `/card/<q>`, because that is the one with UK sales.
+- **One kind of price per post** (`BASES` in `lib/studio/post.js`): the guide,
+  eBay UK sold, PSA 10 sold, or typed with a source. A card with no price of
+  that kind blocks the save and is named. It never borrows another kind's.
+- **The browser sends ids, never facts.** `resolvePost()` reads names, pictures
+  and guide prices from our table; only a name edit, looked-up figures and
+  typed prices come from the page.
+- **One renderer** (`app/p/draw.js`) for the preview, the saved picture and the
+  unfurl. `layout()` picks whichever grid makes the pictures biggest. Pictures
+  come through `lib/studio/art.js`, which only fetches from the picture hosts
+  our table uses.
+- **The picture sends people to the site.** Every post has a typeable address
+  (`lastcomp.co.uk/p/gengar`) printed on it with a QR drawn locally. That page
+  is the same list, tappable, with today's prices, a card page behind each and
+  a "Find on eBay" link tagged `post-card-<code>-<number>`, so the EPN report
+  says which post earned. `/links` is the one for a bio. Both are noindex.
+- **Five kinds of post** (`FORMATS` in `lib/studio/post.js`): list, Spotlight,
+  This or that, Guess the price, What £X buys. The kind is in the saved JSON
+  (`format`); a post without one is a list and draws byte for byte as it did.
+  `pagesOf()` returns `{ items, from, hide }`: a guess draws each picture twice,
+  and no caption but the second picture's description has its answers in. The
+  page behind it shows them, and the caption says so. A budget post is refused
+  over its budget, and prices on it always show pence so they add up.
+- **"Save video" is made in the browser, never on a server.**
+  `lib/studio/video-plan.js` is the timing (8 to 15 seconds, last to first,
+  ending on the address), `video.js` draws and encodes H.264 through WebCodecs
+  and `mediabunny` (MPL-2.0, used as published), and only a press imports it.
+  A canvas needs pictures from our own address: `/api/studio/art` takes a saved
+  post's code and a place in it, never a URL. Video frames are a canvas, not
+  `draw.js`, so a word or price rule belongs in `post.js`, where both read it.
+  Load the font by its own name: the fallback next/font lists beside it is the
+  device's Arial, and a phone without it rejects the load.
+- **An address never changes meaning.** "gengar" taken means "gengar-2"; only
+  "Save changes" on that post rewrites it.
+- **No affiliate link inside the Studio.** They would be ours to click.
+- **The tray** is "Add to a post" on card, item and post pages, kept on the
+  device and shown only once signed in.
+- UK sold and PSA 10 lookups go through `/api/price` one card at a time on a
+  press, and share its cache. Fifteen cold cards is fifteen of the month's 2,000.
+
+## Is it worth grading? (Last Comp, 2026-12-27)
+
+`apps/public/lib/grading.js` owns it, for the card page
+(`app/card/[q]/GradingPanel.js`) and the `/grading` list. It compares selling
+raw now with selling a slab, both through `netPence()` in `lib/verdict.js`,
+less the visitor's own grading cost and postage. No request of its own, ever.
+
+- **Never a chance of a grade.** Sales can't say, so nothing does.
+- **Three sales or no figure**, for a grade and for the raw card
+  (`gradedMinComps`), and the gap is said out loud. "You need a PSA 10" is
+  only printed when the 9 is priced too; under a tenth of the raw price is
+  "only just pays".
+- **A worse grade that sold for more than a better one loses its figure**
+  (`inOrder()`), or the thinner of the pair does: a real Umbreon VMAX had seven
+  PSA 8s dearer than twenty-three PSA 9s, and the first draft said an 8 pays.
+- **Companies are kept apart here**, unlike the engine: the visitor pays one
+  of them, and their prices differ.
+- **Slab sales go through `slabTiers()`**, which judges each as if that slab
+  were the card. Core's `gradedBreakdown()` only checks the name, so Japanese,
+  proxy and other-number slabs got in. The Studio still reads core's.
+- **The starting cost is ACE's published £18 (Basic), called an example.**
+  PSA's UK price and insured postage could not be confirmed, so postage starts
+  blank and the answer says "before any postage". Recheck `EXAMPLE_FEE` now
+  and then; it carries the date it was read.
+- **`/grading` rides on `loadAllSets()`**, the hourly cache read `/sets`
+  already makes. Under `MIN_BOARD` cards it says so, is noindex and leaves the
+  sitemap. How many of the 455 qualify on live data has not been measured.
 
 ## The copy on the shelf is only the same card if it is the same printing
 
@@ -3217,8 +3413,14 @@ skipped outright. `compfinder-public` builds Production only when `apps/public`,
 `packages/core` or the root package files changed since its last deploy
 (`VERCEL_GIT_PREVIOUS_SHA`), so an app-only merge never touches the public
 page. A Preview you do want is a **Redeploy** from the dashboard, or delete the
-line. If the previous SHA is missing from the shallow clone the diff errors,
-which counts as "build" — the safe direction.
+line. **An ignoreCommand may only exit 0 (skip) or 1 (build); any other code
+FAILS the deployment.** This file used to say a missing previous SHA "errors,
+which counts as build" — it does not: `git diff` exits 128, and that failed
+every Last Comp deploy from 2026-10-10 to 2026-11-26, because the last good
+deploy's SHA never moved on and fell out of Vercel's shallow clone. No public
+or core code changed in that window, so nothing stale was served; the fix
+(`git cat-file -e` first, then `&& exit 0 || exit 1`) is pinned by
+`check-vercelignore.mjs`.
 
 Verify locally (`npm run check`, `npm run build:public`), let fixes accumulate
 on the branch, and merge once you have something worth deploying. If the site

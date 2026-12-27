@@ -178,10 +178,12 @@ for (const key of keys) {
 ok("a tracing key covers the share route",
    keys.some((k) => k.startsWith("/card/") || k === "/card/**"));
 // The file it reaches for must exist under the traced directory.
-ok("the Archivo file is where the route looks for it",
-   readFileSync(join(ROOT, "apps/public/assets/Archivo-Expanded-800.ttf")).byteLength > 1000);
+for (const f of ["SchibstedGrotesk-600.ttf", "SchibstedGrotesk-900.ttf"]) {
+  ok(`the route looks for ${f}`, read("apps/public/lib/og.js").includes(f.slice(17, -4)));
+  ok(`${f} is there`, readFileSync(join(ROOT, "apps/public/assets", f)).byteLength > 1000);
+}
 // A missing font degrades rather than throwing.
-ok(`${ROUTE} survives a missing font`, /fontData = null/.test(route));
+ok("a missing font degrades rather than throwing", /catch[\s\S]*fonts = null/.test(read("apps/public/lib/og.js")));
 
 /* -- 7. the artwork, which took the whole button down once ---------------- */
 // The catalogue stores image_small as <card>/low.webp. A browser draws WEBP

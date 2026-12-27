@@ -1,49 +1,15 @@
 import "./globals.css";
-import { Archivo, Martian_Mono, IBM_Plex_Mono, IBM_Plex_Sans } from "next/font/google";
+import { Schibsted_Grotesk } from "next/font/google";
+import SiteNav from "./SiteNav";
+import PostTray from "./PostTray";
+import { SPLASH } from "@/lib/splash-frame";
 import { indexingAllowed } from "@/lib/indexing";
 
 /**
- * Fonts are self-hosted, not linked. next/font downloads the files at build
- * time and serves them from our own origin, which is what the handoff asked
- * for — a <link> to Google on a page whose whole promise is speed is a round
- * trip to somebody else's CDN before any text can paint.
- *
- * Archivo carries a width axis, and the identity is built on the 125% width.
- * Asking for `wdth` here is what makes `font-variation-settings:"wdth" 125`
- * in globals.css mean anything; without the axis the browser gets the normal
- * width and every heading quietly reads too narrow.
+ * The font is self-hosted, not linked: next/font downloads it at build time and
+ * serves it from our own origin, so no text waits on somebody else's CDN.
  */
-const display = Archivo({
-  subsets: ["latin"],
-  // The whole variable range, because next/font only allows extra axes when
-  // the weight is variable too — and the width axis is the point here.
-  weight: "variable",
-  axes: ["wdth"],
-  variable: "--font-display",
-  display: "swap"
-});
-
-// Two figures a screen, one weight. Nothing else uses it.
-const figure = Martian_Mono({
-  subsets: ["latin"],
-  weight: ["600"],
-  variable: "--font-figure",
-  display: "swap"
-});
-
-const mono = IBM_Plex_Mono({
-  subsets: ["latin"],
-  weight: ["400", "500", "600"],
-  variable: "--font-mono",
-  display: "swap"
-});
-
-const sans = IBM_Plex_Sans({
-  subsets: ["latin"],
-  weight: ["400", "600", "700"],
-  variable: "--font-sans",
-  display: "swap"
-});
+const sans = Schibsted_Grotesk({ subsets: ["latin"], weight: ["500", "600", "700", "800", "900"], variable: "--font-sans", display: "swap" });
 
 const STARTUP = [
   [1179, 2556], [1284, 2778], [1170, 2532], [1125, 2436],
@@ -83,7 +49,8 @@ export const metadata = {
   // nothing at all.
   appleWebApp: {
     title: "Last Comp",
-    statusBarStyle: "black-translucent",
+    // Dark clock and battery, because the page under them is white.
+    statusBarStyle: "default",
     startupImage: STARTUP.map(([w, h]) => ({
       url: `/launch-image?w=${w}&h=${h}`,
       media: `(device-width: ${w / 3}px) and (device-height: ${h / 3}px) and (-webkit-device-pixel-ratio: 3)`
@@ -92,7 +59,7 @@ export const metadata = {
 };
 
 export const viewport = {
-  themeColor: "#0B1011",
+  themeColor: SPLASH.ground,
   width: "device-width",
   initialScale: 1
 };
@@ -142,14 +109,16 @@ export default function RootLayout({ children }) {
   return (
     <html
       lang="en-GB"
-      className={`${display.variable} ${figure.variable} ${mono.variable} ${sans.variable}`}
+      className={sans.variable}
     >
       <body>
         {/* First thing in the body so it runs before anything below it is
             painted. Not in a hand-written <head>: the App Router hoists
             metadata and a <head> here renders nothing. */}
         <script dangerouslySetInnerHTML={{ __html: SPLASH_DECIDER }} />
+        <SiteNav />
         <div className="app">{children}</div>
+        <PostTray />
       </body>
     </html>
   );

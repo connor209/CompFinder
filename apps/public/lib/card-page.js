@@ -26,6 +26,9 @@ import { stripAsk } from "./grade-ask.js";
 import { cacheKeyFor } from "./cache-key.js";
 import { DEFAULT_SOLD_WINDOW, deriveWindow } from "./windows.js";
 import { priceCard } from "./price.js";
+import { boardRow, gradingSides } from "./grading.js";
+import { settingsForCard } from "./settings.js";
+import { buildCompTokens } from "./tokens.js";
 import PUBLISHED from "./published-cards.js";
 
 /**
@@ -293,7 +296,11 @@ export function hubView(result) {
  * is priced and dropped as it arrives, and running long stops the loop with
  * `complete: false` rather than the whole page.
  *
- * Returns { sets, complete }. Every published set is in `sets` whether or not
+ * It also fills /grading. That page needs the same 455 payloads, and a second
+ * read of them would double the heaviest one on the site, so each card's raw
+ * and slab sales are compared here while its comps are in hand.
+ *
+ * Returns { sets, complete, grading }. Every published set is in `sets` whether or not
  * it got a price — straight from the manifest — so a cache failure costs the
  * numbers and never the list.
  */
@@ -327,10 +334,14 @@ export async function loadAllSets({ windowDays = DEFAULT_SOLD_WINDOW, maxAgeDays
     .filter(Boolean);
 
   let complete = true;
+  const grading = [];
   try {
     const service = createServiceClient();
     const notBefore = new Date(Date.now() - maxAgeDays * 86400000).toISOString();
     const started = Date.now();
+    // Kept out of the budget below and capped on its own, so /grading can never
+    // be the reason /sets is missing a price.
+    let gradingMs = 0;
 
     for (let i = 0; i < wanted.length; i += 40) {
       // A TIME BUDGET, because this is the one read that touches all 455
@@ -338,7 +349,7 @@ export async function loadAllSets({ windowDays = DEFAULT_SOLD_WINDOW, maxAgeDays
       // unfilled, so the NEXT visitor pays the same cost and dies the same
       // way — the page would be broken for everyone, forever. Stopping early
       // with some sets unpriced caches a usable answer instead.
-      if (Date.now() - started > budgetMs) {
+      if (Date.now() - started - gradingMs > budgetMs) {
         complete = false;
         console.error(`loadAllSets: stopped after ${i} of ${wanted.length} cards, over the ${budgetMs}ms budget`);
         break;
@@ -347,7 +358,7 @@ export async function loadAllSets({ windowDays = DEFAULT_SOLD_WINDOW, maxAgeDays
       const slice = wanted.slice(i, i + 40);
       const { data, error: cacheError } = await service
         .from("soldcomps_cache")
-        .select("cache_key, payload")
+        .select("cache_key, payload, fetched_at")
         .in("cache_key", slice.map((w) => w.key))
         .gte("fetched_at", notBefore);
       if (cacheError) { complete = false; continue; }
@@ -357,15 +368,18 @@ export async function loadAllSets({ windowDays = DEFAULT_SOLD_WINDOW, maxAgeDays
       // comps behind one card are a few dozen listings with their titles, and
       // 455 of those resident together is megabytes on a function that also
       // has to render. Only the pence survive the loop.
-      const payloads = new Map((data || []).map((row) => [row.cache_key, row.payload]));
+      const payloads = new Map((data || []).map((row) => [row.cache_key, row]));
       for (const { entry, card, key } of slice) {
-        const payload = payloads.get(key);
-        if (!payload) continue;
-        const priced = priceCard(
-          { name: card.name, number: card.number, set: card.set, q: queryForCard(card) },
-          payload.comps || []
-        );
+        const row = payloads.get(key);
+        if (!row?.payload) continue;
+        const comps = row.payload.comps || [];
+        const subject = { name: card.name, number: card.number, set: card.set, q: queryForCard(card) };
+        const priced = priceCard(subject, comps);
         if (priced?.pence == null) continue;
+        const t0 = Date.now();
+        const graded = gradingMs < 4000 ? gradingRow(subject, priced) : null;
+        gradingMs += Date.now() - t0;
+        if (graded) grading.push({ ...graded, id: entry.id, q: entry.q, name: card.name, number: card.number, set: entry.set, image: card.image, asOf: String(row.fetched_at || "").slice(0, 10) });
         const set = bySlug.get(entry.slug);
         set.priced += 1;
         set.totalPence += priced.pence;
@@ -388,7 +402,15 @@ export async function loadAllSets({ windowDays = DEFAULT_SOLD_WINDOW, maxAgeDays
   const sets = [...bySlug.values()]
     .map((s) => ({ ...s, totalPence: s.priced ? s.totalPence : null }))
     .sort((a, b) => (b.totalPence ?? -1) - (a.totalPence ?? -1));
-  return { sets, complete };
+  return { sets, complete, grading };
+}
+
+/** One card for /grading, compared by the same rules as its own page. */
+function gradingRow(card, priced) {
+  const settings = settingsForCard(card);
+  const tokens = buildCompTokens({ name: card.name, number: card.number }, card.q);
+  const { raw, tiers } = gradingSides(priced, card, settings, tokens);
+  return tiers.length ? boardRow({ raw, tiers }) : null;
 }
 
 /**

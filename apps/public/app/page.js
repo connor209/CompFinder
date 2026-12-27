@@ -1,84 +1,117 @@
-import SearchField from "./SearchField";
 import Splash from "./Splash";
-import { Wordmark } from "./ui";
+import CardChart from "./CardChart";
+import Link from "next/link";
+import { CardArt } from "./ui";
+import { snapshot } from "./market/cached";
+import { Pct } from "./market/parts";
+import { LANES } from "@/lib/market/facts";
+import { plotCards } from "@/lib/market/plot";
+import { cardPath, longDate, money, pctText } from "@/lib/market/format";
 
 /**
- * Screen 1 — search.
+ * The front page. The search box is in the bar above it (SiteNav.js).
  *
- * A server component apart from the field itself, so a crawler and a
- * first-time visitor on a phone get the whole pitch as HTML without waiting on
- * JavaScript. Only the one interactive control ships as a client bundle.
+ * Built ahead and refreshed every ten minutes, so a crawler and a first-time
+ * visitor get it as HTML. It builds without a database: no snapshot means no
+ * chart, never an error on the front door.
  */
 export const metadata = {
   title: "Last Comp — found a card, what's it worth?"
 };
-
-// The mock's three, standing in until real popularity data is wired up. A
-// visitor's own recent lookups replace them client-side the moment they have
-// any (see SearchField).
-const SEEDS = [
-  { name: "Umbreon VMAX", q: "Umbreon VMAX 215 Evolving Skies", price: "£412" },
-  { name: "Charizard ex", q: "Charizard ex 223 Obsidian Flames", price: "£259" },
-  { name: "Magikarp", q: "Magikarp 203 Paldea Evolved", price: "£200" }
-];
+export const revalidate = 600;
 
 const POINTS = [
-  ["Name and number is enough.", "We look the set up for you."],
-  ["Junk comps thrown out.", "Graded slabs, bundles, overseas sellers, damaged cards."],
-  ["You see the workings.", "Every sale we counted, and every one we didn't."]
+  ["A name and number will do", "The number is at the bottom of the card. We look up the set for you."],
+  ["Junk left out", "Slabs, bundles, fakes and damaged cards don’t count towards a price."],
+  ["Every sale on show", "See each one we counted, and each one we didn’t, with the reason."],
+  ["Moves you can believe", "A spike only counts if the rest of the numbers agree with it."]
 ];
 
-export default function Home() {
+/** Names, prices and moves, no pictures: the chart above is the pictures. */
+function Movers({ title, rows }) {
   return (
-    <main>
-      <Splash />
-      <div className="headblock search">
-        <span className="wash" aria-hidden="true" />
-        <span className="sheen" aria-hidden="true" />
-        <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
-          {/* The splash measures this and travels the mark here rather than
-              fading it out, so the brand lands where it lives. */}
-          {/* No "Sign in". It pointed at the business app's login — a product
-              a visitor here has never heard of and has no account for — while
-              the privacy page promises "no accounts here, nothing to sign up
-              for". Nothing goes back until there is an offer worth making. */}
-          <Wordmark href={null} id="lc-header-mark" />
-        </div>
-        <h1 className="hero-h">Found a card.<br />What&rsquo;s it worth?</h1>
-        <p className="body" style={{ margin: "10px 0 0", maxWidth: "30ch" }}>
-          Real eBay UK sold prices, and the cheapest one you could buy today.
-        </p>
-      </div>
+    <section>
+      <h2>{title}</h2>
+      {rows.slice(0, 6).map((r) => (
+        <Link className="ln" key={r.id} href={cardPath(r.q)}><span>{r.name}</span><b>{money(r.pence)}</b><Pct value={r.pct} /></Link>
+      ))}
+    </section>
+  );
+}
 
-      <div className="screen tight">
-        <SearchField seeds={SEEDS} />
+export default async function Home() {
+  const s = await snapshot();
+  const lanes = s ? [{ key: "all", label: "Everything" }, ...Object.values(LANES)]
+    .map(({ key, label }) => ({ key, label, plot: plotCards(s.boards[key]) })).filter((l) => l.plot) : [];
+  const week = s?.boards.all.week;
+  return (
+    <main className="home">
+      <Splash />
+      <div className="screen">
+        {lanes.length > 0 ? (
+          <CardChart lanes={lanes}>
+            <h1>Where cards went this week</h1>
+            <p className="lead">Further right went up more. Higher up costs more. Tap a card to see every sale behind it.</p>
+          </CardChart>
+        ) : (
+          <>
+            <h1>Found a card? See what it really sells for.</h1>
+            <p className="lead">Type its name and number into the box. You get the price people paid on eBay UK, and every sale behind it.</p>
+          </>
+        )}
+
+        {week && (
+          <>
+            <div className="three">
+              <Movers title="Up most" rows={week.up} />
+              <Movers title="Down most" rows={week.down} />
+              {s.refused.length > 0 && (
+                <section>
+                  <h2>Moves we don&rsquo;t believe</h2>
+                  {s.refused.slice(0, 3).map((r) => (
+                    <Link className="doubt" key={r.id} href={cardPath(r.q)}>
+                      <CardArt src={r.image} alt={r.name} className="xs" />
+                      <span><b>{r.name}</b> <s>{pctText(r.pct)}</s><br />{r.why}</span>
+                    </Link>
+                  ))}
+                </section>
+              )}
+            </div>
+            <p className="micro" style={{ marginTop: 18 }}>
+              These prices are Cardmarket&rsquo;s European averages for the week to {longDate(s.asOf)}, turned into pounds. Tap a card for its eBay UK price.{" "}
+              <Link className="link" href="/market">See the whole market</Link>
+            </p>
+          </>
+        )}
 
         <div className="points">
-          {POINTS.map(([lead, rest], i) => (
-            <div className="point" key={lead}>
-              <span className="n">{String(i + 1).padStart(2, "0")}</span>
-              <p><b>{lead}</b> {rest}</p>
-            </div>
-          ))}
+          {POINTS.map(([lead, rest]) => <div key={lead}><b>{lead}</b><p>{rest}</p></div>)}
         </div>
 
-        {/* The only way to BROWSE. Everything above this asks you to already
-            know which card you want; 455 cards across 92 sets were reachable
-            only by searching one of them first. */}
-        <p className="body" style={{ marginTop: 20 }}>
-          <a className="link" href="/sets">Or browse what each set is worth &rarr;</a>
-        </p>
+        <section className="own">
+          <div>
+            <h2>What does your collection come to?</h2>
+            <p>Add the cards you own and what you paid. It stays on your device and there&rsquo;s no account to make.</p>
+          </div>
+          <Link className="btn" href="/collection">Start a collection</Link>
+        </section>
 
-        <p className="micro foot" style={{ marginTop: 28 }}>
-          Prices from real eBay UK sold listings. Card images from{" "}
-          <a className="link" href="https://tcgdex.dev" rel="noopener noreferrer nofollow" target="_blank">TCGdex</a>.
-          Not affiliated with eBay, Nintendo, Creatures or The Pok&eacute;mon Company.
-          {" "}Some eBay links are affiliate links &mdash; we may earn a commission at no extra cost to you, and it
-          never changes the prices shown.{" "}
-          <a className="link" href="/privacy">Privacy</a> &middot;{" "}
-          <a className="link" href="/privacy#affiliate">Affiliate disclosure</a> &middot;{" "}
-          <a className="link" href="/changelog">What&rsquo;s changed</a>.
-        </p>
+        <footer className="foot">
+          {/* The only way to BROWSE: the search box asks you to know the card. */}
+          <p className="body">
+            Just looking? <a className="link" href="/sets">See what each set is worth</a>, browse <Link className="link" href="/sealed">sealed boxes</Link> or <Link className="link" href="/japanese">Japanese cards</Link>, look up <Link className="link" href="/pokemon">every card of one Pokémon</Link>, or keep a <Link className="link" href="/wishlist">wishlist</Link> with the price you&rsquo;d pay.
+          </p>
+          <p className="micro">
+            Card prices come from real eBay UK sold listings, and market moves from Cardmarket&rsquo;s price guide. Card images from{" "}
+            <a className="link" href="https://tcgdex.dev" rel="noopener noreferrer nofollow" target="_blank">TCGdex</a>.
+            Not affiliated with eBay, Cardmarket, Nintendo, Creatures or The Pok&eacute;mon Company.
+            {" "}Some eBay links are affiliate links: we may earn a commission at no extra cost to you, and it
+            never changes the prices shown.{" "}
+            <a className="link" href="/privacy">Privacy</a> &middot;{" "}
+            <a className="link" href="/privacy#affiliate">Affiliate disclosure</a> &middot;{" "}
+            <a className="link" href="/changelog">What&rsquo;s changed</a>
+          </p>
+        </footer>
       </div>
     </main>
   );

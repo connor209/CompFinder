@@ -16,6 +16,9 @@
  * still weren't the card — so both a stricter number rule and a price floor
  * are needed, and this asserts each of them separately.
  */
+import { plainWarning, engineWarnings } from "../apps/public/lib/caveats.js";
+import { assessConfidence } from "../apps/public/lib/confidence.js";
+import { readFileSync } from "node:fs";
 import { safeListings, requireNumber, LISTING_FLOOR_FRACTION } from "../apps/public/lib/listings.js";
 
 let failures = 0;
@@ -23,6 +26,22 @@ const fail = (msg) => { console.error(`  ${msg}`); failures++; };
 const eq = (label, got, want) => { if (got !== want) fail(`${label} — expected ${JSON.stringify(want)}, got ${JSON.stringify(got)}`); };
 
 const listing = (pence, title) => ({ totalPence: pence, itemPricePence: pence, title, _source: { url: `https://www.ebay.co.uk/itm/${pence}` } });
+
+// --- the warnings beside the price, in a visitor's words --------------------
+// Overseas sellers are counted too, so the count is never "N UK sales": it sat
+// two lines above "UK £1,025" and disagreed with it.
+eq("split across products", plainWarning("eBay's own catalog match splits these comps into 2 distinct products with no clear majority — this price blends them, which may not represent either one accurately: 17 comp(s) @ £1739.76, 13 comp(s) @ £716.84. Worth checking"),
+  "eBay files these sales under more than one product: 17 around £1,739.76, 13 around £716.84. Check which version you have, because the price above mixes them.");
+eq("set not named", plainWarning('Set "Evolving Skies" confirmed in only 66/69 comps used — some may be a different print, worth a quick check.'), "66 of the 69 sales name Evolving Skies. The rest may be another printing.");
+eq("an unknown warning still shows", plainWarning("Something new — look"), "Something new, look");
+{
+  // Every warning core can write is one this file knows how to say plainly.
+  const core = readFileSync(new URL("../packages/core/pricing.js", import.meta.url), "utf8");
+  eq("no new kind of engine warning without words for it", (core.match(/[`"] ⚠/g) || []).length, 3);
+  const prose = assessConfidence({ rec: { confidence: "Low", rawPence: 500, included: [{ totalPence: 400 }, { totalPence: 600 }] } }).prose;
+  if (/UK|—|–/.test(prose)) fail(`confidence prose: ${prose}`);
+  eq("no note, no warnings", engineWarnings(null).length, 0);
+}
 
 // --- 1. the Umbreon that shipped -------------------------------------------
 // Titles shortened as they appeared in the print, prices exact.

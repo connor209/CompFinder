@@ -70,12 +70,21 @@ const MIGRATIONS = [
   ["036", "Cardmarket stock prices", [["table", "cardmarket_prices"]]],
   ["037", "CardUploader inventory (variation listings on the pull sheet)", [["column", "stack_cards", "listing_sku"], ["column", "stack_cards", "pulled_line"]]],
   ["038", "Stack check log (who checked a stack, and when)", [["table", "stack_checks"]]],
+  ["039", "the lab (quantity listings)", [["table", "lab_listings"], ["table", "lab_copies"], ["table", "lab_events"]]],
+  ["040", "lab card keys", [["column", "lab_listings", "card_key"]]],
+  ["041", "listing settings", [["table", "listing_settings"], ["column", "lab_listings", "market_pence"]]],
+  ["042", "lab copies on the stacks", [["column", "stack_cards", "lab_listing_id"], ["column", "stack_cards", "reserved_line"]]],
+  ["043", "euro rate (Last Comp's market figures are turned into pounds with it)", [["table", "fx_rates"]]],
+  ["044", "what a card cost", [["column", "stack_cards", "cost_pence"]]],
+  ["045", "one identity per card", [["column", "stack_cards", "cardmarket_id"]]],
   ["046", "price feedback (👍 / 👎 on a price)", [["table", "price_feedback"]]],
   ["047", "Add copies batches (each upload kept on the server)", [["table", "lab_batches"]]],
   ["048", "pricing queue (batches priced one at a time under the SoldComps limit)", [["table", "pricing_jobs"], ["table", "pricing_leases"]]],
   ["049", "batch tiles (cover scan and value on each batch)", [["column", "lab_batches", "cover_url"], ["column", "lab_batches", "value_pence"]]],
   ["050", "your rules for a card (Add copies → see sales)", [["table", "card_price_rules"]]],
-  ["051", "who is working on which CardUploader job (CardCropper)", [["table", "work_claims"]]]
+  ["051", "who is working on which CardUploader job (CardCropper)", [["table", "work_claims"]]],
+  ["052", "Last Comp market pages", [["table", "market_snapshots"], ["table", "market_cards"]]],
+  ["053", "posts, sealed and Japanese items on Last Comp", [["table", "post_items"], ["table", "post_facets"], ["table", "studio_posts"]]]
 ];
 
 /**
@@ -83,9 +92,9 @@ const MIGRATIONS = [
  *
  * A network failure and a missing table must never look alike. Reporting a
  * table as absent because the request timed out invites someone to re-run a
- * migration against a database that already has it, and while every migration
- * here is written to be safely re-runnable, "I was told it was missing" is a
- * bad reason to run anything against production.
+ * migration against a database that already has it. Most say "policy already
+ * exists" and change nothing, but "I was told it was missing" is a bad reason
+ * to run anything against production.
  */
 const PRESENT = "present", ABSENT = "absent", UNKNOWN = "unknown";
 
@@ -165,6 +174,34 @@ async function games() {
   }
 }
 
+/**
+ * How deep the Cardmarket price history goes, which decides what Last Comp's
+ * market pages can say: a 7- or 30-day change needs a row that old, and a
+ * nightly job that has quietly stopped looks exactly like a quiet market.
+ * Three single-row reads and the source's own status line; counts nothing.
+ */
+async function priceHistory() {
+  const one = async (path) => {
+    const res = await fetch(`${url}/rest/v1/${path}`, { headers: HEAD });
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    return (await res.json())[0] || null;
+  };
+  try {
+    // 574273 is Umbreon VMAX 215 Evolving Skies: priced every day there is one.
+    const card = "cm_price_history?cardmarket_id=eq.574273&select=as_of&limit=1&order=as_of.";
+    const [first, last, src] = await Promise.all([
+      one(`${card}asc`), one(`${card}desc`),
+      one("cm_price_sources?game=eq.pokemon&select=last_as_of,last_run_at,last_rows,last_error")
+    ]);
+    const res = await fetch(`${url}/rest/v1/cm_price_history?cardmarket_id=eq.574273&select=as_of`, { headers: HEAD });
+    const days = res.ok ? (await res.json()).length : "?";
+    return `one chase card has ${days} day(s), ${first?.as_of || "none"} to ${last?.as_of || "none"}; ` +
+      `last pull ${src?.last_as_of || "never"} (${src?.last_rows ?? 0} rows)${src?.last_error ? ` — LAST RUN FAILED: ${src.last_error}` : ""}`;
+  } catch (err) {
+    return `could not read it — ${err?.message || err}`;
+  }
+}
+
 async function main() {
   console.log(`Asking ${url.replace(/^https?:\/\//, "")} what it has.\n`);
   RPCS = await loadRpcs();
@@ -204,6 +241,8 @@ async function main() {
     g.includes("yugioh") ? `applied — catalogue holds ${g.length} game(s)` :
     `NOT applied — catalogue holds ${g.length ? g.join(", ") : "nothing"}`}`);
 
+  console.log(`  ··  price history: ${await priceHistory()}`);
+
   console.log("");
 
   // An unanswered question must never read as a clean bill of health. The
@@ -234,8 +273,8 @@ async function main() {
     const file = `supabase/migrations/${num}_*.sql`;
     console.log(`  ${file.padEnd(34)} ${name} — ${why}`);
   }
-  console.log("\nEvery file is written to be safely re-runnable, so a partly-applied one is fixed");
-  console.log("by running the whole file again. 012–016 can also go in together via supabase/APPLY_PENDING.sql.");
+  console.log("\nThe SQL Editor runs a file as one transaction, so one that fails has changed nothing.");
+  console.log("\"already exists\" means it had been run before. 012–016 can also go in together via supabase/APPLY_PENDING.sql.");
 }
 
 main().catch((err) => { console.error(err?.message || err); process.exit(1); });

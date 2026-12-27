@@ -1,0 +1,208 @@
+import { ImageResponse } from "next/og";
+import { OG, OG_FACE, ogFonts } from "@/lib/og";
+import { fit } from "@/lib/share-card";
+import { longDate } from "@/lib/market/format";
+import { LEAN, SHAPES, basisLine, exact, factsOf, formatOf, layout, linkFor, numbered, pagesOf, pictureName, priceText, totalOf, underLine } from "@/lib/studio/post";
+import { loadArt } from "@/lib/studio/art";
+import { qrPath } from "@/lib/qr";
+import { Lockup, Mark } from "../Brand";
+
+/**
+ * The one renderer for a Studio post: the preview, the saved picture and what
+ * a link to the post unfurls as. Buffered, because Satori throws while the
+ * response is streaming, past any catch.
+ */
+const line = { display: "flex", whiteSpace: "nowrap" };
+
+/** Letters that fit `width` at `size`, near enough: this face averages just over half its size. */
+const room = (width, size) => Math.max(4, Math.floor(width / (size * 0.56)));
+
+export async function drawPost(post, shape = "portrait", page = 1) {
+  const [W, H] = SHAPES[shape];
+  const pages = pagesOf(post);
+  const at = Math.min(Math.max(1, page), pages.length) - 1;
+  const { items, from, hide } = pages[at];
+  const format = formatOf(post);
+  const C = post.dark ? { ground: OG.ink, ink: "#FFFFFF", soft: "#B4BAC4", line: "#3A3F48", block: "#FFFFFF", onBlock: OG.ink } : { ...OG, block: OG.ink, onBlock: "#FFFFFF" };
+  const subtitle = [post.subtitle, format === "guess" && (hide ? "Answers in the next picture" : "The answers")].filter(Boolean).join(". ");
+  const wide = shape === "landscape", story = shape === "story";
+  const side = wide ? 40 : 46;
+  // Instagram covers the top and bottom of a story with its own buttons.
+  const top = story ? 200 : wide ? 26 : 42, bottom = story ? 250 : wide ? 22 : 36;
+  const inner = W - side * 2;
+
+  const long = post.title.length;
+  const titleSize = wide ? (long > 34 ? 38 : 46) : long > 40 ? 50 : long > 26 ? 60 : 74;
+  const titleLines = Math.ceil(long / room(inner, titleSize));
+  const headH = (wide ? 0 : 52) + 20 + titleSize * 1.04 * (wide ? 1 : Math.min(2, titleLines)) + (subtitle ? (wide ? 26 : 38) : 0) + 16;
+  const footH = wide ? 74 : 118;
+  const sumH = format !== "budget" ? 0 : wide ? 48 : 92;
+  const gridH = H - top - bottom - headH - footH - (wide ? 20 : 52) - sumH;
+
+  const sealed = items.length > 0 && items.every((x) => x.kind === "sealed");
+  // Words under a card grow with it, so the height they need depends on the
+  // answer. Twice round is enough to settle.
+  const type = (w) => { const k = Math.min(1.9, Math.max(0.74, w / 164)); return { price: Math.round(33 * k), name: Math.round(17.5 * k), under: Math.round(15.5 * k) }; };
+  let box = { w: 164 }, t = type(164);
+  for (let i = 0; i < 3; i++) {
+    t = type(box.w);
+    box = layout(Math.max(1, items.length), inner, gridH, { ratio: sealed ? 1 : 63 / 88, words: Math.round(t.price * 0.72 + t.name * 1.25 + t.under * 1.3 + 8), gap: wide ? 12 : 20, max: story ? 820 : 640 });
+  }
+  t = type(box.w);
+  const ratio = sealed ? 1 : 63 / 88, orW = wide ? 110 : 128;
+  if (format === "versus") {
+    // Two names have the width to themselves, so they can be bigger than a list's.
+    t = wide ? { price: 46, name: 25, under: 20 } : { price: 74, name: 38, under: 28 };
+    const w = Math.floor(Math.min((inner - orW) / 2 - 14, (gridH - t.price * 0.72 - t.name * 1.25 - t.under * 1.3 - 14) * ratio));
+    box = { cols: 2, rows: 1, w, h: Math.floor(w / ratio) };
+  } else if (format === "spotlight") {
+    const w = Math.floor(Math.min(story ? inner * 0.72 : inner * 0.56, (gridH * (story ? 0.7 : 1) - (wide ? 14 : 30)) * ratio));
+    box = { cols: 1, rows: 1, w, h: Math.floor(w / ratio) };
+  }
+  const cell = Math.floor(inner / box.cols);
+
+  const art = await Promise.all(items.map((x) => loadArt(x.image, box.w)));
+  const link = linkFor(post);
+  const qr = post.qr ? qrPath(`https://${link}`) : null;
+  const qrSize = wide ? 74 : 108;
+  const linkSize = wide ? 24 : Math.min(38, Math.floor((inner - (qr ? qrSize + 30 : 0)) / (link.length * 0.56)));
+
+  const picture = (x, i) => {
+    const turn = post.tilt ? `rotate(${LEAN[i % LEAN.length] * (sealed ? 0.6 : 1)}deg)` : "rotate(0deg)";
+    // A sealed product is a photo on white, so it gets no card corners.
+    const round = x.kind === "sealed" ? 6 : Math.round(box.w * 0.046);
+    const shadow = `0 ${Math.round(box.w * 0.075)}px ${Math.round(box.w * 0.12)}px ${-Math.round(box.w * 0.045)}px rgba(10,15,25,${post.dark ? 0.9 : 0.5})`;
+    const base = { width: box.w, height: box.h, borderRadius: round, transform: turn };
+    if (art[i]) return x.kind === "sealed"
+      // eslint-disable-next-line @next/next/no-img-element, jsx-a11y/alt-text
+      ? <div style={{ ...base, display: "flex", alignItems: "center", justifyContent: "center", background: "#FFFFFF" }}><img src={art[i]} width={box.w - 8} height={box.h - 8} style={{ objectFit: "contain" }} /></div>
+      // eslint-disable-next-line @next/next/no-img-element, jsx-a11y/alt-text
+      : <img src={art[i]} width={box.w} height={box.h} style={{ ...base, objectFit: "cover", boxShadow: shadow }} />;
+    return <div style={{ ...base, display: "flex", alignItems: "center", justifyContent: "center", background: post.dark ? "#2A2E36" : OG.ink }}><Mark width={Math.round(box.w * 0.6)} /></div>;
+  };
+
+  /** The price, in its black block. Hidden, the block stays and the figure goes. */
+  const priceBlock = (x, size, style) => <div style={{ ...line, padding: `0 ${Math.round(size * 0.3)}px ${Math.round(size * 0.12)}px`, background: C.block, color: C.onBlock, fontSize: size, fontWeight: 900, letterSpacing: -size * 0.03, lineHeight: 1.12, ...style }}>{hide ? "£?" : priceText(x.pence, post)}</div>;
+
+  const grid = () => Array.from({ length: box.rows }, (_, r) => (
+    <div key={r} style={{ display: "flex", justifyContent: "center" }}>
+      {items.slice(r * box.cols, (r + 1) * box.cols).map((x, c) => {
+        const i = r * box.cols + c, under = underLine(x, post);
+        return (
+          <div key={x.id} style={{ display: "flex", flexDirection: "column", alignItems: "center", width: cell }}>
+            {picture(x, i)}
+            {priceBlock(x, t.price, { marginTop: -Math.round(t.price * 0.55) })}
+            <div style={{ ...line, fontSize: t.name, marginTop: 5 }}>{fit(`${numbered(post) ? `${from + i + 1}. ` : ""}${pictureName(x, post)}`, room(cell - 14, t.name))}</div>
+            {under && <div style={{ ...line, fontSize: t.under, color: C.soft }}>{fit(under, room(cell - 18, t.under))}</div>}
+          </div>
+        );
+      })}
+    </div>
+  ));
+
+  /** Side by side with "or" between. */
+  const versus = () => {
+    const w = (inner - orW) / 2;
+    const one = (x, i) => {
+      const under = underLine(x, post), words = pictureName(x, post), name = Math.max(t.name * 0.8, Math.min(t.name, (w - 6) / (words.length * 0.56)));
+      return (
+        <div key={x.id} style={{ display: "flex", flexDirection: "column", alignItems: "center", width: w }}>
+          {picture(x, i)}
+          {priceBlock(x, t.price, { marginTop: -Math.round(t.price * 0.55) })}
+          <div style={{ display: "flex", justifyContent: "center", textAlign: "center", width: w, lineHeight: 1.15, fontSize: name, marginTop: 8 }}>{fit(words, room(w, name) * 2 - 4)}</div>
+          {under && <div style={{ ...line, fontSize: t.under, color: C.soft }}>{fit(under, room(w, t.under))}</div>}
+        </div>
+      );
+    };
+    return (
+      <div style={{ display: "flex", justifyContent: "center" }}>
+        {items[0] && one(items[0], 0)}
+        {items.length > 1 && <div style={{ display: "flex", alignItems: "center", justifyContent: "center", width: orW, height: box.h, fontSize: wide ? 54 : 70, fontWeight: 900, letterSpacing: -2 }}>or</div>}
+        {items[1] && one(items[1], 1)}
+      </div>
+    );
+  };
+
+  /** One card and what there is to say about it. */
+  const spotlight = () => {
+    const x = items[0];
+    if (!x) return null;
+    const facts = factsOf(x, post), gap = wide ? 46 : 50;
+    const w = story ? inner : inner - box.w - gap;
+    const size = wide ? 72 : story ? 118 : 96;
+    const price = Math.min(size, Math.floor(w / (priceText(x.pence, post).length * 0.62 + 0.6)));
+    const small = wide ? 18 : story ? 26 : 23, big = wide ? 24 : story ? 34 : 31;
+    const name = post.title.toLowerCase().includes(x.name.toLowerCase()) ? null : x.name;
+    // Two to a line under a story's card, one to a line beside anything else.
+    const cols = story ? 2 : 1, fw = Math.floor((w - (cols - 1) * 40) / cols);
+    const list = (
+      <div style={{ display: "flex", flexWrap: "wrap", justifyContent: "space-between", width: w, marginTop: wide ? 14 : 26 }}>
+        {facts.slice(0, wide ? 5 : 6).map(([k, v]) => (
+          <div key={k} style={{ display: "flex", flexDirection: wide ? "row" : "column", justifyContent: wide ? "space-between" : "flex-start", alignItems: wide ? "center" : "flex-start", width: fw, borderTop: `2px solid ${C.line}`, padding: wide ? "7px 0 8px" : "9px 0 13px" }}>
+            <div style={{ ...line, fontSize: small, color: C.soft }}>{k}</div>
+            <div style={{ ...line, fontSize: big, fontWeight: 900, letterSpacing: -big * 0.02 }}>{fit(v, room(wide ? fw - 150 : fw, big))}</div>
+          </div>
+        ))}
+      </div>
+    );
+    if (story) return (
+      <div style={{ display: "flex", flexDirection: "column", alignItems: "center" }}>
+        {picture(x, 0)}
+        {priceBlock(x, price, { marginTop: -Math.round(price * 0.55) })}
+        {name && <div style={{ ...line, fontSize: 40, marginTop: 8 }}>{fit(name, room(w, 40))}</div>}
+        {list}
+      </div>
+    );
+    return (
+      <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", paddingLeft: 10 }}>
+        {picture(x, 0)}
+        <div style={{ display: "flex", flexDirection: "column", alignItems: "flex-start", width: w }}>
+          {name && <div style={{ display: "flex", fontSize: wide ? 30 : 40, fontWeight: 900, letterSpacing: -1, lineHeight: 1.1, marginBottom: 14 }}>{name}</div>}
+          {priceBlock(x, price)}
+          {list}
+        </div>
+      </div>
+    );
+  };
+
+  const total = totalOf(post), left = (post.budget || 0) - total, sum = wide ? 34 : 58;
+  const body = { versus, spotlight }[format] || grid;
+
+  const img = new ImageResponse((
+    <div style={{ width: W, height: H, display: "flex", flexDirection: "column", background: C.ground, color: C.ink, fontFamily: OG_FACE, fontWeight: 600, padding: `${top}px ${side}px ${bottom}px` }}>
+      {!wide && (
+        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", height: 52 }}>
+          <Lockup size={37} dark={post.dark} />
+          <div style={{ ...line, fontSize: 22 }}>{longDate(post.asOf)}{pages.length > 1 ? `  ·  ${at + 1} of ${pages.length}` : ""}</div>
+        </div>
+      )}
+      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-end", marginTop: wide ? 0 : 20 }}>
+        <div style={{ display: "flex", flexDirection: "column", flex: 1 }}>
+          <div style={{ display: "flex", fontSize: titleSize, fontWeight: 900, letterSpacing: -titleSize * 0.04, lineHeight: 1.02 }}>{wide ? fit(post.title, room(inner - 250, titleSize)) : post.title}</div>
+          {subtitle && <div style={{ ...line, fontSize: wide ? 20 : 25, color: C.soft, marginTop: wide ? 4 : 8 }}>{fit(subtitle, room(wide ? inner - 250 : inner, wide ? 20 : 25))}</div>}
+        </div>
+        {wide && <div style={{ display: "flex", flexDirection: "column", alignItems: "flex-end" }}><Lockup size={29} dark={post.dark} /><div style={{ ...line, fontSize: 17, marginTop: 8 }}>{longDate(post.asOf)}{pages.length > 1 ? `  ·  ${at + 1} of ${pages.length}` : ""}</div></div>}
+      </div>
+      <div style={{ display: "flex", height: wide ? 4 : 6, background: C.ink, marginTop: wide ? 12 : 16 }} />
+
+      <div style={{ display: "flex", flex: 1, flexDirection: "column", justifyContent: items.length > box.cols ? "space-around" : "center", paddingTop: wide ? 10 : 22, paddingBottom: wide ? 2 : 8 }}>
+        {body()}
+      </div>
+
+      {format === "budget" && (
+        <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", height: sumH, paddingBottom: wide ? 6 : 16 }}>
+          <div style={{ ...line, fontSize: wide ? 24 : 34, fontWeight: 900, letterSpacing: -0.6 }}>{`${post.items.length === 1 ? "It comes" : `All ${post.items.length} come`} to`}{left > 0 && <span style={{ marginLeft: 14, fontWeight: 600, color: C.soft }}>{`with ${exact(left)} to spare`}</span>}</div>
+          <div style={{ ...line, padding: `0 ${Math.round(sum * 0.3)}px ${Math.round(sum * 0.12)}px`, background: C.block, color: C.onBlock, fontSize: sum, fontWeight: 900, letterSpacing: -sum * 0.03, lineHeight: 1.12 }}>{exact(total)}</div>
+        </div>
+      )}
+      <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", height: footH, borderTop: `2px solid ${C.line}`, paddingTop: wide ? 6 : 12 }}>
+        <div style={{ display: "flex", flexDirection: "column", alignItems: "flex-start" }}>
+          <div style={{ ...line, fontSize: wide ? 16 : 20, color: C.soft }}>{`${basisLine(post)}.${wide ? "" : !post.code ? "" : post.basis === "guide" ? format === "guess" ? " Answers:" : " Today’s:" : format === "guess" ? " Answers:" : format === "grid" ? " Full list:" : " More at:"}`}</div>
+          <div style={{ ...line, marginTop: wide ? 5 : 9, padding: `${Math.round(linkSize * 0.06)}px ${Math.round(linkSize * 0.34)}px ${Math.round(linkSize * 0.17)}px`, background: C.block, color: C.onBlock, fontSize: linkSize, fontWeight: 900, letterSpacing: -linkSize * 0.02 }}>{link}</div>
+        </div>
+        {qr && <svg width={qrSize} height={qrSize} viewBox={`0 0 ${qr.size} ${qr.size}`}><rect width={qr.size} height={qr.size} fill="#FFFFFF" /><path d={qr.d} fill={OG.ink} /></svg>}
+      </div>
+    </div>
+  ), { width: W, height: H, ...(await ogFonts()) });
+  return Buffer.from(await img.arrayBuffer());
+}

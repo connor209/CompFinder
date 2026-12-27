@@ -1,3 +1,5 @@
+import { SPLASH } from "@/lib/splash-frame";
+
 /**
  * Installable, so the launch splash in lib/splash-frame.js has something to be
  * the launch of. Background matches the splash ground exactly — the system
@@ -10,8 +12,8 @@ export default function manifest() {
     description: "Real eBay UK sold prices for Pokémon cards, and the cheapest one you could buy today.",
     start_url: "/",
     display: "standalone",
-    background_color: "#0B1011",
-    theme_color: "#0B1011",
+    background_color: SPLASH.ground,
+    theme_color: SPLASH.ground,
     orientation: "portrait",
     icons: [
       { src: "/icon.svg", sizes: "any", type: "image/svg+xml", purpose: "any" },

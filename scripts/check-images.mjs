@@ -318,7 +318,7 @@ eq("a prefixed number doesn't fall back", matchCard({ name: "Zacian V", number: 
 // where the backfill used setFamily, and reported a thousand EX-era cards as
 // belonging to sets tcgdex had never heard of. A second script reaching for an
 // API host of its own is how that happens again.
-const SOURCE_HOSTS = /api\.tcgdex\.net|api\.pokemontcg\.io/;
+const SOURCE_HOSTS = /api\.tcgdex\.net|api\.pokemontcg\.io|tcgcsv\.com\/tcgplayer/;
 const OWNER = "lib/image-sources.mjs";
 for (const file of readdirSync(HERE).filter((f) => f.endsWith(".mjs"))) {
   const text = readFileSync(join(HERE, file), "utf8");

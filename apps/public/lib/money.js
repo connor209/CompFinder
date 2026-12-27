@@ -22,7 +22,10 @@ import CompFinderPricing from "@compfinder/core/pricing.js";
 
 /** A card price: pence, with the pence shown, because there a penny is an answer. */
 export function gbp(pence) {
-  return pence == null ? "—" : CompFinderPricing.toPoundsStr(pence);
+  if (pence == null) return "—";
+  // Grouped, or "£1396.00" takes a second look to read.
+  const [pounds, rest] = CompFinderPricing.toPoundsStr(pence).split(".");
+  return `${pounds.replace(/\B(?=(\d{3})+$)/g, ",")}.${rest}`;
 }
 
 export default { gbp };

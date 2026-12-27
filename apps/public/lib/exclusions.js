@@ -17,25 +17,35 @@ export const EXCLUSION_LABELS = {
   graded: "Graded slabs (PSA, ACE, CGC)",
   // The mirror image, for a search that named a grade: there the slabs are the
   // evidence and the raw copies are the contamination.
-  rawCopy: "Raw copies — you searched for a graded card",
+  rawCopy: "Raw copies (you searched for a graded card)",
   otherGrade: "A slab, but a different grade",
   multiCardLot: "Sold as part of a bundle or lot",
   bundle: "Sold as part of a bundle or lot",
   pickYourOwn: "“Choose your card” pick-list",
-  notACard: "Not a card — custom, proxy or sealed",
+  notACard: "Not a card: custom, proxy or sealed",
   proxy: "Proxy or custom-made",
-  nonUkLocation: "Seller outside the UK",
+  nonUkLocation: "Overseas seller",
   foreignPrint: "Japanese or other non-English print",
   setMismatch: "A different set",
   catalogMismatch: "Different product",
   catalogSignal: "Different product",
   promoVariant: "A promo printing, not this one",
-  plainPrinting: "An ordinary copy — you asked about a stamped one",
+  plainPrinting: "Ordinary copies (you asked about a stamped one)",
   priceOutlier: "Price far above the rest",
   priceOutlierLow: "Price far below the rest",
   postageOutlier: "Postage out of line with the item",
   damaged: "Described as damaged or fake"
 };
+
+/** The same reasons in a word or two, for the crosses under the chart. */
+const SHORT = {
+  nameMismatch: "Other card", variantMismatch: "Other printing", graded: "Slab", rawCopy: "Raw copy", otherGrade: "Other grade",
+  multiCardLot: "Bundle", bundle: "Bundle", pickYourOwn: "Pick-list", notACard: "Not a card", proxy: "Fake", nonUkLocation: "Overseas",
+  foreignPrint: "Not English", setMismatch: "Other set", catalogMismatch: "Other item", catalogSignal: "Other item",
+  promoVariant: "Promo", plainPrinting: "Unstamped", priceOutlier: "Far too dear", priceOutlierLow: "Far too cheap",
+  postageOutlier: "Odd postage", damaged: "Damaged"
+};
+export const shortLabel = (reason) => SHORT[reason] || "Left out";
 
 export function labelFor(reason) {
   return EXCLUSION_LABELS[reason] || reason;

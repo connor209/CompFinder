@@ -1,11 +1,12 @@
 "use client";
 
 import CompFinderPricing from "@compfinder/core/pricing.js";
-import { FEE_RATE, FEE_FIXED_PENCE, DEFAULT_POSTAGE_PENCE } from "@/lib/verdict";
+import { FEE_RATE, FEE_FIXED_PENCE, DEFAULT_POSTAGE_PENCE, netPence } from "@/lib/verdict";
 import { useCard } from "@/lib/use-card";
 import { cardHref } from "@/lib/windows";
 import { noteFor } from "@/lib/sale-note";
 import { Crumb, gbp } from "../../../ui";
+import { Note, PageHead } from "../../../Brand";
 
 const COUNT_WORDS = ["No", "One", "Two", "Three", "Four", "Five", "Six", "Seven", "Eight", "Nine", "Ten", "Eleven", "Twelve"];
 const spell = (n) => COUNT_WORDS[n] || String(n);
@@ -38,19 +39,19 @@ export default function Workings({ query, days }) {
     return (
       <main>
         <Crumb back={backToCard} label={query} />
-        <div className="screen">
-          <p className="body">
+        <div className="sheet narrow"><div className="screen">
+          <Note>
             {state.status === "error"
               ? state.error
               : <><span className="spinner" /> &nbsp;Adding it up…</>}
-          </p>
+          </Note>
           {/* Same failures as the answer screen, so the same way out of them. */}
           {state.status === "error" && (
-            <p style={{ marginTop: 14 }}>
-              <button type="button" className="link" onClick={state.retry}>Try again →</button>
+            <p className="keep" style={{ marginTop: 22 }}>
+              <button type="button" className="btn" onClick={state.retry}>Try again</button>
             </p>
           )}
-        </div>
+        </div></div>
       </main>
     );
   }
@@ -64,34 +65,31 @@ export default function Workings({ query, days }) {
   // above it is the worst bug available.
   const postage = DEFAULT_POSTAGE_PENCE;
   const base = d.marketPence;
-  const net = base == null
-    ? null
-    : Math.round((base + postage) * (1 - FEE_RATE) - FEE_FIXED_PENCE - postage);
+  const net = base == null ? null : netPence(base, postage);
   const feePct = `${(FEE_RATE * 100).toFixed(2).replace(/\.?0+$/, "")}%`;
   const fixed = FEE_FIXED_PENCE >= 100 ? gbp(FEE_FIXED_PENCE) : `${FEE_FIXED_PENCE}p`;
 
   return (
     <main>
       <Crumb back={backToCard} label={label} />
-      <div className="screen">
-        <h2 className="scr-h sm">Every sale we counted</h2>
-        <p className="body" style={{ margin: "9px 0 0" }}>
-          {spell(counted.length)} UK sale{counted.length === 1 ? "" : "s"} in the last {days} days,
-          newest first. The last comp is the one at the top.
-        </p>
+      <PageHead title="Every sale we counted">
+          {spell(counted.length)} eBay UK sale{counted.length === 1 ? "" : "s"} in the last {days} days,
+          {d.ukLeads ? " all from UK sellers," : ""} newest first. The last comp is the one at the top.
+      </PageHead>
+      <div className="sheet narrow"><div className="screen">
 
         {counted.length > 0 ? (
-          <div className="panel list" style={{ marginTop: 16 }}>
+          <div className="rows" style={{ marginTop: 0 }}>
             {counted.map((s, i) => (
-              <div className="comprow" key={s.url || i}>
-                <span className="rowprice lg">{gbp(s.pence)}</span>
+              <div className="row" key={s.url || i}>
+                <span className="rowprice">{gbp(s.pence)}</span>
                 <span className="when">{when(s.endedAt)}</span>
                 <span className="note">{noteFor(s)}</span>
               </div>
             ))}
           </div>
         ) : (
-          <p className="micro" style={{ marginTop: 14 }}>
+          <p className="body">
             Nothing survived the filters, so there is no price to explain.
           </p>
         )}
@@ -99,14 +97,14 @@ export default function Workings({ query, days }) {
         {d.exclusions.length > 0 && (
           <>
             <h3 className="sub-h">And what we threw out</h3>
-            <p className="body" style={{ margin: "8px 0 0", fontSize: 12.5 }}>
-              {spell(d.excludedCount)} more sale{d.excludedCount === 1 ? "" : "s"} matched the name and number
-              but not the card you have.
+            <p className="body" style={{ marginTop: 8 }}>
+              {spell(d.excludedCount)} more sale{d.excludedCount === 1 ? "" : "s"} came up in the search
+              but didn&rsquo;t count towards the price.
             </p>
-            <div className="panel list" style={{ marginTop: 12 }}>
+            <div className="rows">
               {d.exclusions.map((x) => (
-                <div className="exrow" key={x.reason}>
-                  <span className="reason">{x.reason}</span>
+                <div className="row" key={x.reason}>
+                  <span>{x.reason}</span>
                   <span className="n">{x.n} sale{x.n === 1 ? "" : "s"}</span>
                 </div>
               ))}
@@ -115,24 +113,22 @@ export default function Workings({ query, days }) {
         )}
 
         {net != null && (
-          <div className="panel pad13" style={{ marginTop: 16 }}>
-            <span className="eyebrow">If you sold it yourself</span>
-            <div className="netrow">
-              <span className="figure md">{gbp(net)}</span>
-              <span>in your pocket after eBay fees and postage</span>
-            </div>
-            <p className="micro" style={{ margin: "9px 0 0", fontSize: 12 }}>
+          <section className="panel">
+            <h2>If you sold it yourself</h2>
+            <b className="block md">{gbp(net)}</b>
+            <p className="body">in your pocket after eBay fees and postage</p>
+            <p className="micro" style={{ marginTop: 10 }}>
               Based on {gbp(base)} at {feePct} fees, {fixed} fixed, plus {gbp(postage)} postage.
               Private sellers pay no fees, so a table price beats this less often than it looks.
             </p>
-          </div>
+          </section>
         )}
 
-        <p className="micro foot" style={{ margin: "14px 0 0" }}>
+        <p className="micro basis">
           Data from eBay UK completed listings, refreshed daily. We are not affiliated with
           Nintendo, Creatures or The Pok&eacute;mon Company.
         </p>
-      </div>
+      </div></div>
     </main>
   );
 }
