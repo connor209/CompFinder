@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { createPublicClient } from "@/lib/supabase";
 import { parseQuery, rankCards } from "@/lib/resolve";
+import { rgbNumber } from "@/lib/rgb";
 import { selectCatalog } from "@/lib/catalog-select";
 import { cardFromRow } from "@/lib/card-query";
 
@@ -24,7 +25,8 @@ export async function GET(request) {
 
   // Split into words so "charizard 199" matches on both, rather than needing
   // the visitor to type the name exactly as the catalogue stores it.
-  const words = q.toLowerCase().split(/\s+/).filter((w) => w.length >= 2).slice(0, 4);
+  const rgb = rgbNumber(q);
+  const words = (rgb ? parseQuery(q).name : q).toLowerCase().split(/\s+/).filter((w) => w.length >= 2).slice(0, 4);
   const digits = q.match(/\d{1,4}/);
 
   // Columns come from the helper so a deployment that lands before migration
@@ -50,7 +52,8 @@ export async function GET(request) {
       if (/^\d+$/.test(w)) continue;
       query = query.ilike("name", `%${w}%`);
     }
-    if (digits) query = query.ilike("collector_number", `${digits[0]}%`);
+    if (rgb) query = query.eq("collector_number", rgb);
+    else if (digits) query = query.ilike("collector_number", `${digits[0]}%`);
     return query;
   };
 

@@ -14,7 +14,7 @@
  * "what does the page actually do" rather than four copies drifting apart.
  */
 import CompFinderPricing from "@compfinder/core/pricing.js";
-import { buildCompTokens, dropWrongSetTotal, dropWrongNumerator } from "./tokens.js";
+import { buildCompTokens, sameNumber } from "./tokens.js";
 import { UK, splitByMarket } from "./markets.js";
 import { settingsForCard } from "./settings.js";
 
@@ -40,7 +40,7 @@ export const MIN_UK_SALES = 5;
 export function priceCard(card, comps = [], { market = UK } = {}) {
   const settings = settingsForCard(card);
   const tokens = buildCompTokens({ name: card.name, number: card.number }, card.q);
-  const guarded = dropWrongNumerator(dropWrongSetTotal(comps, card.number), card.number);
+  const guarded = sameNumber(comps, card.number);
   const { chosen, rest } = splitByMarket(guarded, market);
   const all = [...chosen, ...rest];
 
