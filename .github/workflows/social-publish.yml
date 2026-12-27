@@ -42,7 +42,7 @@ jobs:
         with:
           node-version: '22'
       - run: node scripts/publish-social.mjs ${{ inputs.connect && '--connect' || '' }}
-      - if: failure()
+      - if: ${{ failure() || cancelled() }}
         env:
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
         run: node scripts/tell-social.mjs "The posting job failed. Approved posts may not have gone out."

@@ -4,6 +4,7 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { syncUserListings, syncUserSales } from "@/lib/ebay";
 import { snapshotUserPortfolio } from "@/lib/portfolio";
 import { runStackImport } from "@/lib/stack-import.js";
+import { reportJob, appUrl } from "@/lib/job-report.js";
 
 /**
  * Scheduled auto-sync (Vercel Cron, daily — see vercel.json). Re-pulls every
@@ -52,6 +53,7 @@ export async function GET(request) {
       const r = await syncUserListings(admin, a.user_id);
       listings += 1;
       listingsOk = !!r.connected;
+      if (!r.connected) failures.push({ user: a.user_id, step: "listings", error: "eBay isn't connected any more. Reconnect it in Settings." });
       if (r.connected && !r.complete) incomplete.push({ user: a.user_id, missed: r.missed || 0, truncated: !!r.truncated });
     } catch (e) {
       errors += 1;
@@ -71,6 +73,7 @@ export async function GET(request) {
     try {
       const r = await syncUserSales(admin, a.user_id, 90);
       if (!r.scopeError) sales += 1;
+      else failures.push({ user: a.user_id, step: "sales", error: "eBay won't show us sales. Reconnect it in Settings." });
     } catch (e) {
       /* sales best-effort, but say so */
       failures.push({ user: a.user_id, step: "sales", error: e?.message || String(e) });
@@ -85,5 +88,6 @@ export async function GET(request) {
     }
   }
   if (incomplete.length) console.warn(`[cron/sync] incomplete listing read, nothing removed: ${JSON.stringify(incomplete)}`);
+  await reportJob(admin, "ebay-sync", { ok: !failures.length, detail: { url: appUrl(), failures, incomplete } });
   return NextResponse.json({ ok: errors === 0, accounts: (accounts || []).length, listings, stackCards, sales, snapshots, errors, failures, incomplete });
 }

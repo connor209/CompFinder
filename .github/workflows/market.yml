@@ -57,6 +57,7 @@ jobs:
       - name: Install
         run: npm ci --no-audit --no-fund
       - name: New cards
+        id: cards
         if: ${{ !inputs.index_check }}
         continue-on-error: true
         env:
@@ -113,3 +114,9 @@ jobs:
         if: always()
         run: |
           { echo '```'; cat cards.log run.log items.log 2>/dev/null || echo "(no output)"; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+      - if: ${{ failure() || cancelled() || steps.cards.outcome == 'failure' }}
+        env:
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: node scripts/tell-social.mjs "The market pages job had a problem. New cards, prices or post items may be yesterday's."

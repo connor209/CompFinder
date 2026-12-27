@@ -18,6 +18,7 @@ import { appendFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } fr
 import { join } from "node:path";
 import { languageOf } from "../apps/public/lib/resolve.js";
 import { makeRest, pool, chunks } from "./lib/rest.mjs";
+import { report } from "./lib/report.mjs";
 import { tcgcsv } from "./lib/image-sources.mjs";
 import { numKey } from "./lib/card-images.mjs";
 import { indexProducts } from "./lib/post-items.mjs";
@@ -138,4 +139,5 @@ if (dry) { console.log("\nNothing written."); process.exit(0); }
 if (add.length > MOST) stop(`${add.length} new cards in one day isn't believable. Nothing added.`);
 for (const some of chunks(add, 500)) await call("card_catalog?on_conflict=cardmarket_id", { method: "POST", headers: { Prefer: "resolution=ignore-duplicates,return=minimal" }, body: JSON.stringify(some) });
 console.log(`\nAdded ${add.length} cards.`);
+await report(call, "catalogue", { added: add.length, left: left.length });
 if (process.env.GITHUB_STEP_SUMMARY) appendFileSync(process.env.GITHUB_STEP_SUMMARY, `**Catalogue:** ${add.length} cards added, ${left.length} left for you in the catalogue-report download.\n\n`);

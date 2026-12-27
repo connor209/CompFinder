@@ -521,6 +521,14 @@ stream` (the relay, only while streaming).
   again by itself, one album is one post, and no key ends up in an address or an
   error.
 
+- `scripts/check-morning.mjs` — the morning message in Telegram: that a job
+  still inside its time is judged on the day before, that the daily posts' own
+  lookups never pass for the sold tracker's, that a sale with no cost is never
+  profit, that money stays out of a group chat and another account's sales out
+  altogether, that something we couldn't read is never "everything ran", that
+  the app's order count opens to a fresh key once and gives numbers only, and
+  that every timed job tells Telegram when it fails.
+
 Every case in the first two is a real expansion code or a real sold-listing title. The
 false-positive cases matter more than the true ones: each is something a draft
 rule wrongly excluded, kept so a later "obvious" widening of a pattern fails

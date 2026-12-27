@@ -4,6 +4,7 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { getValidUserAccessToken } from "@/lib/ebay";
 import { usersWithLiveListings, logEvent } from "@/lib/lab-store";
 import { runCheck } from "@/lib/lab-run";
+import { reportJob } from "@/lib/job-report.js";
 
 /**
  * The lab's nightly safety net (vercel.json, after the 3am sync). eBay does
@@ -27,6 +28,7 @@ export async function GET(request) {
     users = await usersWithLiveListings(admin);
   } catch (e) {
     // The lab's tables missing is not an error for a job that runs every night.
+    await reportJob(admin, "lab-check", { ok: false, note: e.message });
     return NextResponse.json({ ok: true, users: 0, note: e.message });
   }
   const out = [];
@@ -36,12 +38,13 @@ export async function GET(request) {
       if (!token) { out.push({ userId, ok: false, error: "no eBay token" }); continue; }
       const r = await runCheck(admin, userId, token, { source: "sweep" });
       await logEvent(admin, userId, null, "sweep", { reserved: r.reserved, moved: r.moved, asked: r.asked, orders: r.orders, oversold: r.oversold, error: r.ok ? undefined : r.error });
-      out.push({ userId, ok: r.ok, reserved: r.reserved, moved: r.moved });
+      out.push({ userId, ok: r.ok, reserved: r.reserved, moved: r.moved, oversold: r.oversold, error: r.ok ? undefined : r.error });
     } catch (e) {
       console.error("lab sweep failed", userId, e);
       await logEvent(admin, userId, null, "error", { action: "sweep", message: e.message });
       out.push({ userId, ok: false, error: e.message });
     }
   }
+  await reportJob(admin, "lab-check", { ok: out.every((r) => r.ok), detail: { results: out } });
   return NextResponse.json({ ok: true, users: out.length, results: out });
 }
