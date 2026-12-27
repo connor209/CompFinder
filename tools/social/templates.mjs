@@ -37,6 +37,8 @@ body{width:var(--w);height:var(--h)}
 .light{--paper:#FFFFFF;--ink:#14161A;--muted:#5C626C;--soft:#F1F2F4;--hair:#E3E5E8;--bar:#D3D6DB;--up:#0B7A43;--down:#C22B1F}
 .dark{--paper:#14161A;--ink:#FFFFFF;--muted:#A3A9B2;--soft:#23262C;--hair:#33373E;--bar:#3E434B;--up:#3CCB7F;--down:#FF6B61}
 .post{padding:52px 48px 44px}.tall{padding:270px 80px 270px}
+/* TikTok, Reels and Shorts put their buttons down the right and their words along the bottom. */
+.reel{padding:200px 140px 400px 80px}
 header{display:flex;justify-content:space-between;align-items:center;flex:none}
 header img{height:55px;width:auto;display:block}.tall header img{height:72px}
 .label{font-weight:700;font-size:20px;letter-spacing:.07em;text-transform:uppercase;color:var(--muted)}
@@ -59,7 +61,7 @@ footer{border-top:2px solid var(--hair);padding-top:26px;margin-top:auto;flex:no
 
 /** One finished page. `fit` elements are shrunk to their box by render.mjs. */
 function page([w, h], theme, body) {
-  return `<!doctype html><html lang="en"><meta charset="utf-8"><style>:root{--w:${w}px;--h:${h}px}${CSS}</style><body><div class="a ${theme} ${h > 1400 ? "tall" : "post"}">${body}</div></body></html>`;
+  return `<!doctype html><html lang="en"><meta charset="utf-8"><style>:root{--w:${w}px;--h:${h}px}${CSS}</style><body><div class="a ${h > 1400 ? "tall" : "post"} ${theme}">${body}</div></body></html>`;
 }
 const head = (theme, label) => `<header><img src="${LOGO[theme]}" alt="Last Comp"><p class="label">${label}</p></header>`;
 const foot = (right = "") => `<footer><p>Check any card at <b>lastcomp.co.uk</b></p><p class="muted">${right}</p></footer>`;
@@ -142,22 +144,23 @@ export function movers({ up, down, asOf }) {
 
 /* Slot 4: the frames the countdown video is made of */
 export function videoIntro({ set, asOf }) {
-  return page(TALL, "dark", `${head("dark", "")}
+  return page(TALL, "dark reel", `${head("dark", "")}
 <div style="margin:auto 0">${fit("h1", `${esc(set || "[Set name]")}.<br>The <span class="box">top 5.</span>`, 172, 4)}
 <p class="muted" style="font-size:42px;margin-top:44px">What the five most expensive cards really sell for.</p></div>
 <p class="muted" style="font-size:30px">eBay UK sold median, 30 days to ${day(asOf)}</p>`);
 }
-export function videoCard(c, rank) {
-  return page(TALL, "dark", `<div style="display:flex;justify-content:space-between;align-items:flex-start">
-<p class="big" style="font-size:300px;line-height:.78;margin-left:-12px">${rank}</p>${scan(c, 610)}</div>
+export function videoCard(c, rank, { hidden = false } = {}) {
+  const wait = hidden ? "visibility:hidden;" : "";
+  return page(TALL, "dark reel", `<div style="display:flex;justify-content:space-between;align-items:flex-start">
+<p class="big" style="font-size:300px;line-height:.78;margin-left:-12px">${rank}</p>${scan(c, 560)}</div>
 <div style="margin-top:auto">${fit("h2", name(c), 84, 2)}<p class="muted" style="font-size:34px;margin-top:14px">${setOf(c)} · ${num(c)}</p>
-${fit("p", gbp(c.medianPence), 210, 1, "font-weight:900;letter-spacing:-.05em;line-height:1;margin:18px 0 0 -8px;white-space:nowrap")}
-<p class="muted" style="font-size:30px;margin-top:10px">${count(c.sales)} eBay UK sales, last 30 days</p></div>`);
+${fit("p", gbp(c.medianPence), 210, 1, "font-weight:900;letter-spacing:-.05em;line-height:1;margin:18px 0 0 -8px;white-space:nowrap;" + wait)}
+<p class="muted" style="font-size:30px;margin-top:10px;${wait}">Median of ${count(c.sales)} eBay UK sales, last 30 days</p></div>`);
 }
 export function videoOutro({ cards }) {
-  return page(TALL, "dark", `${head("dark", "")}
+  return page(TALL, "dark reel", `${head("dark", "")}
 <h1 style="font-size:128px;margin-top:70px">Got one?<br>Check <span class="box">yours.</span></h1>
-<div style="margin-top:64px;border-top:4px solid var(--ink)">${cards.map((c, i) => `<div style="display:flex;gap:28px;align-items:baseline;padding:24px 0;border-bottom:2px solid var(--hair);font-size:38px"><b style="width:36px;font-weight:900">${i + 1}</b><span data-fit="1" style="flex:1;min-width:0;font-weight:700;font-size:38px">${name(c)}</span><b style="font-weight:800">${gbp(c.medianPence)}</b></div>`).join("")}</div>
+<div style="margin-top:64px;border-top:4px solid var(--ink)">${cards.map((c, i) => `<div style="display:flex;gap:28px;align-items:baseline;padding:24px 0;border-bottom:2px solid var(--hair);font-size:38px"><b style="width:36px;font-weight:900">${i + 1}</b><span data-fit="1" style="flex:1;min-width:0;font-weight:700;font-size:38px">${name(c)} <span class="muted" style="font-weight:500">${num(c)}</span></span><b style="font-weight:800">${gbp(c.medianPence)}</b></div>`).join("")}</div>
 <div style="margin-top:auto;height:120px;background:var(--ink);color:var(--paper);display:flex;align-items:center;justify-content:center;font-weight:800;font-size:46px;letter-spacing:-.02em">lastcomp.co.uk</div>`);
 }
 
@@ -188,7 +191,7 @@ export function daySet({ comp, top, moves, quiz, answer }) {
     ...(comp ? [["1-comp-of-the-day", compOfTheDay(comp), POST]] : []),
     ...(top ? [["2-top5-1-cover", topCover(top), POST], ...top.cards.map((c, i) => [`2-top5-${6 - i}-number-${i + 1}`, topCard(c, i + 1, top), POST]).reverse()] : []),
     ...(moves ? [["3-movers", movers(moves), POST]] : []),
-    ...(top ? [["4-video-1-intro", videoIntro(top), TALL], ...top.cards.map((c, i) => [`4-video-${6 - i}-number-${i + 1}`, videoCard(c, i + 1), TALL]).reverse(), ["4-video-7-outro", videoOutro(top), TALL]] : []),
+    ...(top ? [["4-video-1-intro", videoIntro(top), TALL], ...top.cards.flatMap((c, i) => [false, true].map((hidden) => [`4-video-${6 - i}-number-${i + 1}${hidden ? "-hidden" : ""}`, videoCard(c, i + 1, { hidden }), TALL])).reverse(), ["4-video-7-outro", videoOutro(top), TALL]] : []),
     ...(quiz ? [["5-higher-or-lower", higherLower(quiz), TALL]] : []),
     ...(answer ? [["5-higher-or-lower-answer", higherLowerAnswer(answer), TALL]] : [])
   ];
