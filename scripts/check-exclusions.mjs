@@ -754,6 +754,43 @@ for (const [title, number, want] of NUMBERED_CASES) {
   }
 }
 
+// --- anniversary reprints, Last Comp only ------------------------------------
+// Real titles, 27 Dec 2026. The reprint carries the old card's number, so the
+// words are the only thing on the title that tells them apart.
+{
+  const sylveon = { name: "Sylveon ex", number: "156", set: "Prismatic Evolutions", language: "English" };
+  const magikarp = { name: "Shining Magikarp", number: "66", set: "Neo Revelation", language: "English" };
+  const xerneas = { name: "Xerneas EX", number: "97", set: "Celebrations", language: "English" };
+  const REPRINT_CASES = [
+    [sylveon, "Pokémon TCG Sylveon ex 156/131 SIR Full Art Holo EN 30th Anniversary", "reprint"],
+    [sylveon, "The Pokémon Company Sylveon ex 156/131 30TH Anniversary SIR Holo-Fast Ship✅", "reprint"],
+    [sylveon, "Sylveon ex 156/131 30th celebrations Special Illustration Rare Eng", "reprint"],
+    [sylveon, "Pokémon TCG Sylveon ex 156/131 30th celebration SIR ACE 10 PERFECT SUBS", "graded"],
+    [sylveon, "Pokemon Prismatic Evolutions Sylveon EX Card 156/131", null],
+    // Nothing on this one gives it away. It was £23.32, and reprintCut() is
+    // what catches it: see check-ukprice.mjs.
+    [sylveon, "Pokémon TCG Sylveon ex 156/131 Prismatic Evolutions Holo SIR EX Eng", null],
+    [magikarp, "Shining Magikarp 66/64 Holo Secret Rare NM Pokemon Celebrations 25th", "reprint"],
+    [magikarp, "Pokémon TCG Shining Magikarp 66/64 25th Anniversary", "reprint"],
+    [magikarp, "Pokémon TCG Shining Magikarp 66/64 anniversary", null],
+    // Celebrations is a real set. Its own cards keep every sale that says so.
+    [xerneas, "Pokémon Xerneas EX 97/146 Celebrations 25th Anniversary Classic Collection Holo", null],
+    [xerneas, "Xerneas EX 97/146 30th Celebration Holo", "reprint"],
+    [{ ...xerneas, set: "XY" }, "Pokemon TCG Xerneas EX 97/146 Celebrations Classic Collection Holo Card 2021", "reprint"],
+    // Its own set, a visitor who asked for one, and a promo from the year.
+    [{ name: "Sylveon ex", number: "153", set: "30th Celebration" }, "Sylveon ex 153/128 30th Celebration SIR", null],
+    [{ ...sylveon, asked: "sylveon ex 156 30th" }, "Sylveon ex 156/131 30th celebrations Special Illustration Rare Eng", null],
+    [{ name: "Pikachu V", number: "SWSH145", set: "SWSH Black Star Promos" }, "Pikachu V SWSH145 Celebrations Promo Holo", null],
+    // Evolutions was the 20th anniversary, so the bare word means nothing.
+    [{ name: "Charizard", number: "11", set: "Evolutions" }, "Charizard 11/108 XY Evolutions 20th Anniversary Holo", null]
+  ];
+  for (const [card, title, want] of REPRINT_CASES) {
+    const got = CompFinderPricing.classifyExclusion(title, settingsForCard(card).excludeKeywords, [card.name.split(" ")[0]], card.number);
+    if (got !== want) { failed++; console.error(`FAIL  reprint: want ${want}, got ${got}  (${card.set})\n      ${title}`); }
+  }
+  if (DEFAULT_SETTINGS.excludeKeywords.reprint) { failed++; console.error("FAIL  the reprint rule is in core, where it would reach the app"); }
+}
+
 if (failed) {
   console.error(`\n${failed} exclusion checks failed.`);
   process.exit(1);

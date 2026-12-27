@@ -3,6 +3,7 @@
  * before the rule goes anywhere near packages/core.
  *
  *   node scripts/probe-rules.mjs [--set scripts/bigset-en2.json]
+ *   node scripts/probe-rules.mjs --corpus corpus.json   # saved by replay-public.mjs, no network
  *
  * Sold comps cache for 24 hours, so running this straight after an audit is
  * free and touches nothing at SoldComps. Anything it reports as a LIVE FETCH
@@ -43,7 +44,24 @@ const pacer = createPacer({ onWait: () => {} });
 const corpus = [];   // { card, title, itemPence, postPence, location, epid }
 let misses = 0;
 
-for (const [i, c] of CARDS.entries()) {
+const add = (c, q, comps) => {
+  for (const comp of comps || []) {
+    corpus.push({
+      card: c, q, title: comp.title || "",
+      itemPence: comp.itemPricePence || 0,
+      postPence: comp.postagePence || 0,
+      location: comp.itemLocation || ""
+    });
+  }
+};
+const SAVED = argOf("--corpus", null);
+if (SAVED) {
+  CARDS.length = 0;
+  for (const [q, { card, res }] of Object.entries(JSON.parse(readFileSync(SAVED, "utf8")))) {
+    CARDS.push(card);
+    add(card, q, res.comps);
+  }
+} else for (const [i, c] of CARDS.entries()) {
   process.stdout.write(`\r  ${i + 1}/${CARDS.length} · ${corpus.length} comps · ${misses} cache misses   `);
   const q = `${c.name} ${c.number} ${c.set}`;
   let res;
@@ -61,14 +79,7 @@ for (const [i, c] of CARDS.entries()) {
   const body = res && res.body;
   if (!body || !body.ok) continue;
   if (!body.cached) misses++;
-  for (const comp of body.comps || []) {
-    corpus.push({
-      card: c, q, title: comp.title || "",
-      itemPence: comp.itemPricePence || 0,
-      postPence: comp.postagePence || 0,
-      location: comp.itemLocation || ""
-    });
-  }
+  add(c, q, body.comps);
 }
 console.log(`\n\n${corpus.length} comps across ${CARDS.length} cards (${misses} cache misses)\n`);
 // Written so a candidate regex can be re-tested against the same titles
@@ -109,6 +120,18 @@ for (const [label, re] of [
   ["sticker", /\bsticker\b/i],
   ["poster / print", /\b(poster|art print)\b/i]
 ]) probe(label, re);
+
+console.log("\n" + "=".repeat(100));
+console.log("ANNIVERSARY REPRINTS (Last Comp: apps/public/lib/reprints.js)");
+console.log("=".repeat(100));
+const ofReprintSet = (c) => /celebration|25th|30th/i.test(c.card.set || "");
+for (const [label, re] of [["30th", /\b30th\b/i], ["25th", /\b25th\b/i], ["celebration(s)", /\bcelebrations?\b/i], ["any anniversary", /\banniversary\b/i]]) {
+  const elsewhere = probe(label, re, { sample: 0 }).filter((h) => !ofReprintSet(h));
+  const cards = {};
+  for (const h of elsewhere) cards[h.q] = (cards[h.q] || 0) + 1;
+  console.log(`         ${elsewhere.length} on cards that aren't from one of those sets:`);
+  for (const [q, n] of Object.entries(cards).sort((a, b) => b[1] - a[1])) console.log(`         ${String(n).padStart(5)}  ${q}`);
+}
 
 console.log("\n" + "=".repeat(100));
 console.log("FOREIGN-LANGUAGE PRINTS IN AN ENGLISH COMP SET");

@@ -1,4 +1,5 @@
 import CompFinderPricing from "@compfinder/core/pricing.js";
+import { reprintWords } from "./reprints.js";
 
 /**
  * Pricing settings tuned for the card being looked up.
@@ -100,8 +101,7 @@ export function settingsForCard(card, { includeForeign = false } = {}) {
   // promo printing, off the catalogue — and correctly says no to a stamped
   // main-set common. Both travel; neither replaces the other.
   const facts = CompFinderPricing.subjectFactsFrom((card && (card.asked || card.q)) || "");
-  const saysSomething = facts.subjectGrade || facts.subjectStamp || facts.subjectReverse;
-  if (!promo && !english) return saysSomething ? { ...base, ...facts } : base;
+  const reprint = reprintWords(card, promo);
 
   const excludeKeywords = { ...base.excludeKeywords };
   if (promo) {
@@ -111,6 +111,8 @@ export function settingsForCard(card, { includeForeign = false } = {}) {
     excludeKeywords.promoVariant = base.excludeKeywords.promoVariant.filter((w) => w !== "promo");
   }
   if (english) excludeKeywords.foreignPrint = FOREIGN_LANGUAGE;
+  // Last, so a pick-list or a slab that also says "30th" keeps its own reason.
+  if (reprint.length) excludeKeywords.reprint = reprint;
   return { ...base, excludeKeywords, ...facts };
 }
 

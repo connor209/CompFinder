@@ -17,6 +17,7 @@ import CompFinderPricing from "@compfinder/core/pricing.js";
 import { buildCompTokens, sameNumber } from "./tokens.js";
 import { UK, splitByMarket } from "./markets.js";
 import { settingsForCard } from "./settings.js";
+import { reprintCut } from "./reprints.js";
 
 /**
  * How many sales by UK sellers it takes for the price to be theirs alone.
@@ -28,6 +29,8 @@ import { settingsForCard } from "./settings.js";
  * Five is also where the page starts saying what most people paid.
  */
 export const MIN_UK_SALES = 5;
+
+const totalOf = (c) => c.itemPricePence + (c.postagePence || 0);
 
 /**
  * `card` is { name, number, set, q } — q being the text the search was run
@@ -44,9 +47,23 @@ export function priceCard(card, comps = [], { market = UK } = {}) {
   const { chosen, rest } = splitByMarket(guarded, market);
   const all = [...chosen, ...rest];
 
-  let rec = all.length
-    ? CompFinderPricing.recommend(all, settings, tokens, "sold", card.number, card.set)
-    : null;
+  const plain = (list) => CompFinderPricing.recommend(list, settings, tokens, "sold", card.number, card.set);
+  // Each side is judged by itself: pooled, eBay's product ids can throw out
+  // good UK sales, and the gap has to be read with those in it. The answer is
+  // then used on every list, so the figures agree about which are the reprint.
+  const sides = [chosen, rest].filter((l) => l.length).map(plain);
+  const cut = reprintCut(
+    sides.flatMap((r) => r.excluded).filter((c) => c.exclusionReason === "reprint").map(totalOf),
+    sides.flatMap((r) => r.included).map(totalOf)
+  );
+  const price = cut == null ? plain : (list) => {
+    const under = new Set(plain(list).included.filter((c) => totalOf(c) <= cut).map((c) => c._source));
+    if (!under.size) return plain(list);
+    const r = plain(list.filter((c) => !under.has(c._source)));
+    const left = list.filter((c) => under.has(c._source)).map((c) => ({ ...c, totalPence: totalOf(c), exclusionReason: "likelyReprint" }));
+    return { ...r, excluded: [...r.excluded, ...left] };
+  };
+  let rec = all.length ? price(all) : null;
 
   // NUMBER FALLBACK. If requiring the collector number rejects every comp but
   // the name alone matches several, the number is likelier wrong than the
@@ -59,9 +76,7 @@ export function priceCard(card, comps = [], { market = UK } = {}) {
     if ((alt.included || []).length >= 3) { rec = alt; viaName = true; }
   }
 
-  const marketRec = chosen.length
-    ? CompFinderPricing.recommend(chosen, settings, tokens, "sold", card.number, card.set)
-    : null;
+  const marketRec = chosen.length ? price(chosen) : null;
 
   const used = rec ? rec.included || [] : [];
   const marketUsed = marketRec ? (marketRec.included || []).length : 0;
@@ -73,9 +88,7 @@ export function priceCard(card, comps = [], { market = UK } = {}) {
   // and nothing else, and it has to be counted or the workings don't add up.
   let excludedComps = rec ? rec.excluded || [] : [];
   if (ukLeads) {
-    const abroad = rest.length
-      ? CompFinderPricing.recommend(rest, settings, tokens, "sold", card.number, card.set)
-      : null;
+    const abroad = rest.length ? price(rest) : null;
     excludedComps = [
       ...(marketRec.excluded || []),
       ...((abroad && abroad.excluded) || []),
