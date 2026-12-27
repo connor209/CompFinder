@@ -97,8 +97,15 @@ jobs:
           SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
         run: |
           set -o pipefail
-          node scripts/missing-images.mjs | tee missing.log
+          node scripts/missing-images.mjs --csv missing-pictures.csv | tee missing.log
           { echo '```'; cat missing.log; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Keep the spreadsheet
+        if: inputs.report
+        uses: actions/upload-artifact@v4
+        with:
+          name: missing-pictures
+          path: missing-pictures.csv
 
       # Inputs arrive as environment variables and go into an argv array, never
       # into the text of a command. Interpolating ${{ inputs.* }} straight into
