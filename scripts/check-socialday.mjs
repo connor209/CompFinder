@@ -66,6 +66,9 @@ assert.deepEqual(order([past("2026-01-01", "zz")]), ["a", "b"], "last three year
 assert.deepEqual(order([past("2026-12-20", "a")]), ["b"], "not again inside 14 days");
 assert.deepEqual(order([past("2026-12-01", "a")]), ["b", "a"], "longest since comes first");
 assert.deepEqual(order([past("2026-01-01", "zz")], "2026-12-27"), ["base-set", "a", "b"], "a vintage set on a Sunday");
+const wizards = [...shelf, ...sets("jungle", "1999-06-16")], sunday = (d) => tonight(wizards, [past("2026-01-01", "zz")], new Map(), d, Date.parse(`${d}T02:00:00Z`)).sets.map((s) => s.slug);
+assert.deepEqual([sunday("2026-12-27").length, sunday("2026-12-27")[1]], [2, "a"], "the one standing by on a Sunday is modern");
+assert.notEqual(sunday("2026-12-27")[0], sunday("2027-01-03")[0], "and a different vintage set next Sunday");
 assert.notEqual(order([])[0], order([], "2026-12-29")[0], "nothing saved yet: still a different set each day");
 
 /* -- what is looked up at night ------------------------------------------------ */
@@ -82,6 +85,8 @@ const week = (id, was, nowP, count = 4) => [...sold(id, Array(count).fill(nowP))
 const move = (rows) => pickDay({ day: DAY, items: ids.map((i) => item(i)), looks: ids.map((id) => look(id)), sales: rows });
 const six = [week(1, 1000, 1200), week(2, 1000, 1300), week(3, 1000, 1100), week(4, 1000, 900), week(5, 1000, 700), week(6, 1000, 800)].flat();
 assert.deepEqual([move(six).moves.up.map((c) => c.id), move(six).moves.down.map((c) => c.id)], [[2, 1, 3], [5, 6, 4]]);
+const twin = pickDay({ day: DAY, items: [...ids.map((i) => item(i)), item(50, { q: "Card 5" })], looks: [...ids, 50].map((id) => look(id)), sales: [...six, ...week(50, 1000, 700)] });
+assert.deepEqual(twin.moves.down.map((c) => c.id), [5, 6, 4], "Mew 53/108, listed twice by Cardmarket, was two of the three fallers");
 assert.match(move([...six.filter((s) => s.card_id !== 4), ...week(4, 1000, 900, 3)]).held.movers, /only 3 up and 2 down/, "three sales in a week isn't enough");
 assert.equal(move([...six, ...week(7, 1000, 1020), ...week(8, 300, 450)]).moves.up.some((c) => c.id > 6), false, "2% isn't a move, and pennies aren't news");
 
@@ -91,7 +96,7 @@ const four = [single(21, 9000, 9100, "s1"), single(22, 8000, 9000, "s2"), single
 const some = (history = [], rows = four) => pickDay({ day: DAY, items: rows.map((x) => x.i), looks: rows.map((x) => look(x.i.id)), sales: rows.flatMap((x) => x.s), history });
 assert.equal(some().comp.id, 24);
 assert.deepEqual([some().quiz.id, some().quiz.linePence, some().quiz.lastPence], [22, 8000, 9000], "clearly above, not £1 above, and not by so much it's given away");
-assert.equal(some([{ day: "2026-12-10", payload: { comp: { id: 24 } } }]).comp.id, 21, "not the same card inside a month");
+assert.equal(some([{ day: "2026-12-10", payload: { comp: { q: "Card 24" } } }]).comp.id, 21, "not the same card inside a month");
 assert.equal(some([{ day: "2026-12-26", payload: { comp: { id: 1, setSlug: "s4" } } }]).comp.id, 21, "nor the same set inside three days");
 assert.equal(some([], [...four.slice(0, 3), { i: four[3].i, s: [...sold(24, [9800, ...Array(8).fill(9900)]), ...sold(24, [29000], { back: 12 })] }]).comp.id, 21, "Umbreon VMAX 215 at a £1,102 median with a £2,926 sale in its chart");
 const asked = { id: 5, name: "Eevee ex", linePence: 9499, lastPence: 10999 };
