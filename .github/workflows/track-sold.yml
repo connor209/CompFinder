@@ -24,6 +24,10 @@ on:
         description: "Past the 260: this many more, for one-off price builds only"
         type: string
         default: '0'
+      whole_sets:
+        description: "Spend those extra ones finishing whole sets"
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -52,11 +56,13 @@ jobs:
           PUBLIC_SITE_URL: ${{ vars.PUBLIC_SITE_URL }}
           CARD_LIMIT: ${{ inputs.limit || '260' }}
           EXTRA: ${{ inputs.extra || '0' }}
+          WHOLE_SETS: ${{ inputs.whole_sets }}
           DRY_RUN: ${{ inputs.dry_run }}
         run: |
           set -o pipefail
           args=(--limit "$CARD_LIMIT")
           [ "$EXTRA" != "0" ] && args+=(--extra "$EXTRA")
+          [ "$WHOLE_SETS" = "true" ] && args+=(--whole-sets)
           [ "$DRY_RUN" = "true" ] && args+=(--dry-run)
           node scripts/track-sold.mjs "${args[@]}" | tee run.log
       - name: Summary

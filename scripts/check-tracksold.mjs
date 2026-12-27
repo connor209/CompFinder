@@ -4,7 +4,7 @@
  *   node scripts/check-tracksold.mjs      (or: npm run check)
  */
 import { readFileSync } from "node:fs";
-import { BUSY, DAILY_LIMIT, catchUp, chooseCards, dueCards, leftToday, readLook, trackedCards } from "./lib/track-sold.mjs";
+import { BUSY, DAILY_LIMIT, catchUp, chooseCards, dueCards, leftToday, readLook, trackedCards, wholeSets } from "./lib/track-sold.mjs";
 import { cleanBuild, costOf, eraOf, hasLook, inBuild, progressOf, rankCards } from "../apps/public/lib/studio/builds.js";
 import { priceCard } from "../apps/public/lib/price.js";
 
@@ -72,6 +72,13 @@ eq("pressing Run again doesn't spend the day twice", [leftToday(st({ 1: [0.1, 1]
   eq("a catch-up is one-off builds only, skips what is done, and stops at its number", [
     catchUp(pair, new Map([[1, { looked_at: ago(1), sales_week: 99 }]]), { now: +NOW, limit: 3, builds: [build(), top] }).today.map((x) => x.id),
     catchUp(pair, new Map(), { now: +NOW, limit: 9, builds: [build()] }).today], [[2, 3, 4], []]);
+
+  // Whole sets: "x" needs 1 of 3, "y" needs 3 of 3, "z" needs 1 and it failed today.
+  const kept = rankCards([c(1, "2021-01-01", 900, "x"), c(2, "2021-01-01", 800, "x"), c(3, "2021-01-01", 700, "x"), c(4, "2021-01-01", 5000, "y"), c(5, "2021-01-01", 900, "y"), c(6, "2021-01-01", 800, "y"), c(7, "2021-01-01", 600, "z"), c(8, "2021-01-01", 600, "done")]);
+  const deepTop = { ...top, per_set: 20 }, seen = new Map([[1, { looked_at: ago(1) }], [2, { looked_at: ago(1) }], [7, { looked_at: null, tried_at: ago(0) }], [8, { looked_at: ago(1) }]]);
+  const go = (limit) => { const r = wholeSets(kept, seen, { now: +NOW, limit, builds: [build(), deepTop] }); return [r.today.map((x) => x.id), r.sets.map((x) => x.slug), r.already, r.all]; };
+  eq("whole sets, most money per lookup first, and a card that failed is tried again", go(9), [[3, 4, 5, 6, 7], ["x", "y", "z"], 1, 4]);
+  eq("never half a set: one that doesn't fit makes way for one that does", go(3), [[3, 7], ["x", "z"], 1, 4]);
 
   // The first build, among as many other cards as the live site has.
   const all = [...Array.from({ length: 917 }, (_, i) => c(i + 1, "2024-01-01", 3000 - i, `n${i % 34}`)), ...Array.from({ length: 3400 }, (_, i) => c(i + 5000, "2005-01-01", 90000 - i, `o${i % 170}`))];

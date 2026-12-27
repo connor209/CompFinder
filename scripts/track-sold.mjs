@@ -6,6 +6,7 @@
  *   node scripts/track-sold.mjs                # look them up and keep them
  *   node scripts/track-sold.mjs --limit 20     # a smaller day
  *   node scripts/track-sold.mjs --extra 1000   # on top of the day's, for one-off builds only
+ *   node scripts/track-sold.mjs --extra 1000 --whole-sets   # the same, finishing a set at a time
  *
  * Top 20 cards of each set at £5 and over: about 3,850. The 100 that sell
  * fastest are looked up daily and the rest as they fit, 260 a day, because the
@@ -20,7 +21,7 @@ import { cardFromRow, queryForCard } from "../apps/public/lib/card-query.js";
 import { DEFAULT_SOLD_WINDOW } from "../apps/public/lib/windows.js";
 import { auditHeaders } from "./lib/audit-headers.mjs";
 import { makeRest, chunks, pool } from "./lib/rest.mjs";
-import { DAILY_LIMIT, catchUp, dueCards, leftToday, readLook, trackedCards } from "./lib/track-sold.mjs";
+import { DAILY_LIMIT, catchUp, dueCards, leftToday, readLook, trackedCards, wholeSets } from "./lib/track-sold.mjs";
 
 const args = process.argv.slice(2), dry = args.includes("--dry-run");
 const argOf = (name) => { const i = args.indexOf(name); return i >= 0 ? args[i + 1] : null; };
@@ -30,6 +31,8 @@ const limit = Math.min(asked, DAILY_LIMIT);
 // Past the daily ceiling, and only ever because somebody typed the number.
 const extra = Number(argOf("--extra") || 0);
 if (!Number.isInteger(extra) || extra < 0 || extra > 4000) { console.error("--extra wants a whole number up to 4000."); process.exit(1); }
+const whole = args.includes("--whole-sets");
+if (whole && !extra) { console.error("--whole-sets goes with --extra."); process.exit(1); }
 const BASE = (process.env.PUBLIC_SITE_URL || argOf("--url") || "https://comp-finder-public.vercel.app").replace(/\/$/, "");
 const url = process.env.NEXT_PUBLIC_SUPABASE_URL, key = process.env.SUPABASE_SERVICE_ROLE_KEY;
 if (!url || !key) { console.error("NEXT_PUBLIC_SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY are required."); process.exit(1); }
@@ -60,8 +63,13 @@ try {
 
 const items = (await keyset("post_items", "id,q,set_slug,released,pence", "kind=eq.card&lang=eq.en&pence=gte.100&q=not.is.null", "id")).map((r) => ({ ...r, id: Number(r.id) }));
 const cards = trackedCards(items, builds || []);
-const { today, due, fast, forBuilds } = extra ? catchUp(cards, state, { builds: builds || [], limit: extra }) : dueCards(cards, state, { builds: builds || [], limit: Math.min(limit, leftToday(state)) });
+const plan = extra ? (whole ? wholeSets : catchUp)(cards, state, { builds: builds || [], limit: extra }) : dueCards(cards, state, { builds: builds || [], limit: Math.min(limit, leftToday(state)) });
+const { today, due, fast, forBuilds } = plan;
 console.log(`${cards.length} cards tracked from ${new Set(cards.map((c) => c.set_slug)).size} sets · ${fast} of them daily · ${due} due · looking up ${today.length}, ${forBuilds} of them for ${builds?.length || 0} build${builds?.length === 1 ? "" : "s"}`);
+if (whole) {
+  console.log(`${plan.already} of ${plan.all} sets already finished · this finishes ${plan.sets.length} more`);
+  plan.sets.forEach((s) => console.log(`  ${s.slug.padEnd(44)} ${String(s.left.length).padStart(3)} of ${s.cards} to look up`));
+}
 if (dry) {
   today.slice(0, 15).forEach((c) => console.log(`  £${(c.pence / 100).toFixed(2).padStart(8)}  ${c.q}`));
   // What a full pass of the newest sets would cost, at one request a card.

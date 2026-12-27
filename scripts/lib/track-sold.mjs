@@ -47,6 +47,28 @@ export function catchUp(cards, state, { now = Date.now(), limit = 0, builds = []
 }
 
 /**
+ * The same, a set at a time, so some sets are finished rather than every set
+ * half done. Whole sets only, the most money per lookup still needed first; one
+ * that no longer fits is passed over for one that does. Asked for by hand, so a
+ * lookup that failed is tried again: one dead card would leave its set unfinished.
+ */
+export function wholeSets(cards, state, { now = Date.now(), limit = 0, builds = [] } = {}) {
+  const once = builds.filter((b) => b.repeat === "once" && !b.paused);
+  const again = new Map([...state].map(([id, s]) => [id, { ...s, tried_at: null }]));
+  const due = catchUp(cards, again, { now, limit: Infinity, builds }).today, sets = new Map();
+  for (const c of cards) if (once.some((b) => inBuild(b, c))) {
+    const s = sets.get(c.set_slug) || { slug: c.set_slug, cards: 0, pence: 0, left: [] };
+    s.cards++; s.pence += c.pence; sets.set(c.set_slug, s);
+  }
+  for (const c of due) sets.get(c.set_slug).left.push(c);
+  const picked = [];
+  let room = limit;
+  for (const s of [...sets.values()].filter((x) => x.left.length).sort((a, b) => b.pence / b.left.length - a.pence / a.left.length || (a.slug < b.slug ? -1 : 1))) if (s.left.length <= room) { picked.push(s); room -= s.left.length; }
+  const today = picked.flatMap((s) => s.left);
+  return { today, due: due.length, fast: 0, forBuilds: today.length, sets: picked, already: [...sets.values()].filter((x) => !x.left.length).length, all: sets.size };
+}
+
+/**
  * Today's cards: the fastest sellers every day, then what the builds are
  * waiting for, then the dearest of every other set with what is left. Builds
  * take turns, or a big new one would hold up a weekly one for a month.
