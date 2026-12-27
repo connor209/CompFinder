@@ -124,6 +124,9 @@ export function safeListings({ candidates = [], number = null, soldPence = null,
   };
 }
 
+/** The seller is asking you to read something first: damage, a proxy, or just their postage. */
+export const saysRead = (title) => /\b(read|see|check)\s+(the\s+|full\s+|item\s+)*desc(ription)?\b/i.test(title || "");
+
 export const isAuction = (c) => !!(c && c._source && c._source.auction);
 const priceOf = (c) => c.totalPence ?? c.itemPricePence ?? 0;
 const byPrice = (a, b) => priceOf(a) - priceOf(b);

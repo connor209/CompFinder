@@ -12,7 +12,7 @@ import { groupExclusions, shortLabel } from "./exclusions.js";
 import { conditionBands } from "./condition.js";
 import { variantsPresent } from "./variants.js";
 import { caveatsFor } from "./caveats.js";
-import { isAuction, safeListings } from "./listings.js";
+import { isAuction, safeListings, saysRead } from "./listings.js";
 import { foreignCount } from "./settings.js";
 import { gradingSides } from "./grading.js";
 import { challengeAvailable, ensurePass, lastChallengeFailure } from "./turnstile-client.js";
@@ -384,6 +384,7 @@ export function derive(card, searchText, soldRes, liveRes, windowDays = DEFAULT_
     title: c.title,
     url: c._source && c._source.url,
     auction: isAuction(c),
+    read: saysRead(c.title),
     bids: (c._source && c._source.bids) ?? null,
     condition: c.condition && c.condition !== "Unknown" ? c.condition : null
   }));

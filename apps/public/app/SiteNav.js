@@ -21,7 +21,9 @@ const TABS = [
  * `key` empties the box when you move, or it would keep the last card's name.
  */
 export default function SiteNav() {
-  const path = usePathname() || "/";
+  // Vercel calls the home page "/index" when it refreshes its saved copy, which
+  // sent everyone the small search box and then swapped it.
+  const now = usePathname() || "/", path = now === "/index" ? "/" : now;
   const home = path === "/";
   return (
     <div className="topbar" data-home={home || undefined}><div className="topbar-in">

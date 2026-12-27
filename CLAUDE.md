@@ -1270,7 +1270,9 @@ cards sitting at an angle. `apps/public/app/globals.css` holds the tokens.
 - **`app/Brand.js` is server-safe** (no `"use client"`): `Mark`, `Lockup` for
   the PNG routes, `Note`, `PageHead`. So is `app/Pct.js`.
 - **Every sale is a dot** on the card page (`SalesChart.js`), with a bar a day
-  under it for how many were left out; the reasons are listed below the chart. `lib/sold-stats.js` owns the
+  under it for how many were left out; the reasons are listed below the chart.
+  A sale miles off its neighbours (`splitOdd()`) is named under the chart, not
+  drawn, and still counts: chart only, never the price. `lib/sold-stats.js` owns the
   summaries: "most people paid" is the range less the top and bottom fifth, and
   says nothing under five sales; the 30-day move needs four sales each side.
 - **The headline is what a card USUALLY SELLS FOR**, not the cheapest listing,

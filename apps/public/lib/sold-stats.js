@@ -50,4 +50,24 @@ export function middleLine(sales) {
   });
 }
 
-export default { mostPaid, soldMove, middleLine };
+/**
+ * Sales so far off the others that drawing them presses the rest flat: under
+ * half, or over 1.6 times, the middle of the seven sales nearest in time. By
+ * date, so a card that is really climbing keeps its newest sales. For the chart
+ * only: they still count towards the price and stay in the list. Nothing is odd
+ * under eight sales, or when over a fifth of them would be, because then that
+ * spread is what the card does.
+ */
+export function splitOdd(sales) {
+  const s = sales.filter((x) => x.t && x.pence > 0).sort((a, b) => a.t - b.t);
+  if (s.length < 8) return { drawn: s, odd: [] };
+  const odd = new Set(s.filter((x) => {
+    const near = s.filter((o) => o !== x).sort((a, b) => Math.abs(a.t - x.t) - Math.abs(b.t - x.t)).slice(0, 7);
+    const mid = middle(near.map((o) => o.pence));
+    return x.pence < mid / 2 || x.pence > mid * 1.6;
+  }));
+  if (odd.size > s.length / 5) return { drawn: s, odd: [] };
+  return { drawn: s.filter((x) => !odd.has(x)), odd: [...odd] };
+}
+
+export default { splitOdd, mostPaid, soldMove, middleLine };

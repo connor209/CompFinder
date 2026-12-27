@@ -19,7 +19,7 @@
 import { plainWarning, engineWarnings } from "../apps/public/lib/caveats.js";
 import { assessConfidence } from "../apps/public/lib/confidence.js";
 import { readFileSync } from "node:fs";
-import { safeListings, requireNumber, LISTING_FLOOR_FRACTION } from "../apps/public/lib/listings.js";
+import { safeListings, requireNumber, saysRead, LISTING_FLOOR_FRACTION } from "../apps/public/lib/listings.js";
 
 let failures = 0;
 const fail = (msg) => { console.error(`  ${msg}`); failures++; };
@@ -139,6 +139,9 @@ eq("it is counted as an auction", live.hiddenAuctions, 1);
 eq("the others are listed", live.listings.length, 2);
 const HOOK = readFileSync(new URL("../apps/public/lib/use-card.js", import.meta.url), "utf8");
 eq("the button never points at an auction", /cheapest: buyNow\[0\]/.test(HOOK) && /buyNow = listings\.filter\(\(l\) => !l\.auction\)/.test(HOOK), true);
+for (const [title, want] of [["Mega Gengar EX SIR 284/217 *READ DESCRIPTION*", true], ["Mega Gengar ex 284/217 SIR Holo English READ DESC", true], ["Charizard 4/102 please read the description", true], ["Ready to ship Descriptive Gengar 284/217", false], ["Mew ex 151 NM", false]]) {
+  eq(`"${title}" ${want ? "asks" : "doesn't ask"} to be read`, saysRead(title), want);
+}
 
 if (failures) {
   console.error(`\nlistings: ${failures} case(s) failed.`);

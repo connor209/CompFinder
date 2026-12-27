@@ -17,7 +17,7 @@ import { buildMarket, indexDates, isBoardCard, isSleeper, guideEur } from "../ap
 import { laneForDate } from "../apps/public/lib/market/facts.js";
 import { WEEK, buildPost, postsFor, slotTime } from "../apps/public/lib/market/posts.js";
 import { cleanHoldings, cleanWatch, parseCsv, readCollectionCsv, readCondition, summarise, toCsv, unitValue, worthOverTime } from "../apps/public/lib/collection.js";
-import { middleLine, mostPaid, soldMove } from "../apps/public/lib/sold-stats.js";
+import { middleLine, mostPaid, soldMove, splitOdd } from "../apps/public/lib/sold-stats.js";
 import { plotCards, STEADY } from "../apps/public/lib/market/plot.js";
 import { pctText, tone } from "../apps/public/lib/market/format.js";
 
@@ -202,6 +202,15 @@ ok("a hook that asks a question doesn't get a full stop as well", ["index", "mov
 
 {
   const d = (n) => Date.UTC(2026, 11, n);
+  // Mega Gengar ex 284 on 27 Dec 2026, day of December and pounds.
+  const gengar = [[26, 549.99], [24, 550.08], [24, 670.72], [23, 594.94], [23, 506.84], [22, 503], [19, 496.84], [16, 924.7], [16, 618.7], [15, 505.84], [14, 598.3], [14, 503], [14, 720.7], [14, 215.36], [13, 523.62], [13, 577.9], [11, 533.74], [10, 500]]
+    .map(([n, p]) => ({ t: Date.UTC(2026, 11, n), pence: Math.round(p * 100) }));
+  const odd = (s) => splitOdd(s).odd.map((x) => x.pence).sort((a, b) => a - b);
+  eq("two sales miles off the rest aren't drawn", odd(gengar), [21536, 92470]);
+  eq("and every sale is drawn or named", splitOdd(gengar).drawn.length + 2, gengar.length);
+  eq("a card that is really climbing keeps its newest sales", odd(Array.from({ length: 16 }, (_, i) => ({ t: Date.UTC(2026, 10, i * 3 + 1), pence: Math.round(1000 * 1.12 ** i) }))), []);
+  eq("seven sales can't say which is odd", odd(gengar.slice(7, 14)), []);
+  eq("a card that sells at two prices has no odd ones", odd(Array.from({ length: 12 }, (_, i) => ({ t: Date.UTC(2026, 11, i + 1), pence: i % 3 ? 1000 : 3000 }))), []);
   const line = middleLine([[8, 500], [8, 900], [8, 200], [9, 510], [12, 520], [12, 530]].map(([n, pence]) => ({ t: d(n), pence })));
   ok("the chart line has one point a day, so it never goes straight up", line.length === 3 && new Set(line.map((p) => p.t)).size === 3);
   ok("up 300% is refused even with asking prices up", judgeMove({ avg1: 402, avg7: 402, avg30: 300, trend: 380, low: 260 }, { avg7: 100, trend: 100, low: 100 }).why === "huge");

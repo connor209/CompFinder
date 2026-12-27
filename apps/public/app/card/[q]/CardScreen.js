@@ -236,6 +236,7 @@ function Answer({ query, card, d, set = null, siblings = [], pokemon = [], pendi
             </a>
           )}
           <p className="disclosure">
+            {cheapest?.read && <b>The seller says to read the description, so check it before you buy. </b>}
             {cheapest && <>The cheapest of {d.buyNowCount} UK listing{d.buyNowCount === 1 ? "" : "s"} you can buy now,{" "}
               {cheapest.postagePence ? <>with {gbp(cheapest.postagePence)} postage in the price</> : "with free postage"}. </>}
             Affiliate link: we get a small cut if you buy. It never changes the price or which listing we show first.
@@ -377,6 +378,7 @@ function Answer({ query, card, d, set = null, siblings = [], pokemon = [], pendi
                    target="_blank" rel={relFor(l.url, "noopener noreferrer")}>
                   <span className="title">{l.title}</span>
                   {l.auction && <span className="tag">Auction{l.bids != null && `, ${l.bids} bid${l.bids === 1 ? "" : "s"}`}</span>}
+                  {l.read && <span className="tag">Read description</span>}
                   {l.condition && <span className="when wide">{l.condition}</span>}
                   <b>{gbp(l.totalPence)}</b>
                 </a>

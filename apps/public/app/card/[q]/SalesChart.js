@@ -1,6 +1,6 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
-import { dayOf, middleLine, mostPaid } from "@/lib/sold-stats";
+import { dayOf, middleLine, mostPaid, splitOdd } from "@/lib/sold-stats";
 import { money } from "@/lib/market/format";
 
 const DAY = 86400000;
@@ -15,6 +15,12 @@ function gridPrices(lo, hi) {
   return out;
 }
 
+/** "£215.36 and £924.70", or the range once there are more than three. */
+function amounts(sales) {
+  const all = sales.map((s) => s.pence).sort((a, b) => a - b).map(money);
+  return all.length > 3 ? `${all[0]} to ${all.at(-1)}` : new Intl.ListFormat("en-GB").format(all);
+}
+
 /**
  * Every sale as a dot, and how many we left out each day as bars underneath.
  *
@@ -22,7 +28,8 @@ function gridPrices(lo, hi) {
  * day's sales and their neighbours (lib/sold-stats.js). The bars sit on their
  * own strip rather than at a price: a £4,000 slab drawn to scale would press
  * the card's own sales flat, and one mark a sale piled 218 of them into twenty
- * identical crosses. The same sales are listed under the chart.
+ * identical crosses. The same sales are listed under the chart. A sale miles off
+ * the rest (splitOdd) is named underneath instead of drawn, for the same reason.
  */
 export default function SalesChart({ sales, leftOut = [], windowDays }) {
   const box = useRef(null);
@@ -38,7 +45,7 @@ export default function SalesChart({ sales, leftOut = [], windowDays }) {
     return () => seen.disconnect();
   }, [sales.length]);
 
-  const dots = sales.filter((s) => s.t && s.pence > 0).sort((a, b) => a.t - b.t);
+  const { drawn: dots, odd } = splitOdd(sales);
   if (dots.length < 2) return null;
   // A stray left-out sale from two months back would squeeze every dot into a
   // corner, so the chart starts just before the first sale we counted.
@@ -54,11 +61,12 @@ export default function SalesChart({ sales, leftOut = [], windowDays }) {
   const all = [...dots, ...bars].map((s) => s.t);
   const t0 = Math.min(...all), t1 = Math.max(now || 0, ...all);
   const x = (t) => 9 + ((t - t0) / (t1 - t0 || DAY)) * (W - R - 18);
-  const prices = dots.map((s) => s.pence);
+  // From every sale, so the band says what the words beside the price say.
+  const paid = mostPaid(sales), line = middleLine(dots);
+  const prices = [...dots.map((s) => s.pence), ...(paid ? [paid.lo, paid.hi] : [])];
   const min = Math.min(...prices), max = Math.max(...prices), pad = (max - min) * 0.1 || max * 0.1;
   const lo = Math.max(0, min - pad), hi = max + pad;
   const y = (p) => T + ((hi - p) / (hi - lo)) * (bottom - T - 8);
-  const paid = mostPaid(dots), line = middleLine(dots);
   const r = dots.length > 45 ? 4 : small ? 5 : 6;
   const stripY = bottom + strip;
   const tall = (n) => Math.max(3, (n / most) * (strip - 10));
@@ -122,6 +130,7 @@ export default function SalesChart({ sales, leftOut = [], windowDays }) {
       <p className="micro">
         Each dot is one sale.{paid && " The grey band is what most people paid."}
         {bars.length > 0 && " The bars are how many we left out each day."}
+        {odd.length > 0 && ` ${odd.length} unusual ${odd.length === 1 ? "sale isn’t" : "sales aren’t"} drawn: ${amounts(odd)}. ${odd.length === 1 ? "It still counts" : "They still count"} and ${odd.length === 1 ? "is" : "are"} in the list of sales.`}
         {early > 0 && ` ${early} older one${early === 1 ? " we left out isn’t" : "s we left out aren’t"} drawn.`}
         {dots.length < 5 && " With this few, treat the price as a rough guide."}
       </p>
