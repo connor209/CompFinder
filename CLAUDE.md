@@ -1181,6 +1181,8 @@ don't.
   number order. Tested on 235 sets we already held, 0.2% came out different,
   and several of those look like our own rows swapped. `--check` runs that
   test again. It refuses when the counts differ or two copies are out of place.
+  Cards we hold count in that test: without them, six refused on one run went
+  in on the next, four with their numbers swapped (30th Celebration, 151 to 158).
 - **30th Celebration's red, green and blue Mews are R/RGB, G/RGB and B/RGB**,
   the only numbers with no digit. `apps/public/lib/rgb.js` reads them for the
   search, the pricing and this job; a coloured Mew is priced off titles that say

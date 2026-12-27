@@ -61,9 +61,15 @@ export function numberCards(ours, theirs, held = [], { ordered = true } = {}) {
   }
   // A card numbered by order should rise with its neighbours. One copy out of
   // place is settled by the others; two could be each other, so that name goes.
-  const byId = [...ours].filter((c) => found.has(c.id)).sort((a, b) => a.id - b.id), keep = rising(byId.map((c) => found.get(c.id)));
-  const odd = Map.groupBy(byId.filter((c, i) => found.get(c.id).of > 1 && !keep.has(i)), (c) => sameKey(c.name));
-  for (const c of byId) if (odd.get(sameKey(c.name))?.length > 1) { found.delete(c.id); left.push({ ...c, why: "added out of order, so the number isn't certain" }); }
+  // Cards we already hold count as neighbours too: without them, a name refused
+  // one morning passes the next, once the cards that gave it away are held.
+  const beside = held.flatMap((r) => {
+    const p = (listed.get(sameKey(r.name)) || []).find((x) => numberOf(x.number).key === numberOf(r.collector_number).key);
+    return p && r.cardmarket_id ? [{ id: r.cardmarket_id, at: { number: rgbNumber(p.number) || p.number.split("/")[0].trim(), part: p.part, of: 1 } }] : [];
+  });
+  const byId = [...ours.filter((c) => found.has(c.id)).map((c) => ({ ...c, at: found.get(c.id) })), ...beside].sort((a, b) => a.id - b.id), keep = rising(byId.map((c) => c.at));
+  const odd = Map.groupBy(byId.filter((c, i) => c.at.of > 1 && !keep.has(i)), (c) => sameKey(c.name));
+  for (const c of ours) if (found.has(c.id) && odd.get(sameKey(c.name))?.length > 1) { found.delete(c.id); left.push({ ...c, why: "added out of order, so the number isn't certain" }); }
   return { found, left };
 }
 
