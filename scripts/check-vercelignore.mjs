@@ -18,10 +18,15 @@ const run = (env) => {
   try { execFileSync("sh", ["-c", cmd], { cwd: dir, env: { ...process.env, ...env }, stdio: "ignore" }); return 0; }
   catch (e) { return e.status; }
 };
+// Git's empty tree: everything here has changed since it.
+const EMPTY = "4b825dc642cb6eb9a060e54bf8d69288fbee4904";
 eq("a preview is never built", run({ VERCEL_ENV: "preview" }), 0);
 eq("a previous SHA the clone doesn't have means BUILD, not a failed deploy", run({ VERCEL_ENV: "production", VERCEL_GIT_PREVIOUS_SHA: "deadbeefdeadbeefdeadbeefdeadbeefdeadbeef" }), 1);
 eq("nothing changed since HEAD means skip", run({ VERCEL_ENV: "production", VERCEL_GIT_PREVIOUS_SHA: "HEAD" }), 0);
-eq("it can only ever exit 0 or 1", /git diff --quiet[^;]*&& exit 0 \|\| exit 1/.test(cmd) && /git cat-file -e/.test(cmd), true);
+eq("a change since the last deploy means build", run({ VERCEL_ENV: "production", VERCEL_GIT_PREVIOUS_SHA: EMPTY }), 1);
+eq("any error ends as 1, never 128", /\|\| exit 1$/.test(cmd), true);
+// Vercel refuses the whole deployment over a longer one, before it builds.
+eq("it fits Vercel's 256 characters", cmd.length <= 256, true);
 
 if (fails) { console.error(`\n${fails} of ${n} Vercel ignore checks failed.`); process.exit(1); }
 console.log(`✓ ${n} Vercel ignore checks pass.`);

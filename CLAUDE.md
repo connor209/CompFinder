@@ -3419,8 +3419,9 @@ which counts as build" — it does not: `git diff` exits 128, and that failed
 every Last Comp deploy from 2026-10-10 to 2026-11-26, because the last good
 deploy's SHA never moved on and fell out of Vercel's shallow clone. No public
 or core code changed in that window, so nothing stale was served; the fix
-(`git cat-file -e` first, then `&& exit 0 || exit 1`) is pinned by
-`check-vercelignore.mjs`.
+(end in `|| exit 1`) is pinned by `check-vercelignore.mjs`. **It must also fit
+in 256 characters**, or Vercel refuses the deployment outright: the first fix
+was 294 and failed on 2026-12-27.
 
 Verify locally (`npm run check`, `npm run build:public`), let fixes accumulate
 on the branch, and merge once you have something worth deploying. If the site
