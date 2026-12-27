@@ -69,6 +69,9 @@ eq("the Thai one is refused", place(exp(["30th Celebration Indonesian & Thai Boo
 eq("a reprint years later is refused", place(exp(["30th Celebration Booster"], "2029-01-01 00:00:00"), groups, none), "refused");
 eq("a name we hold already is refused", place(exp(["30th Celebration Booster"]), groups, { names: new Map([["30th Celebration", "English"]]), codes: new Set() }), "refused");
 eq("a code we hold already is refused", place(exp(["30th Celebration Booster"]), groups, { names: new Map(), codes: new Set(["30C"]) }), "refused");
+const promos = theirs(...NAMES.map((n, i) => [n, `SWSH00${i + 1}`]));
+eq("a promo's number is written our way", placeHeldSet({ held: NAMES.slice(0, 9).map((name, i) => ({ name, expansion: "SWSH Black Star Promos", expansion_code: "SWSH", collector_number: `00${i + 1}` })) },
+  [{ ...groups[0], name: "SWSH: Sword & Shield Promo Cards", code: "SWSH", products: promos, index: indexProducts(promos) }]).theirs?.[0].number, "001");
 eq("additionals carry other sets' numbers", !!placeHeldSet({ held: [{ name: "Zarude", expansion: "Pitch Black: Additionals", expansion_code: "xPBL", collector_number: "056" }] }, groups).why, true);
 eq("only the sets that could be it are downloaded", worthReading([...groups, { ...groups[0], id: 9, name: "SV: Black Bolt", released: "2025-07-18" }], [{ ...exp(["30th Celebration Booster"]), held: [] }]).map((g) => g.id), [1, 2]);
 eq("30C is English", languageOf({ expansion: "30th Celebration", expansion_code: "30C" }), "English");

@@ -146,7 +146,10 @@ export function placeHeldSet(exp, groups) {
   if (!lang) return { why: "a language TCGplayer doesn't list" };
   const match = matchGroup({ name: expansion, code, lang, cards: exp.held.map((r) => ({ number: r.collector_number, name: r.name })) }, groups);
   if (!match) return { why: "no TCGplayer set matches what we hold of it" };
-  return { expansion, code, lang, group: match.group, theirs: productsOf(match) };
+  // Promos are SWSH067 there and 067 here.
+  const plain = isPromoSet(expansion) && exp.held.filter((r) => /^\d/.test(r.collector_number || "")).length > exp.held.length / 2;
+  const theirs = productsOf(match).map((p) => (plain && p.number ? { ...p, number: p.number.replace(/^[A-Z]+(?=\d)/, "") } : p));
+  return { expansion, code, lang, group: match.group, theirs };
 }
 
 /** Which of their sets are worth downloading for these: by name, or by date. */
