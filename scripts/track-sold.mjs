@@ -47,7 +47,18 @@ const items = (await keyset("post_items", "id,q,set_slug,pence", "kind=eq.card&l
 const cards = chooseCards(items);
 const { today, due, fast } = dueCards(cards, state, { limit: Math.min(limit, leftToday(state)) });
 console.log(`${cards.length} cards tracked from ${new Set(cards.map((c) => c.set_slug)).size} sets · ${fast} of them daily · ${due} due · looking up ${today.length}`);
-if (dry) { today.slice(0, 15).forEach((c) => console.log(`  £${(c.pence / 100).toFixed(2).padStart(8)}  ${c.q}`)); console.log("dry run: nothing looked up, nothing saved."); process.exit(0); }
+if (dry) {
+  today.slice(0, 15).forEach((c) => console.log(`  £${(c.pence / 100).toFixed(2).padStart(8)}  ${c.q}`));
+  // What a full pass of the newest sets would cost, at one request a card.
+  const FROM = "2023-03-31", STEPS = [0, 200, 500, 1000, 2000];
+  const every = (await keyset("post_items", "id,set_name,released,pence", `kind=eq.card&lang=eq.en&released=gte.${FROM}&q=not.is.null`, "id"));
+  const sets = [...Map.groupBy(every, (c) => c.set_name)].sort((a, b) => (a[1][0].released < b[1][0].released ? -1 : 1));
+  const row = (name, xs) => `  ${name.padEnd(32)}${STEPS.map((p) => String(xs.filter((c) => c.pence >= p).length).padStart(8)).join("")}`;
+  console.log(`\n  ${"cards by set, Scarlet & Violet on".padEnd(32)}${["priced", "£2+", "£5+", "£10+", "£20+"].map((h) => h.padStart(8)).join("")}`);
+  sets.forEach(([name, xs]) => console.log(row(name, xs)));
+  console.log(row("all", every));
+  console.log("dry run: nothing looked up, nothing saved."); process.exit(0);
+}
 if (!today.length) process.exit(0);
 
 // The catalogue's own rows, so the search and the price are the card page's.
