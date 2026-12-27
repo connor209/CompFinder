@@ -10,7 +10,7 @@ export function makeRest(url, key) {
     for (let i = 0; i < 4; i++) {
       try {
         const res = await fetch(`${base}/rest/v1/${path}`, { ...init, headers: { ...head, ...(init.headers || {}) }, signal: AbortSignal.timeout(30000) });
-        if (res.ok) return !init.method || init.method === "GET" ? await res.json() : null;
+        if (res.ok) return !init.method || init.method === "GET" || init.rows ? await res.json() : null;
         const body = await res.text();
         last = Object.assign(new Error(`HTTP ${res.status} ${body.slice(0, 200)}`), { status: res.status, missing: /PGRST205|42P01/.test(body) || (res.status === 404 && body.trim() === "{}") });
         if (res.status < 500 && res.status !== 429) break;
@@ -34,7 +34,9 @@ export function makeRest(url, key) {
 
   const upsert = (table, body, on) => call(`${table}?on_conflict=${on}`, { method: "POST", headers: { Prefer: "resolution=merge-duplicates,return=minimal" }, body: JSON.stringify(body) });
   const remove = (table, filter) => call(`${table}?${filter}`, { method: "DELETE", headers: { Prefer: "return=minimal" } });
-  return { call, keyset, upsert, remove };
+  /** The rows it changed, so a caller can tell whether it was the one to change them. */
+  const patch = (path, body) => call(path, { method: "PATCH", rows: true, headers: { Prefer: "return=representation" }, body: JSON.stringify(body) });
+  return { call, keyset, upsert, remove, patch };
 }
 
 export async function pool(items, size, work) {

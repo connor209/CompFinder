@@ -82,7 +82,8 @@ export function languageOf(row) {
   if (!code) return "English";
   // Chinese first: their codes contain a lowercase letter too (CS4aC), so
   // testing for lowercase before this would label them Japanese.
-  if (/\d/.test(code) && /C$/.test(code)) return "Chinese";
+  // The one English code of that shape is 30C, 30th Celebration.
+  if (/\d/.test(code) && /C$/.test(code) && code !== "30C") return "Chinese";
   // China's gift boxes: CSMPC, CSZC, CS0L, CSVM2. No English set starts CS.
   if (/^CS(?:[A-Z]*C$|[A-Z]*\d)/.test(code)) return "Chinese";
   if (/\d{4} FR$/.test(row.expansion || "")) return "French";

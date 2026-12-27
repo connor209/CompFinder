@@ -40,6 +40,7 @@ apps/app/        the business tool — eBay OAuth, the lab, inventory, stacks, s
 apps/public/     the free price page — no accounts, shared key, cached
 tools/           stream-relay: a local server OBS points at during an eBay Live
                  auction. Not deployed, no dependencies, not a workspace.
+                 social: Last Comp's daily posts: picked, drawn, approved in Telegram, then posted. Its README has the rules.
 Start Stream…    double-click launchers for the relay, at the root because the
                  point of them is not having to find a folder
 supabase/        migrations, shared by both
@@ -449,6 +450,12 @@ stream` (the relay, only while streaming).
   the start and a change of hands resets it, one row per job per stage, and
   the table named in its store alone.
 
+- `scripts/check-catalogue.mjs` — new cards for the catalogue
+  (`scripts/lib/new-cards.mjs`): which number and set a card gets, mostly the
+  refusals (a count that differs, copies added out of order, another
+  language's print of the same set, a name or code we hold already), and that
+  the job only ever adds.
+
 - `scripts/check-market.mjs` — Last Comp's market section
   (`apps/public/lib/market`): which price moves count and why the rest don't,
   the eras and their index, the boards, sleepers, that a post is dated, fits
@@ -495,6 +502,24 @@ stream` (the relay, only while streaming).
 
 - `scripts/check-vercelignore.mjs` — the public page's Vercel ignoreCommand only
   ever exits 0 or 1: a previous SHA missing from the shallow clone means build.
+
+- `scripts/check-social.mjs` — the daily posts (`tools/social`): a post with any
+  figure, name or picture missing is held rather than drawn, a price always has
+  its pence, the black bar is the last counted sale, a sale we left
+  out is never drawn, no counted sales means the post is held, and the video
+  runs 20 to 30 seconds and is read back before it goes out.
+
+- `scripts/check-socialday.mjs` — which cards the daily posts pick and when they
+  refuse: UK sales only, a Top 5 held when a card that could rank has no price
+  we trust, no price over 36 hours old at posting time, no "last comp" when two
+  sales share the last day, the set rotation, yesterday's question answered with
+  its own figures, and tonight's lookups coming out of the tracker's 260.
+
+- `scripts/check-socialqueue.mjs` — approving and posting the daily posts: a
+  button only works in our own chat and on the drawing it was sent under, a held
+  or posted one can't be approved, a platform that never answered is never tried
+  again by itself, one album is one post, and no key ends up in an address or an
+  error.
 
 Every case in the first two is a real expansion code or a real sold-listing title. The
 false-positive cases matter more than the true ones: each is something a draft
@@ -1141,6 +1166,31 @@ side against live data, and re-running it inside 24 hours is free.
 comps for a Weedle, almost none are single-card sales — eBay's market for a 1p
 common is "Choose Your Card" pick-lists, correctly excluded. No rule change
 conjures sold data that doesn't exist.
+
+## New cards arrive by themselves (2026-12-27)
+
+The catalogue was a file loaded by hand. It stopped in August 2026 and by
+December was 4,120 Pokémon cards short, while the nightly prices kept arriving
+for cards nothing could name. `scripts/update-catalogue.mjs` now runs first in
+**Build the market pages**, every morning, and adds what Cardmarket has and we
+don't.
+
+- **Cardmarket's list has no numbers, set names or rarities**, only a name and
+  a set id. Those come from TCGplayer's copy of the same set (tcgcsv).
+- **Several of one name are told apart by order**: Cardmarket gives out ids in
+  number order. Tested on 235 sets we already held, 0.2% came out different,
+  and several of those look like our own rows swapped. `--check` runs that
+  test again. It refuses when the counts differ or two copies are out of place.
+- **It only adds.** A row we hold is never written to, whatever Cardmarket or
+  TCGplayer now say.
+- **A Japanese set that shares an English name gets " JP"**, as they always
+  have here, and codes keep the small letter `languageOf()` reads them by.
+- **Chinese, Thai and Indonesian sets are not added**, because TCGplayer
+  doesn't list them. Nor are Prize Packs, "Additionals", patterned copies or
+  promos that share a name. All of them are in the run's **catalogue-report**
+  download, most expensive first: fill in `cards-to-add.csv` and load it with
+  `import-catalog.mjs`.
+- Pokémon only. The other games are still loaded by hand.
 
 ## Card images
 

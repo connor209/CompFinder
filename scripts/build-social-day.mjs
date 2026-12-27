@@ -1,0 +1,130 @@
+/**
+ * Today's Last Comp posts: picks the cards off the sales we keep, draws the
+ * pictures, writes the captions and saves the day (migration 058).
+ *
+ *   node scripts/build-social-day.mjs --dry-run            # pick and print; draws and saves nothing
+ *   node scripts/build-social-day.mjs --out posts          # and draw them, and save the day
+ *   node scripts/build-social-day.mjs --day 2026-12-30     # another day
+ *
+ * Spends no SoldComps requests: `track-sold.mjs --social`, run just before it,
+ * looks up tonight's set. Nothing is posted from here. A post that can't be
+ * trusted is held with its reason, never filled in with something close.
+ */
+import { appendFileSync, existsSync, mkdirSync, readdirSync, rmSync, writeFileSync } from "node:fs";
+import { basename, join } from "node:path";
+import { allowedPicture } from "../apps/public/lib/studio/pictures.js";
+import { CONFIG } from "../tools/social/config.mjs";
+import { CAPTIONS, addDays, londonDay, pickDay } from "../tools/social/pick.mjs";
+import { makeVideo } from "../tools/social/video.mjs";
+import { daySet } from "../tools/social/templates.mjs";
+import { setSize } from "./lib/image-sources.mjs";
+import { chunks, makeRest, pool } from "./lib/rest.mjs";
+
+const args = process.argv.slice(2), dry = args.includes("--dry-run"), argOf = (n) => { const i = args.indexOf(n); return i >= 0 ? args[i + 1] : null; };
+const day = argOf("--day") || londonDay(Date.now()), out = argOf("--out") || "tools/social/out";
+if (!/^\d{4}-\d\d-\d\d$/.test(day)) { console.error("--day wants a date like 2026-12-30."); process.exit(1); }
+const url = process.env.NEXT_PUBLIC_SUPABASE_URL, key = process.env.SUPABASE_SERVICE_ROLE_KEY;
+if (!url || !key) { console.error("NEXT_PUBLIC_SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY are required."); process.exit(1); }
+const { call, keyset, upsert } = makeRest(url, key);
+
+let history = [], canSave = true;
+try { history = await call(`social_days?select=day,payload&day=lte.${day}&order=day.desc&limit=120`); }
+catch (err) {
+  if (!err.missing) throw err;
+  canSave = false;
+  console.log("::warning::social_days doesn't exist yet: run supabase/migrations/058_social_days.sql in Supabase. The day can't be saved, so tomorrow won't have an answer to today's question.");
+}
+const items = (await keyset("post_items", "id,q,name,number,set_name,set_slug,rarity,image,released,pence", "kind=eq.card&lang=eq.en&pence=gte.100&q=not.is.null", "id")).map((r) => ({ ...r, id: Number(r.id) }));
+const looks = (await keyset("sold_cards", "id,looked_at", `looked_at=gte.${addDays(day, -2)}`, "id")).map((r) => ({ ...r, id: Number(r.id) }));
+
+/** Every row for some cards. In a total order, and until a page comes back empty, so none is missed or read twice. */
+async function salesFor(ids) {
+  const rows = [];
+  for (;;) {
+    const page = await call(`sold_sales?select=card_id,item_id,sold_on,pence,uk&card_id=in.(${ids.join(",")})&uk=is.true&sold_on=gte.${addDays(day, -92)}&order=card_id.asc,sold_on.asc,item_id.asc&limit=1000&offset=${rows.length}`);
+    if (!page.length) return rows;
+    rows.push(...page);
+  }
+}
+const sales = (await pool(chunks(looks.map((l) => l.id), 60), 4, salesFor)).flat().map((s) => ({ ...s, card_id: Number(s.card_id) }));
+console.log(`${day}: ${items.length} cards, ${looks.length} looked up lately, ${sales.length} UK sales, ${history.length} days saved`);
+
+/** The picture itself, so what is drawn is what was checked. Null when it can't be had. */
+const pictures = new Map();
+async function picture(src) {
+  if (pictures.has(src)) return pictures.get(src);
+  let data = null;
+  const from = allowedPicture(src) && src.replace(/(assets\.tcgdex\.net\/.*)\/(?:low|high)\.\w+$/, "$1/high.png").replace(/(tcgplayer.*)_(?:200w|400w)\.jpg$/, "$1_in_1000x1000.jpg");
+  for (let i = 0; from && !data && i < 3; i++) {
+    try {
+      const res = await fetch(from, { signal: AbortSignal.timeout(20000) }), type = (res.headers.get("content-type") || "").split(";")[0];
+      if (res.ok && /^image\/(png|jpeg|webp)$/.test(type)) data = `data:${type};base64,${Buffer.from(await res.arrayBuffer()).toString("base64")}`;
+      else if (res.status === 404 || res.status === 403) break;
+    } catch { /* another go */ }
+  }
+  pictures.set(src, data);
+  return data;
+}
+const cardsOn = (d) => [d.comp, ...(d.top?.cards || []), ...(d.moves?.up || []), ...(d.moves?.down || []), d.quiz, d.answer].filter(Boolean);
+
+// A card whose picture won't load has a reason against it like any other, so the day is picked again without it.
+const noPicture = new Set();
+let picked;
+for (let go = 0; ; go++) {
+  picked = pickDay({ day, items, looks, sales, history, noPicture });
+  const bad = (await pool(cardsOn(picked), 4, async (c) => ((await picture(c.image)) ? null : c.id))).filter(Boolean).filter((id) => !noPicture.has(id));
+  if (!bad.length) break;
+  if (go === 8) { console.log("::error::Too many pictures won't load. Is the picture site down?"); process.exit(1); }
+  bad.forEach((id) => noPicture.add(id));
+}
+if (picked.answer && !pictures.get(picked.answer.image)) { picked.answer = null; picked.held.answer = "its picture won't load"; delete picked.captions.answer; }
+
+/** "155/131" where the set's own size is known. A number on its own is right too, so a failure costs nothing. */
+const sizes = new Map();
+async function withTotal(c) {
+  const set = /assets\.tcgdex\.net\/en\/[^/]+\/([^/]+)\//.exec(c.image)?.[1];
+  if (!set || !/^\d+$/.test(c.number || "")) return c;
+  if (!sizes.has(set)) sizes.set(set, await setSize(set));
+  const n = sizes.get(set);
+  return n ? { ...c, number: `${c.number}/${String(n).padStart(c.number.length, "0")}` } : c;
+}
+/** The same day with `f` done to every card on it. */
+const each = async (d, f) => {
+  const one = (c) => (c ? f(c) : null), many = async (cs) => { const r = []; for (const c of cs) r.push(await f(c)); return r; };
+  return { ...d, comp: await one(d.comp), quiz: await one(d.quiz), answer: await one(d.answer), top: d.top && { ...d.top, cards: await many(d.top.cards) }, moves: d.moves && { ...d.moves, up: await many(d.moves.up), down: await many(d.moves.down) } };
+};
+if (!picked.top) picked.held.video = "there is no Top 5 today to make it from";
+picked = await each(picked, withTotal);
+if (picked.comp) picked.captions.comp = CAPTIONS.comp(picked.comp);
+
+const pic = await each(picked, async (c) => ({ ...c, image: pictures.get(c.image) }));
+if (!dry) {
+  // An earlier run's files, by name: --out could be anywhere.
+  if (existsSync(out)) readdirSync(out).filter((f) => /^[1-5]-[\w-]+\.(png|mp4)$/.test(f)).forEach((f) => rmSync(join(out, f)));
+  const { render } = await import("../tools/social/render.mjs");
+  const { made, held } = await render(daySet(pic), out);
+  // One bad picture holds its whole post: half a carousel isn't one.
+  const slotOf = (name) => ({ 1: "comp", 2: "top", 3: "movers", 4: "video" })[name[0]] || (name.endsWith("answer") ? "answer" : "quiz");
+  for (const h of held) {
+    const slot = slotOf(h.name);
+    picked.held[slot] = `${h.name}: ${h.why.join("; ")}`; delete picked.captions[slot];
+    picked[slot === "movers" ? "moves" : slot] = null;
+  }
+  const drawn = made.filter((f) => !picked.held[slotOf(basename(f, ".png"))] || (rmSync(f), false));
+  mkdirSync(out, { recursive: true });
+  if (picked.top && !picked.held.video) { const v = makeVideo(out); if (v.why) picked.held.video = v.why; else picked.captions.video = picked.captions.top; }
+  if (picked.held.video) drawn.filter((f) => slotOf(basename(f)) === "video").forEach((f) => rmSync(f, { force: true }));
+  writeFileSync(join(out, "captions.txt"), Object.entries(picked.captions).map(([k, v]) => `${k.toUpperCase()}\n${v}\n`).join("\n"));
+  writeFileSync(join(out, "day.json"), JSON.stringify(picked, null, 1));
+  console.log(`${readdirSync(out).filter((f) => /\.(png|mp4)$/.test(f)).length} files in ${out}`);
+  if (canSave) { await upsert("social_days", [{ day, payload: picked, made_at: new Date().toISOString() }], "day"); console.log("saved"); }
+}
+
+const pounds = (p) => `£${(p / 100).toFixed(2)}`, NAMES = { comp: "Comp of the Day", top: "Top 5", movers: "Movers", video: "Top 5 video", quiz: "Higher or Lower", answer: "Yesterday's answer" };
+const lines = [`# Posts for ${day}`, ""];
+for (const [k, name] of Object.entries(NAMES)) lines.push(picked.held[k] ? `- **${name}: HELD.** ${picked.held[k]}` : `- **${name} (${CONFIG.at[k === "answer" ? "comp" : k]}):** ${picked.captions[k] || "not made on a dry run"}`);
+if (picked.top) lines.push("", `Top 5: ${picked.top.cards.map((c) => `${c.name} ${c.number} ${pounds(c.medianPence)} (${c.sales} sales)`).join(", ")}`);
+if (picked.moves) lines.push("", `Movers: ${[...picked.moves.up, ...picked.moves.down].map((c) => `${c.name} ${c.number} ${pounds(c.wasPence)} to ${pounds(c.nowPence)}`).join(", ")}`);
+if (picked.passedOver.length) lines.push("", ...picked.passedOver.map((w) => `Passed over: ${w}`));
+console.log(lines.join("\n"));
+if (process.env.GITHUB_STEP_SUMMARY) appendFileSync(process.env.GITHUB_STEP_SUMMARY, `${lines.join("\n")}\n`);

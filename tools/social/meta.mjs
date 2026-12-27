@@ -1,0 +1,98 @@
+/**
+ * Posting to Instagram and the Facebook Page, with the Page's own token.
+ *
+ * Everything up to the last call can be done again safely. The last call can't,
+ * so `sending()` is awaited just before it: if we never hear back, that
+ * platform is left as "not sure" and is never tried again by itself.
+ */
+const V = "v27.0", G = `https://graph.facebook.com/${V}`, UP = `https://rupload.facebook.com/video-upload/${V}`;
+export const KIND = { comp: "feed", movers: "feed", top: "feed", video: "reel", quiz: "story", answer: "story" };
+
+export function makeMeta(token, { fetch: get = fetch, sleep = (ms) => new Promise((r) => setTimeout(r, ms)) } = {}) {
+  /** Throws with `.said` when Meta answered no, and without it when nobody answered. */
+  async function ask(url, { method = "GET", body, headers = {}, scheme = "Bearer" } = {}) {
+    const json = body && !(body instanceof Uint8Array);
+    let res, j;
+    try {
+      res = await get(url, { method, body: json ? JSON.stringify(body) : body, headers: { Authorization: `${scheme} ${token}`, ...(json && { "Content-Type": "application/json" }), ...headers }, signal: AbortSignal.timeout(120000) });
+      j = await res.json();
+    } catch (err) { throw new Error(`no answer from Meta (${err?.name || "error"})`); }
+    if (j?.error || !res.ok) throw Object.assign(new Error(String(j?.error?.error_user_msg || j?.error?.message || j?.debug_info?.message || `HTTP ${res.status}`).slice(0, 300)), { said: res.status < 500 });
+    return j;
+  }
+  const post = (path, body) => ask(`${G}/${path}`, { method: "POST", body });
+  const no = (why) => Object.assign(new Error(why), { said: true });
+
+  /** The Page this token is for and the Instagram account linked to it. */
+  async function who() {
+    const me = await ask(`${G}/me?fields=id,name,instagram_business_account{id,username}`);
+    return { page: me.id, pageName: me.name, ig: me.instagram_business_account?.id || null, igName: me.instagram_business_account?.username || null };
+  }
+
+  async function ready(id) {
+    for (let i = 0; i < 40; i++) {
+      const { status_code: s, status } = await ask(`${G}/${id}?fields=status_code,status`);
+      if (s === "FINISHED") return id;
+      if (s === "ERROR" || s === "EXPIRED") throw no(`Instagram couldn't use the file: ${status || s}`);
+      await sleep(i < 5 ? 3000 : 10000);
+    }
+    throw no("Instagram took too long over the file");
+  }
+
+  const to = {
+    async instagram({ ig }, slot, files, caption, sending) {
+      if (!ig) throw no("no Instagram account is linked to the Page");
+      const make = async (body) => ready((await post(`${ig}/media`, body)).id);
+      let id;
+      if (KIND[slot] === "reel") id = await make({ media_type: "REELS", video_url: files[0], caption, share_to_feed: true });
+      else if (KIND[slot] === "story") id = await make({ media_type: "STORIES", image_url: files[0] });
+      else if (files.length === 1) id = await make({ image_url: files[0], caption });
+      else {
+        const children = [];
+        for (const f of files) children.push(await make({ image_url: f, is_carousel_item: true }));
+        id = await make({ media_type: "CAROUSEL", children: children.join(","), caption });
+      }
+      await sending();
+      return (await post(`${ig}/media_publish`, { creation_id: id })).id;
+    },
+    async facebook({ page }, slot, files, caption, sending) {
+      if (KIND[slot] === "reel") {
+        const res = await get(files[0], { signal: AbortSignal.timeout(120000) });
+        if (!res.ok) throw no("the video file couldn't be fetched");
+        const bytes = new Uint8Array(await res.arrayBuffer()), { video_id } = await post(`${page}/video_reels`, { upload_phase: "start" });
+        await ask(`${UP}/${video_id}`, { method: "POST", body: bytes, scheme: "OAuth", headers: { offset: "0", file_size: String(bytes.length), "Content-Type": "application/octet-stream" } });
+        await sending();
+        await post(`${page}/video_reels`, { upload_phase: "finish", video_id, video_state: "PUBLISHED", description: caption });
+        return video_id;
+      }
+      const photos = [];
+      for (const url of files) photos.push((await post(`${page}/photos`, { url, published: false })).id);
+      await sending();
+      if (KIND[slot] === "story") return (await post(`${page}/photo_stories`, { photo_id: photos[0] })).post_id;
+      return (await post(`${page}/feed`, { message: caption, attached_media: photos.map((p) => ({ media_fbid: p })) })).id;
+    }
+  };
+  return { who, to };
+}
+
+/**
+ * One post to every platform that hasn't had it. `keep(results)` saves progress
+ * and is awaited, so a run that dies leaves a true record. Returns { results, wrong }.
+ */
+export async function sendPost(meta, who, row, keep) {
+  const results = { ...(row.results || {}) }, wrong = [];
+  for (const [name, send] of Object.entries(meta.to)) {
+    if (results[name]) continue;
+    let sent = false;
+    try {
+      const id = await send(who, row.slot, row.files, row.caption, async () => { results[name] = { unsure: true }; await keep(results); sent = true; });
+      results[name] = { id: String(id), at: new Date().toISOString() };
+    } catch (err) {
+      const label = name === "instagram" ? "Instagram" : "Facebook";
+      if (sent && !err.said) wrong.push(`${label}: ${err.message}. It may have gone up, so look before posting it by hand. I won't try it there again.`);
+      else { delete results[name]; wrong.push(`${label}: ${err.message}`); }
+    }
+    await keep(results);
+  }
+  return { results, wrong };
+}

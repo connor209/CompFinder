@@ -1,0 +1,82 @@
+/**
+ * Sends today's drawn posts to our Telegram chat to be approved, straight after
+ * build-social-day.mjs. Publishes nothing: that needs a press.
+ *
+ *   node scripts/queue-social.mjs --out posts
+ *
+ * A post already going out or posted today is left alone. Anything else drawn
+ * again starts from pending, because what was approved isn't what is there now.
+ */
+import { spawnSync } from "node:child_process";
+import { randomBytes } from "node:crypto";
+import { existsSync, readFileSync, readdirSync } from "node:fs";
+import { join } from "node:path";
+import { HOOK_URL, NAMES, buttons, hookSecret } from "../apps/public/lib/social/queue.js";
+import { CONFIG } from "../tools/social/config.mjs";
+import { addDays, londonTime } from "../tools/social/pick.mjs";
+import { makeTelegram } from "../tools/social/telegram.mjs";
+import { makeRest } from "./lib/rest.mjs";
+
+const i = process.argv.indexOf("--out"), out = i > 0 ? process.argv[i + 1] : "posts", E = process.env;
+const url = (E.NEXT_PUBLIC_SUPABASE_URL || "").replace(/\/+$/, ""), key = E.SUPABASE_SERVICE_ROLE_KEY, token = E.AUDIT_TOKEN, chat = E.TELEGRAM_CHAT_ID;
+const tg = makeTelegram(E.TELEGRAM_BOT_TOKEN, chat), BUCKET = "social-posts";
+if (!tg?.ready || !token) { console.log("::notice::Telegram isn't connected yet, so nobody was asked to approve these."); process.exit(0); }
+if (!existsSync(join(out, "day.json"))) { console.error("No day.json: nothing was built."); process.exit(1); }
+const { call, upsert } = makeRest(url, key), picked = JSON.parse(readFileSync(join(out, "day.json"))), { day } = picked;
+
+let before;
+try { before = await call(`social_posts?select=slot,status&day=eq.${day}`); }
+catch (err) {
+  if (!err.missing) throw err;
+  console.log("::warning::social_posts doesn't exist yet: run supabase/migrations/059_social_posts.sql in Supabase. Nothing can be approved until then.");
+  await tg.say("Today's posts are made, but I can't ask you about them until migration 059_social_posts.sql has been run in Supabase.");
+  process.exit(0);
+}
+const gone = new Set(before.filter((r) => r.status === "posting" || r.status === "posted").map((r) => r.slot));
+
+const FILES = { answer: /^5-higher-or-lower-answer\.png$/, comp: /^1-/, top: /^2-/, movers: /^3-/, video: /^4-.*\.mp4$/, quiz: /^5-higher-or-lower\.png$/ };
+const storage = (path, init) => fetch(`${url}/storage/v1/${path}`, { ...init, headers: { apikey: key, Authorization: `Bearer ${key}`, ...init.headers }, signal: AbortSignal.timeout(120000) });
+/** Instagram takes JPEG and nothing else. */
+function asJpeg(file) {
+  const to = file.replace(/\.png$/, ".jpg"), r = spawnSync("ffmpeg", ["-v", "error", "-y", "-i", file, "-q:v", "2", "-pix_fmt", "yuvj420p", to], { encoding: "utf8" });
+  if (r.status !== 0) throw new Error(`couldn't make a JPEG of ${file}: ${r.stderr}`);
+  return to;
+}
+async function put(file, rev, n) {
+  const mp4 = file.endsWith(".mp4"), from = mp4 ? file : asJpeg(file), path = `${day}/${rev}/${n}.${mp4 ? "mp4" : "jpg"}`;
+  const res = await storage(`object/${BUCKET}/${path}`, { method: "POST", headers: { "Content-Type": mp4 ? "video/mp4" : "image/jpeg", "x-upsert": "true" }, body: readFileSync(from) });
+  if (!res.ok) throw new Error(`saving ${path}: HTTP ${res.status} ${(await res.text()).slice(0, 200)}`);
+  return `${url}/storage/v1/object/public/${BUCKET}/${path}`;
+}
+
+await tg.call("setWebhook", { url: HOOK_URL, secret_token: hookSecret(token), allowed_updates: ["message", "callback_query"] });
+
+const names = readdirSync(out).sort(), rows = [], held = [];
+for (const slot of Object.keys(NAMES)) {
+  if (gone.has(slot)) continue;
+  const mine = names.filter((f) => FILES[slot].test(f)), rev = randomBytes(6).toString("hex"), at = CONFIG.at[slot] || CONFIG.at.comp;
+  const why = picked.held[slot] || (mine.length && picked.captions[slot] ? null : "it wasn't drawn");
+  const files = []; if (!why) for (const [n, f] of mine.entries()) files.push(await put(join(out, f), rev, n + 1));
+  const row = { day, slot, rev, status: why ? "held" : "pending", caption: picked.captions[slot] || "", files, why, due_at: new Date(londonTime(day, at)).toISOString(), until_at: new Date(londonTime(day, CONFIG.closes)).toISOString(), results: {}, decided_at: null, nudged_at: null, posted_at: null };
+  (why ? held : rows).push(row);
+}
+// Saved before anybody is asked, or a quick press would find nothing there.
+if (rows.length || held.length) await upsert("social_posts", [...rows, ...held], "day,slot");
+
+const nice = new Date(`${day}T12:00:00Z`).toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long" });
+await tg.say([`${nice}: ${rows.length} ${rows.length === 1 ? "post" : "posts"} to look at. Nothing goes out unless you approve it.`,
+  ...(E.META_PAGE_TOKEN ? [] : ["Instagram and Facebook aren't connected yet, so approving only marks a post for now."]),
+  ...held.map((h) => `\nHeld: ${NAMES[h.slot]}. ${h.why}`)].join("\n"));
+for (const row of rows) {
+  const text = `${NAMES[row.slot]}, ${CONFIG.at[row.slot] || CONFIG.at.comp}\n\n${row.caption}`, reply_markup = buttons(token, chat, row);
+  if (row.files.length > 1) { await tg.send("sendMediaGroup", { media: row.files.map((media) => ({ type: "photo", media })) }); await tg.say(text, reply_markup); }
+  else await tg.send(row.slot === "video" ? "sendVideo" : "sendPhoto", { [row.slot === "video" ? "video" : "photo"]: row.files[0], caption: text.slice(0, 1024), reply_markup, ...(row.slot === "video" && { width: 1080, height: 1920, supports_streaming: true }) });
+}
+console.log(`${rows.length} sent to be approved, ${held.length} held`);
+
+// The files are only needed on the day. A fortnight is kept in case something has to be looked at.
+try {
+  const old = await call(`social_posts?select=files&day=lt.${addDays(day, -14)}&day=gte.${addDays(day, -30)}`), mark = `/public/${BUCKET}/`;
+  const prefixes = old.flatMap((r) => r.files).filter((f) => f.includes(mark)).map((f) => f.split(mark)[1]);
+  if (prefixes.length) await storage(`object/${BUCKET}`, { method: "DELETE", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ prefixes }) });
+} catch (err) { console.log(`Old pictures weren't cleared: ${err.message}`); }
