@@ -159,6 +159,8 @@ export default function Maker({ facets, eras, ideas, open, fromTray }) {
   }), [post]);
   const shown = useMemo(() => ({ ...post, items: post.items.map((x) => ({ ...x, listed: x.listed ?? x.lowPence != null, pence: priceOf(x, post.basis), ...(post.format === "swing" ? { then: x.swings === undefined ? undefined : x.swings?.[post.from] || null } : {}), sales: post.basis === "psa10" ? x.salesPsa10 : post.basis === "sold" ? x.sales : null })) }), [post]);
   const { stop: blockers, look } = problems(shown);
+  // A card nobody has looked up yet isn't one with no price: the button says so instead.
+  const toFix = unlooked.length ? blockers.filter((t) => !t.startsWith(`No ${BASES[post.basis].label} price`)) : blockers;
 
   const save = async (replace) => {
     setBusy("save"); setSaid("");
@@ -244,9 +246,17 @@ export default function Maker({ facets, eras, ideas, open, fromTray }) {
               ) : <button type="button" className="btn" disabled={!!busy || blockers.length > 0} onClick={() => save(null)}>{busy === "save" ? "Saving…" : "Save and get the pictures"}</button>}
               <button type="button" className="link quiet" onClick={fresh}>Start again</button>
             </section>
+            {wantSold && (
+              <div className="notice">
+                {busy.startsWith("Looking") ? <>{busy} <button type="button" className="link" onClick={() => { stop.current = true; }}>Stop</button></>
+                  : unlooked.length ? <><p style={{ margin: "0 0 10px" }}>{unlooked.length} card{unlooked.length === 1 ? "" : "s"} to look up on eBay before you can save. Uses up to {unlooked.length} of the month&rsquo;s eBay lookups; any searched on the site today are free.</p><button type="button" className="btn" onClick={lookUp}>Look up {unlooked.length}</button></>
+                  : "All looked up."}
+                {post.items.length > english.length && <p className="micro">UK sold prices only work for English cards.</p>}
+              </div>
+            )}
             {replacing && !saved && post.basis === "guide" && <p className="micro">Saving puts today&rsquo;s prices on it. Any picture you have already posted keeps the old ones.</p>}
             {post.items.length > holds && <button type="button" className="link" onClick={() => change((p) => ({ items: p.items.slice(0, holds) }))}>Keep just the first{holds > 1 ? ` ${holds}` : ""}</button>}
-            {[...blockers, ...look].map((t, i) => <p key={t} className="caveat" data-tone={i < blockers.length ? undefined : "info"}>{t}</p>)}
+            {[...toFix, ...look].map((t, i) => <p key={t} className="caveat" data-tone={i < toFix.length ? undefined : "info"}>{t}</p>)}
           </>
         )}
         {said && <p className="caveat" role="alert">{said}</p>}
@@ -269,14 +279,6 @@ export default function Maker({ facets, eras, ideas, open, fromTray }) {
           <div className="checks">
             {[["grid", "guess"].includes(post.format) && ["rank", "Numbered"], ["tilt", "Tilted cards"], ["qr", "QR code"]].filter(Boolean).map(([k, l]) => <label key={k}><input type="checkbox" checked={post[k]} onChange={(e) => change({ [k]: e.target.checked })} />{l}</label>)}
           </div>
-          {wantSold && (
-            <div className="notice">
-              {busy.startsWith("Looking") ? <>{busy} <button type="button" className="link" onClick={() => { stop.current = true; }}>Stop</button></>
-                : unlooked.length ? <><p style={{ margin: "0 0 10px" }}>{unlooked.length} card{unlooked.length === 1 ? "" : "s"} to look up. Uses up to {unlooked.length} of the month&rsquo;s eBay lookups; any searched on the site today are free.</p><button type="button" className="btn" onClick={lookUp}>Look up {unlooked.length}</button></>
-                : "All looked up."}
-              {post.items.length > english.length && <p className="micro">UK sold prices only work for English cards.</p>}
-            </div>
-          )}
         </section>
 
         {post.items.length > 0 && (
