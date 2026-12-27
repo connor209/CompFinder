@@ -2,7 +2,7 @@
 import { useState } from "react";
 import Link from "next/link";
 import { longDate } from "@/lib/market/format";
-import { pagesOf, picturePath } from "@/lib/studio/post";
+import { FORMATS, formatOf, pagesOf, picturePath } from "@/lib/studio/post";
 import { Outbox } from "./words";
 
 export default function Saved({ posts, site }) {
@@ -26,7 +26,7 @@ export default function Saved({ posts, site }) {
           <img src={picturePath(p)} alt="" loading="lazy" width="1080" height="1350" />
           <div>
             <h2>{p.title}</h2>
-            <p className="micro">{longDate(p.asOf)} · {p.items.length} on it{pagesOf(p).length > 1 && ` over ${pagesOf(p).length} pictures`} · lastcomp.co.uk/p/{p.code}</p>
+            <p className="micro">{longDate(p.asOf)} · {formatOf(p) !== "grid" && `${FORMATS[p.format].label} · `}{p.items.length} on it{pagesOf(p).length > 1 && ` over ${pagesOf(p).length} pictures`} · lastcomp.co.uk/p/{p.code}</p>
             {p.feedAt && <p className="micro">Goes to your scheduler {new Date(p.feedAt).toLocaleString("en-GB", { dateStyle: "medium", timeStyle: "short", timeZone: "Europe/London" })}</p>}
             <div className="keep">
               <button type="button" className="btn" aria-expanded={open === p.code} onClick={() => setOpen(open === p.code ? null : p.code)}>{open === p.code ? "Close" : "Pictures and words"}</button>

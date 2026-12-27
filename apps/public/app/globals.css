@@ -364,8 +364,11 @@ a.stat:hover .eyebrow { text-decoration:underline; }
 /* --- the Studio, and where a post leads --- */
 .maker { display:grid; gap:48px; }
 .maker > * { min-width:0; }
+.mk-kind { grid-column:1 / -1; }
+.mk-kind .micro { margin:8px 0 0; }
+.mk-kind .askbox { margin-top:12px; }
 .mk-find { display:grid; gap:40px; align-content:start; order:2; }
-.mk-find h2, .mk-post h2 { margin-bottom:12px; }
+.mk-kind h2, .mk-find h2, .mk-post h2 { margin-bottom:12px; }
 .maker .filters, .maker .filters.filters { grid-template-columns:repeat(2,minmax(0,1fr)); margin:0; }
 .maker .filters label:not(.full) { grid-column:auto; min-width:0; }
 .maker .filters label.full, .maker .filters .btn { grid-column:1 / -1; }
@@ -404,6 +407,8 @@ a.stat:hover .eyebrow { text-decoration:underline; }
 .outbox { margin-top:14px; min-width:0; }
 .slides { display:flex; gap:12px; margin:12px 0; overflow-x:auto; }
 .slides img { flex:none; width:auto; height:min(440px,110vw); max-width:86vw; object-fit:contain; border:1px solid var(--rule); }
+.video { margin-top:14px; }
+.video video { display:block; width:min(300px,100%); height:auto; margin:12px 0; border:1px solid var(--rule); }
 .savedrow { display:grid; grid-template-columns:92px minmax(0,1fr); gap:6px 18px; padding:20px 0; border-bottom:1px solid var(--rule); }
 .savedrow > img { width:100%; height:auto; border:1px solid var(--rule); }
 .savedrow > .outbox { grid-column:1 / -1; }

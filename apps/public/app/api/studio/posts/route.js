@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { studioRefusal } from "@/lib/studio/gate";
 import { resolvePost } from "@/lib/studio/resolve";
-import { codeFrom, isCode, problems } from "@/lib/studio/post";
+import { codeFor, isCode, problems } from "@/lib/studio/post";
 import { deletePost, savePost } from "@/lib/studio/store";
 
 const bad = (error, status = 400) => NextResponse.json({ ok: false, error }, { status });
@@ -19,7 +19,7 @@ export async function POST(request) {
   if (lost) return bad(`${lost} on this post ${lost === 1 ? "has" : "have"} no price today. Take ${lost === 1 ? "it" : "them"} off first.`);
   const { stop } = problems(post);
   if (stop.length) return bad(stop.join(" "));
-  const wanted = isCode(body.post.code) ? body.post.code : codeFrom(post.title);
+  const wanted = isCode(body.post.code) ? body.post.code : codeFor(post);
   if (!isCode(wanted)) return bad("Give it a web address: letters, numbers and dashes.");
   try {
     const res = await savePost(post, wanted, isCode(body.replace) ? body.replace : null);

@@ -4,9 +4,9 @@ import { ebaySearchUrl } from "@compfinder/core/marketplace.js";
 import { relFor } from "@compfinder/core/epn.js";
 import { cardCustomId } from "@/lib/epn-tag";
 import { readPost } from "@/lib/studio/store";
-import { basisLine, picturePath } from "@/lib/studio/post";
+import { basisLine, exact, formatOf, numbered, picturePath, priceText, totalOf } from "@/lib/studio/post";
 import { itemPath, itemSearch, loadItemsById } from "@/lib/market/items";
-import { longDate, money } from "@/lib/market/format";
+import { longDate } from "@/lib/market/format";
 import { siteUrl } from "@/lib/indexing";
 import { CardArt } from "../../ui";
 import { PageHead } from "../../Brand";
@@ -42,22 +42,25 @@ export default async function PostPage({ params }) {
   const newest = [...now.values()].map((x) => x.asOf).sort().at(-1);
   // Only the guide moves daily. A UK sold figure was looked up for the post.
   const live = post.basis === "guide" && newest && newest > post.asOf;
+  const format = formatOf(post), ranks = format === "grid" ? post.rank : numbered(post);
+  const items = post.items.map((it) => ({ ...it, pence: live ? now.get(it.id)?.pence ?? it.pence : it.pence }));
+  const posted = totalOf(post), today = totalOf({ items });
   return (
     <main>
       <PageHead title={post.title}>{post.subtitle}</PageHead>
       <div className="sheet"><div className="screen">
-        <p className="micro">{live ? <>Prices to {longDate(newest)}. The post went out with {longDate(post.asOf)}&rsquo;s. </> : <>Prices from {longDate(post.asOf)}. </>}{basisLine(post)}. Tap a card for what it sells for{post.items.every((x) => x.kind === "card" && x.lang === "en") ? " on eBay UK" : ""}.</p>
+        <p className="micro">{format === "guess" && "Here are the answers. "}{live ? <>Prices to {longDate(newest)}. The post went out with {longDate(post.asOf)}&rsquo;s. </> : <>Prices from {longDate(post.asOf)}. </>}{basisLine(post)}. Tap a card for what it sells for{post.items.every((x) => x.kind === "card" && x.lang === "en") ? " on eBay UK" : ""}.</p>
         <p className="disclosure" style={{ maxWidth: "62ch" }}>&ldquo;Find on eBay&rdquo; is an affiliate link: we get a small cut if you buy. It never changes the price or the order of this list.</p>
+        {format === "budget" && <p className="body"><b>{items.length === 1 ? "It comes" : `All ${items.length} come`} to {exact(today)}</b>{today !== posted && `, against ${exact(posted)} when we posted it`}.</p>}
         <div className="gallery">
-          {post.items.map((it, i) => {
-            const pence = live ? now.get(it.id)?.pence ?? it.pence : it.pence;
+          {items.map((it, i) => {
             const url = ebaySearchUrl(itemSearch(it), { sold: false, customId: cardCustomId("post-card", { set: post.code, number: it.number || String(it.id) }) });
             return (
               <div className="shelf-w" key={it.id}>
                 <Link className="shelf" href={itemPath(it)}>
                   <span className="stand"><CardArt src={it.image} alt={it.name} className={it.kind === "sealed" ? "product" : ""} /></span>
-                  <b className="amount">{money(pence)}</b>
-                  <b>{post.rank ? `${i + 1}. ` : ""}{it.name}</b>
+                  <b className="amount">{priceText(it.pence, post)}</b>
+                  <b>{ranks ? `${i + 1}. ` : ""}{it.name}</b>
                   <span>{[it.kind === "card" && it.number, it.set, it.lang === "ja" && "Japanese"].filter(Boolean).join(", ")}</span>
                 </Link>
                 <a className="link" href={url} target="_blank" rel={relFor(url, "noopener noreferrer")}>Find on eBay</a>

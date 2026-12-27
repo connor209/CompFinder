@@ -6,9 +6,10 @@
 import { readFileSync, readdirSync, statSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { BASES, MAX_ITEMS, SHAPES, basisLine, captions, cleanPost, codeFrom, isCode, layout, linkFor, pagesOf, pictureName, problems, underLine } from "../apps/public/lib/studio/post.js";
-import { ideasFor, wordsFor } from "../apps/public/lib/studio/ideas.js";
+import { BASES, FORMATS, MAX_ITEMS, SHAPES, basisLine, captions, cleanPost, codeFor, codeFrom, factsOf, formatOf, isCode, layout, linkFor, numbered, pagesOf, pictureName, priceText, problems, totalOf, underLine } from "../apps/public/lib/studio/post.js";
+import { fillBudget, ideasFor, mixed, wordsFor, wordsForFormat } from "../apps/public/lib/studio/ideas.js";
 import { artUrl } from "../apps/public/lib/studio/art.js";
+import { VIDEO, VIDEO_MAX, endLine, sceneAt, videoPlan } from "../apps/public/lib/studio/video-plan.js";
 import { itemPath, itemSearch } from "../apps/public/lib/market/items-shared.js";
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
@@ -74,7 +75,7 @@ for (const [shape, [w, h]] of Object.entries(SHAPES)) for (const n of [1, 2, 3, 
 eq("fifteen on a feed post is five by three", layout(15, 988, 900).cols, 5);
 {
   const post = { items: Array.from({ length: 32 }, (_, i) => card(i + 1)), per: 15 };
-  eq("carousel pages", pagesOf(post).map((p) => p.length), [15, 15, 2]);
+  eq("carousel pages", pagesOf(post).map((p) => p.items.length), [15, 15, 2]);
   eq("one set: the number tells them apart", underLine(card(1), { items: [card(1), card(2)], under: "auto" }), "001");
   eq("several sets: the set does", underLine(card(1), { items: [card(1), card(2, { set: "Fossil" })], under: "auto" }), "Chaos Rising");
 }
@@ -129,6 +130,79 @@ ok("sealed goes to its own page", itemPath(card(9, { kind: "sealed", q: null }))
 eq("eBay reads brackets as a list, so they go", itemSearch({ kind: "sealed", lang: "en", name: "Call of Legends Booster Box (18 Boosters)" }), "Pokemon Call of Legends Booster Box");
 ok("a Japanese card is searched for as one", itemSearch(card(1, { lang: "ja" })).includes("Japanese"));
 
+/* -- the kinds of post ---------------------------------------------------- */
+{
+  const make = (raw, map = known) => { const p = cleanPost({ title: "T", ...raw }, map); p.asOf = "2026-12-27"; return p; };
+  const ids = (...n) => n.map((id) => ({ id }));
+  eq("a post saved before there were kinds is a list", [formatOf({}), formatOf(make({}))], ["grid", "grid"]);
+  eq("a made-up kind is a list", make({ format: "constructor" }).format, "grid");
+  eq("a list keeps no budget or facts", Object.keys(make({ items: ids(1), budget: 5 })).includes("budget") || "artist" in make({ items: ids(1) }).items[0], false);
+  ok("one card for a spotlight", problems(make({ format: "spotlight", items: ids(1, 2) })).stop.length === 1 && !problems(make({ format: "spotlight", items: ids(1) })).stop.length);
+  ok("two for this or that", problems(make({ format: "versus", items: ids(1) })).stop.length === 1 && problems(make({ format: "versus", items: ids(1, 2, 3) })).stop.length === 1 && !problems(make({ format: "versus", items: ids(1, 2) })).stop.length);
+  eq("neither is split over pictures", [pagesOf(make({ format: "versus", per: 1, items: ids(1, 2) })).length, pagesOf(make({ format: "spotlight", items: ids(1, 2) }))[0].items.length], [1, 1]);
+
+  const one = make({ format: "spotlight", items: ids(1) }, new Map([[1, card(1, { artist: "A", released: "2026-05-01" })]]));
+  ok("a spotlight has the card's facts", factsOf(one.items[0], one).some(([k]) => k === "Artist") && factsOf(one.items[0], one).some(([k]) => k === "Last 30 days"));
+  ok("and Cardmarket's move never sits by an eBay price", !factsOf(one.items[0], { ...one, basis: "sold" }).some(([k]) => k === "Last 30 days"));
+
+  const guess = make({ title: "Guess the price", format: "guess", per: 4, items: ids(1, 2, 3, 4, 9), code: "guess" });
+  eq("prices hidden, then shown", pagesOf(guess).map((p) => [p.items.length, p.hide]), [[4, true], [4, false], [1, true], [1, false]]);
+  const g = captions(guess);
+  ok("no caption gives the answers away", ["instagram", "x", "alt", "reply"].every((k) => !/£\d/.test(g[k])));
+  ok("but the second picture's description has them", /£10\.01/.test(g.answers));
+  ok("and it owns up that the page shows the prices", /prices are all showing/.test(g.instagram));
+  ok("a scheduler would lose the answers, so it's said", problems({ ...guess, feedAt: "2026-12-28T09:00:00.000Z" }).look.some((t) => /without its answers/.test(t)));
+  const dear = [5, 4, 3, 2, 1].map((n) => card(n));
+  ok("dearest first is mixed up, losing nothing", mixed(dear).map((x) => x.id).join() !== "5,4,3,2,1" && mixed(dear).length === 5 && mixed(mixed(dear)).length === 5);
+  ok("two always swap or mix", mixed([card(1), card(2)]).map((x) => x.id).join() !== "1,2");
+
+  const buys = make({ title: "What £50 buys", format: "budget", budget: 5000, items: ids(1, 2, 3, 4) });
+  eq("the total is the sum, to the penny", [totalOf(buys), captions(buys).x.includes("All 4 come to £40.10.")], [4010, true]);
+  eq("prices on it always show their pence, so they add up", [priceText(12345, buys), priceText(12345, guess)], ["£123.45", "£123"]);
+  ok("inside the budget goes out", !problems(buys).stop.length);
+  ok("over it doesn't, and says by how much", problems({ ...buys, budget: 4000 }).stop.some((t) => t.includes("£0.10 over £40")));
+  ok("no budget doesn't", problems({ ...buys, budget: null }).stop.length > 0);
+  ok("a title naming another figure is pointed out", problems({ ...buys, title: "What £60 buys" }).look.some((t) => /title says £60/.test(t)));
+  ok("only a list and a guess are numbered", numbered(guess) && !numbered(buys));
+
+  const shop = Array.from({ length: 300 }, (_, i) => card(i + 1, { pence: (i + 1) * 40 }));
+  const ask = async (f) => ({ rows: shop.filter((x) => x.pence <= Math.round(f.max * 100)).sort((a, b) => b.pence - a.pence).slice(0, f.size) });
+  for (const n of [2, 6, 15]) { const got = await fillBudget(ask, {}, 5000, n); const sum = totalOf({ items: got }); ok(`£50 over ${n} fits and is mostly spent (${sum})`, got.length === n && sum <= 5000 && sum > 4500 && new Set(got.map((x) => x.id)).size === n); }
+  ok("a cap on each is kept to", (await fillBudget(ask, { max: "4" }, 5000, 6)).every((x) => x.pence <= 400));
+  eq("a search that fails isn't an empty answer", await fillBudget(async () => null, {}, 5000, 3), null);
+
+  eq("addresses short enough to print", [codeFor({ format: "versus", title: "Which would you rather have?", items: [{ name: "Gengar" }, { name: "Gengar VMAX" }] }), codeFor({ format: "guess", title: "Guess the price", subtitle: "Charizard", items: [] })], ["gengar-or-gengar-vmax", "guess-charizard"]);
+  for (const [k, f] of Object.entries(FORMATS)) {
+    const p = make({ format: k, budget: 5000, items: ids(1, 2, 3, 4).slice(0, f.max), code: "x-y" }), c = captions(p), w = wordsForFormat(k, { title: "Gengar", subtitle: "The 4" }, p);
+    ok(`${k}: dated, sourced, addressed, no eBay link`, ["instagram", "x", "alt"].every((n) => c[n].includes("27 Dec 2026") && c[n].includes(basisLine(p))) && c.instagram.includes("lastcomp.co.uk/p/x-y") && [...c.x].length <= 280 && !/ebay\.co/i.test(Object.values(c).join()));
+    ok(`${k}: no em dashes`, !/\u2014/.test([f.label, f.hint, w.title, w.subtitle, endLine(p), ...Object.values(c)].join()));
+  }
+}
+
+/* -- the video ------------------------------------------------------------ */
+{
+  for (const format of Object.keys(FORMATS)) for (let n = 1; n <= Math.min(FORMATS[format].max, 32); n++) {
+    const p = { format, basis: "guide", items: Array.from({ length: n }, (_, i) => card(i + 1)) }, plan = videoPlan(p);
+    ok(`${format} of ${n} runs 8 to 15 seconds (${plan.secs})`, plan.secs >= VIDEO.least - 1e-6 && plan.secs <= VIDEO.most + 1e-6);
+    ok(`${format} of ${n}: scenes follow on, ending on the address`, plan.scenes.every((s, i) => s.secs > 0.5 && (!i || Math.abs(s.at - plan.scenes[i - 1].at - plan.scenes[i - 1].secs) < 1e-9)) && plan.scenes.at(-1).kind === "end" && sceneAt(plan, plan.secs - 0.01).kind === "end");
+    const order = plan.scenes.filter((s) => s.i != null).map((s) => s.i);
+    ok(`${format} of ${n}: last to first`, order.every((x, i) => !i || x === order[i - 1] - 1) && (format === "versus" || order.at(-1) === 0));
+    ok(`${format} of ${n}: what is left out is counted`, plan.shown + plan.cut === n);
+  }
+  ok("a budget is never cut short, or its total would be wrong", VIDEO_MAX.budget >= FORMATS.budget.max);
+  const video = read("apps/public/lib/studio/video.js"), button = read("apps/public/app/studio/VideoMaker.js"), art = read("apps/public/app/api/studio/art/route.js");
+  const walk = (d) => readdirSync(join(ROOT, d)).flatMap((n) => { const p = join(d, n); return n === "node_modules" || n === ".next" ? [] : statSync(join(ROOT, p)).isDirectory() ? walk(p) : [p]; });
+  const js = walk("apps/public").filter((f) => f.endsWith(".js"));
+  eq("one file has the MP4 writer", js.filter((f) => /from ["']mediabunny/.test(read(f))), ["apps/public/lib/studio/video.js"]);
+  eq("and only a press loads it", js.filter((f) => /studio\/video["'.]/.test(read(f))), ["apps/public/app/studio/VideoMaker.js"]);
+  ok("by a dynamic import", /await import\("@\/lib\/studio\/video"\)/.test(button) && !/from "@\/lib\/studio\/video"/.test(button));
+  ok("a browser that can't is told so", /typeof VideoEncoder === "undefined"/.test(button) && /canEncodeVideo\("avc"/.test(video));
+  ok("every scene is dated and sourced", /longDate\(post\.asOf\)/.test(video) && /basisLine\(post\)/.test(video));
+  ok("no other site's picture on the canvas", (video.match(/fetch\(/g) || []).length === 1 && /fetch\(`\/api\/studio\/art\?/.test(video));
+  ok("a missing stand-in font can't stop it", /allSettled\(\[600, 900\]/.test(video));
+  ok("the picture route takes a post, never an address to fetch", /readPost\(p\.get\("code"\)\)/.test(art) && /loadArt\(/.test(art) && !/fetch\(|get\("(url|src)"\)/.test(art));
+}
+
 /* -- the password, and what's behind it ----------------------------------- */
 {
   process.env.STUDIO_PASSWORD = "";
@@ -154,7 +228,7 @@ ok("a Japanese card is searched for as one", itemSearch(card(1, { lang: "ja" }))
 /* -- the page a post leads to --------------------------------------------- */
 {
   const page = read("apps/public/app/p/[code]/page.js"), draw = read("apps/public/app/p/draw.js");
-  ok("it says the eBay links are affiliate links, above the list", page.indexOf("affiliate link") > 0 && page.indexOf("affiliate link") < page.indexOf("post.items.map((it"));
+  ok("it says the eBay links are affiliate links, above the list", page.indexOf("affiliate link") > 0 && page.indexOf("affiliate link") < page.indexOf("{items.map((it"));
   ok("and tags them with the post", /cardCustomId\("post-card", \{ set: post\.code/.test(page));
   ok("noindex, with no canonical", /index: false/.test(page) && !/canonical/.test(page));
   ok("reads nothing that costs a request", !/api\/price|soldcomps/i.test(page + draw));
