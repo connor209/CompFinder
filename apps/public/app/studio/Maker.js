@@ -5,6 +5,7 @@ import { CARD_TYPES, LANGS, SEALED_TYPES } from "@/lib/market/items-shared";
 import { money, pctText } from "@/lib/market/format";
 import { COUNT, IDEA_COUNTS, fillBudget, mixed, wordsFor, wordsForFormat } from "@/lib/studio/ideas";
 import { BASES, FORMATS, FROM, MAX_ITEMS, PER_PAGE, SHAPES, SHAPE_LABELS, UNDER, codeFor, exact, pagesOf, problems, totalOf } from "@/lib/studio/post";
+import { byPrice as sorted, dearestFirst, lookAll, namesOf } from "@/lib/studio/lookups";
 import { readTray, switchTray, writeTray } from "@/lib/studio/tray";
 import { price } from "@/lib/use-card";
 import { priceCard } from "@/lib/price";
@@ -84,7 +85,7 @@ export default function Maker({ facets, eras, ideas, open, fromTray }) {
   const drop = (id) => change((p) => ({ items: p.items.filter((x) => x.id !== id) }));
   const edit = (id, patch) => change((p) => ({ items: p.items.map((x) => (x.id === id ? { ...x, ...patch } : x)) }));
   const move = (i, by) => change((p) => { const items = [...p.items]; const [x] = items.splice(i, 1); items.splice(i + by, 0, x); return { items }; });
-  const byPrice = () => change((p) => ({ items: [...p.items].sort((a, b) => (priceOf(b, p.basis) || 0) - (priceOf(a, p.basis) || 0)) }));
+  const byPrice = () => change((p) => ({ items: sorted(p.items, p.basis) }));
 
   // What the list is about, kept so changing the kind of post can reword it.
   const about = useRef({ title: "", subtitle: "" });
@@ -127,17 +128,16 @@ export default function Maker({ facets, eras, ideas, open, fromTray }) {
     if (spend && !post.budget) { setSaid("Say how much there is to spend first."); return; }
     setBusy("fill"); setSaid("");
     let got = spend ? await fillBudget(ask, filter, post.budget, n) : (await ask({ ...filter, size: swing ? holds : ebay ? n + SPARE : n }))?.rows;
-    let none = [];
+    let none = [], failed = [];
     if (ebay && got?.length) {
-      // All of them or nothing: half a list looked up is not a ranking. What was looked up is kept for the day, so another go is free.
+      // Stopped part way changes nothing: half a list looked up is not a ranking. What was looked up is kept for the day, so another go is free.
       stop.current = false;
-      const all = [], list = got.filter((x) => x.q);
-      for (const x of list) {
-        if (stop.current) { setBusy(""); setSaid("Stopped, and the post is as it was."); return; }
-        setBusy(`Looking up ${all.length + 1} of ${list.length}: ${x.name}`);
-        try { all.push({ ...x, ...(await lookOne(x)) }); }
-        catch (err) { setBusy(""); setSaid(`Stopped at ${x.name}: ${err.message} The post is as it was. Press the button again to carry on.`); return; }
-      }
+      const list = got.filter((x) => x.q);
+      const r = await lookAll(list, lookOne, { stopped: () => stop.current, onStep: (i, x) => setBusy(`Looking up ${i} of ${list.length}: ${x.name}`) });
+      if (r.stopped) { setBusy(""); setSaid("Stopped, and the post is as it was."); return; }
+      if (r.gaveUp) { setBusy(""); setSaid(`Three cards in a row failed, so it stopped: ${r.error} The post is as it was. Press the button again later to carry on.`); return; }
+      const all = r.got.map(({ x, look: l }) => ({ ...x, ...l }));
+      failed = r.failed;
       none = all.filter((x) => !x.sold);
       got = all.filter((x) => x.sold).sort((a, b) => b.sold - a.sold).slice(0, n);
       if (!got.length) { setBusy(""); setSaid("None of those has enough eBay UK sales for a price."); return; }
@@ -153,7 +153,8 @@ export default function Maker({ facets, eras, ideas, open, fromTray }) {
     setReplacing(null);
     about.current = { title: words.title, subtitle: got.length < want ? words.subtitle.replace(String(want), String(got.length)) : words.subtitle };
     change({ items: post.format === "guess" ? mixed(got) : got, basis: ebay ? "sold" : "guide", source: "", feedAt: "", ...wordsForFormat(post.format, about.current, { items: got, budget: post.budget }), code: "", under: under || "auto", from: filter.sort === "up" ? "low" : "high", ...(swing && filter.sort === "up" ? { subtitle: "Lowest price in 120 days against today" } : {}) });
-    if (none.length) setSaid(`Left out, with too few eBay UK sales for a price: ${none.map((x) => `${x.name} ${x.number || ""}`.trim()).join(", ")}.`);
+    const left = [failed.length && `eBay didn’t answer for ${namesOf(failed)}, so the list may be missing ${failed.length === 1 ? "it" : "them"}. Fill the post again before you share it; the rest are free today.`, none.length && `Left out, with too few eBay UK sales for a price: ${namesOf(none)}.`].filter(Boolean);
+    if (left.length) setSaid(left.join(" "));
     if (window.matchMedia("(max-width: 899px)").matches) top.current?.scrollIntoView({ behavior: "smooth" });
   };
   const useIdea = (i) => { setF({ ...FILTER, ...i.filter }); setCount(IDEA_COUNTS[post.format]); fill({ ...FILTER, ...i.filter }, IDEA_COUNTS[post.format], { ...i, subtitle: i.subtitle.replace(String(COUNT), String(IDEA_COUNTS[post.format])) }, i.under); };
@@ -166,18 +167,20 @@ export default function Maker({ facets, eras, ideas, open, fromTray }) {
   const wantSold = post.basis === "sold" || post.basis === "psa10";
   const unlooked = wantSold ? english.filter((x) => x.looked !== "both" && x.looked !== post.basis) : [];
   useEffect(() => {
-    if (unlooked.some((x) => x.ebay)) setPost((p) => ({ ...p, items: p.items.map((x) => (x.ebay && x.looked !== "both" && x.looked !== p.basis ? { ...x, ...x.ebay } : x)) }));
+    if (unlooked.some((x) => x.ebay)) setPost((p) => {
+      const items = p.items.map((x) => (x.ebay && x.looked !== "both" && x.looked !== p.basis ? { ...x, ...x.ebay } : x));
+      return { ...p, items: p.format === "grid" && dearestFirst(p.items, p.basis) ? sorted(items, p.basis) : items };
+    });
   }, [unlooked]);
   const stop = useRef(false);
   const lookUp = async () => {
     stop.current = false;
-    let done = 0;
-    for (const x of unlooked) {
-      if (stop.current) break;
-      setBusy(`Looking up ${++done} of ${unlooked.length}: ${x.name}`);
-      try { edit(x.id, await lookOne(x)); }
-      catch (err) { setSaid(`Stopped at ${x.name}: ${err.message}`); break; }
-    }
+    setSaid("");
+    // A list numbered dearest first has to stay that way once its prices change.
+    const ranked = post.format === "grid" && dearestFirst(post.items, post.basis), was = post.items.map((x) => x.id).join(), basis = post.basis;
+    const r = await lookAll(unlooked, lookOne, { stopped: () => stop.current, onGot: (x, l) => edit(x.id, l), onStep: (i, x) => setBusy(`Looking up ${i} of ${unlooked.length}: ${x.name}`) });
+    if (ranked) change((p) => (p.basis === basis && p.items.map((x) => x.id).join() === was ? { items: sorted(p.items, basis) } : {}));
+    if (r.failed.length) setSaid(r.gaveUp ? `Three cards in a row failed, so it stopped: ${r.error}` : `eBay didn’t answer for ${namesOf(r.failed)}. The rest are done. Try ${r.failed.length === 1 ? "it" : "them"} again in a few minutes, or take ${r.failed.length === 1 ? "it" : "them"} off.`);
     setBusy("");
   };
   useEffect(() => () => { stop.current = true; }, []);
@@ -298,7 +301,7 @@ export default function Maker({ facets, eras, ideas, open, fromTray }) {
             <label className="full">Title<input value={post.title} maxLength={60} onChange={(e) => change({ title: e.target.value })} /></label>
             <label className="full">Line under it<input value={post.subtitle} maxLength={90} onChange={(e) => change({ subtitle: e.target.value })} /></label>
             <label className="full">Web address: lastcomp.co.uk/p/<input value={post.code || ""} placeholder={codeFor(post) || "gengar"} disabled={!!replacing} onChange={(e) => change({ code: e.target.value.toLowerCase().replace(/[^a-z0-9-]/g, "").slice(0, 32) })} /></label>
-            {!swing && <label>Prices<select value={post.basis} onChange={(e) => change({ basis: e.target.value })}>{Object.entries(BASES).map(([k, b]) => <option key={k} value={k}>{b.label}</option>)}</select></label>}
+            {!swing && <label>Prices<select value={post.basis} onChange={(e) => { const basis = e.target.value; change((p) => ({ basis, items: p.format === "grid" && dearestFirst(p.items, p.basis) ? sorted(p.items, basis) : p.items })); }}>{Object.entries(BASES).map(([k, b]) => <option key={k} value={k}>{b.label}</option>)}</select></label>}
             {swing && <label>Compare today with<select value={post.from} onChange={(e) => change((p) => ({ from: e.target.value, subtitle: p.subtitle.replace(/^(Highest|Lowest)(?= price in 120 days)/, e.target.value === "low" ? "Lowest" : "Highest") }))}>{Object.entries(FROM).map(([k, l]) => <option key={k} value={k}>{l} in 120 days</option>)}</select></label>}
             {!swing && <label>Under the name<select value={post.under} onChange={(e) => change({ under: e.target.value })}>{Object.entries(UNDER).map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select></label>}
             {!needs && !swing && <label>On each picture<select value={post.per} onChange={(e) => change({ per: Number(e.target.value) })}>{PER_PAGE.map((n) => <option key={n} value={n}>Up to {n}</option>)}</select></label>}

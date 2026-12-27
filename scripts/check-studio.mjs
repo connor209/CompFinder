@@ -262,5 +262,21 @@ ok("a Japanese card is searched for as one", itemSearch(card(1, { lang: "ja" }))
   ok("the tray never shows to a visitor", /if \(!on \|\| !ids\.length/.test(read("apps/public/app/PostTray.js")) && /if \(!on \|\| !id\)/.test(read("apps/public/app/PostTray.js")));
 }
 
+/* -- looking cards up ------------------------------------------------------ */
+{
+  const { lookAll, dearestFirst, byPrice } = await import("../apps/public/lib/studio/lookups.js");
+  const list = [1, 2, 3, 4, 5].map((id) => ({ id })), wait = async () => {};
+  const run = async (bad, tries = {}) => { const r = await lookAll(list, async (x) => { tries[x.id] = (tries[x.id] || 0) + 1; if (bad(x.id, tries[x.id])) throw new Error("no"); return { sold: x.id }; }, { wait }); return [r.got.map((g) => g.x.id), r.failed.map((x) => x.id), r.gaveUp]; };
+  eq("one card that fails is passed over", await run((id) => id === 2), [[1, 3, 4, 5], [2], false]);
+  eq("one that fails once is tried again", await run((id, n) => id === 2 && n === 1), [[1, 2, 3, 4, 5], [], false]);
+  eq("three in a row stops", await run((id) => id > 1), [[1], [2, 3, 4], true]);
+  eq("a stop is a stop", (await lookAll(list, async () => ({}), { wait, stopped: () => true })).got.length, 0);
+  const pitch = [{ id: 1, pence: 900, sold: 11500 }, { id: 2, pence: 800, sold: 11900 }, { id: 3, pence: 700 }];
+  ok("a list off the guide is dearest first", dearestFirst(pitch, "sold"));
+  eq("and is put back in order on eBay's prices, the unpriced last", byPrice(pitch, "sold").map((x) => x.id), [2, 1, 3]);
+  ok("still dearest first after a part of it is priced", dearestFirst(byPrice(pitch, "sold"), "sold"));
+  ok("one put in order by hand is left alone", !dearestFirst([pitch[2], pitch[0], pitch[1]], "sold"));
+}
+
 console.log(failures ? `\nstudio: ${failures} of ${ran} failed` : `studio: ${ran} checks passed`);
 process.exit(failures ? 1 : 0);

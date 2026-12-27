@@ -1603,6 +1603,10 @@ cards or sealed. It is ours, behind `STUDIO_PASSWORD` on `compfinder-public`
   make the post. A stopped or failed run changes nothing, because half a list
   looked up isn't a ranking. The two markets disagree: of 75 live cards on
   2026-12-27, 44% were over double or under half each other's price.
+- **One card that won't look up never stops the list** (`lib/studio/lookups.js`):
+  tried twice, passed over and named; three in a row stops. About 3 in 100
+  fail on an ordinary day. A list that was dearest first is put back in order
+  once eBay's prices are on it; one ordered by hand is left alone.
 - UK sold and PSA 10 lookups go through `/api/price` one card at a time on a
   press, and share its cache. Fifteen cold cards is fifteen requests.
 
