@@ -28,6 +28,10 @@ on:
         description: "Only print what is behind each era's line, save nothing"
         type: boolean
         default: false
+      catalogue_check:
+        description: "Only test the new-card matching against cards we already hold, save nothing"
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -48,6 +52,18 @@ jobs:
           cache: npm
       - name: Install
         run: npm ci --no-audit --no-fund
+      - name: Catalogue check
+        if: ${{ inputs.catalogue_check }}
+        env:
+          NEXT_PUBLIC_SUPABASE_URL: ${{ secrets.NEXT_PUBLIC_SUPABASE_URL }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+        run: node scripts/update-catalogue.mjs --check | tee run.log
+      - uses: actions/upload-artifact@v4
+        if: ${{ inputs.catalogue_check }}
+        with:
+          name: catalogue-report
+          path: catalogue-report
+          retention-days: 3
       - name: Index check
         if: ${{ inputs.index_check }}
         env:
@@ -55,7 +71,7 @@ jobs:
           SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
         run: node scripts/probe-index.mjs
       - name: Build
-        if: ${{ !inputs.index_check }}
+        if: ${{ !inputs.index_check && !inputs.catalogue_check }}
         env:
           NEXT_PUBLIC_SUPABASE_URL: ${{ secrets.NEXT_PUBLIC_SUPABASE_URL }}
           SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
@@ -66,7 +82,7 @@ jobs:
           [ "$DRY_RUN" = "true" ] && args+=(--dry-run)
           node scripts/build-market.mjs "${args[@]}" | tee run.log
       - name: Post items
-        if: ${{ !inputs.index_check }}
+        if: ${{ !inputs.index_check && !inputs.catalogue_check }}
         env:
           NEXT_PUBLIC_SUPABASE_URL: ${{ secrets.NEXT_PUBLIC_SUPABASE_URL }}
           SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
