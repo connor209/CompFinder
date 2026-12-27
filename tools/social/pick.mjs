@@ -74,8 +74,8 @@ export function rotation(items, history, day, C = CONFIG) {
   const longest = (a, b) => ((used.get(a.slug) || "") < (used.get(b.slug) || "") ? -1 : (used.get(a.slug) || "") > (used.get(b.slug) || "") ? 1 : a.released < b.released ? 1 : a.released > b.released ? -1 : a.slug < b.slug ? -1 : 1);
   const since = `${Number(day.slice(0, 4)) - C.years}${day.slice(4)}`;
   let modern = big.filter((s) => s.released >= since && !C.skipSets.test(s.name)).sort(longest);
-  // Nothing saved to go by (the table isn't there yet): turn the list by the date, so it still changes daily.
-  if (!history.length && modern.length) { const by = Math.floor(Date.parse(`${day}T00:00:00Z`) / DAY) % modern.length; modern = [...modern.slice(by), ...modern.slice(0, by)]; }
+  // No earlier day to go by: turn the list by the date, so it still changes daily.
+  if (!history.some((h) => h.day < day) && modern.length) { const by = Math.floor(Date.parse(`${day}T00:00:00Z`) / DAY) % modern.length; modern = [...modern.slice(by), ...modern.slice(0, by)]; }
   if (new Date(`${day}T12:00:00Z`).getUTCDay() !== C.vintageOn) return modern;
   // A different one each week, or the same one that can't be priced would be tried every Sunday.
   const old = big.filter((s) => C.vintage.includes(s.slug)).sort(longest), turn = old.length ? Math.floor(Date.parse(`${day}T00:00:00Z`) / DAY / 7) % old.length : 0;
