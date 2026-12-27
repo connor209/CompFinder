@@ -3,7 +3,7 @@ import { snapshot } from "../cached";
 import { Basis, Board, MarketTabs, Mover, NotYet } from "../parts";
 import { LANES } from "@/lib/market/facts";
 import { longDate, money } from "@/lib/market/format";
-import { PageHead } from "../../Maggie";
+import { PageHead } from "../../Brand";
 
 export const revalidate = 600;
 

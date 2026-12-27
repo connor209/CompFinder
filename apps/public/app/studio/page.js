@@ -3,7 +3,7 @@ import { NotYet } from "../market/parts";
 import { DAY_NAMES, SLOTS, WEEK, buildPost } from "@/lib/market/posts";
 import { longDate } from "@/lib/market/format";
 import PostCard from "./PostCard";
-import { PageHead } from "../Maggie";
+import { PageHead } from "../Brand";
 
 /** The content desk: today's posts, ready to save and paste. Nothing private on it, and not for the index. */
 export const dynamic = "force-dynamic";

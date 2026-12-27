@@ -1,21 +1,15 @@
 import Link from "next/link";
 import { CardArt } from "../ui";
 import LineChart from "../LineChart";
-import { MaggieSays, PageHead } from "../Maggie";
+import { Note, PageHead } from "../Brand";
 import { LANES } from "@/lib/market/facts";
-import { cardPath, longDate, money, pctText, tone } from "@/lib/market/format";
+import { cardPath, longDate, money } from "@/lib/market/format";
+import { Pct } from "../Pct";
 
-export const LANE_COLOR = { vintage: "#C98500", "mid-era": "#B8327F", modern: "#2E62C9" };
+export { Pct };
 
-/** Never colour on its own: the arrow says which way. */
-function Arrow({ down }) {
-  return <svg viewBox="0 0 14 14" aria-hidden="true"><path d={down ? "M7 13 1 2h12z" : "M7 1l6 11H1z"} /></svg>;
-}
-
-export function Pct({ value, plain }) {
-  const t = plain ? "flat" : tone(value);
-  return <span className="pct" data-tone={t}>{t !== "flat" && <Arrow down={t === "down"} />}{pctText(value)}</span>;
-}
+// Three lines told apart by shade AND by dash, with the name beside each.
+const LANE_LINE = { vintage: { color: "#14161A", dash: "2 5" }, "mid-era": { color: "#858C97" }, modern: { color: "#14161A" } };
 
 /** One card on a board. `doubt` leaves the colour off a move we don't believe. */
 export function Mover({ row, rank, note, doubt }) {
@@ -41,7 +35,7 @@ export function Board({ title, rows, empty, limit, more }) {
 
 export function IndexChart({ index }) {
   const series = Object.values(LANES).filter((l) => index?.[l.key]).map((l) => ({
-    label: l.label, color: LANE_COLOR[l.key], points: index[l.key].points.map((p) => ({ date: p.date, value: p.value }))
+    label: l.label, ...LANE_LINE[l.key], points: index[l.key].points.map((p) => ({ date: p.date, value: p.value }))
   }));
   if (!series.length) return null;
   return <LineChart series={series} format="index" label="How vintage, mid-era and modern cards have moved, each starting at 100" />;
@@ -81,7 +75,7 @@ export function NotYet({ title }) {
   return (
     <main>
       <PageHead title={title} />
-      <div className="sheet"><div className="screen"><MaggieSays>Today&rsquo;s market figures aren&rsquo;t ready yet. They are rebuilt every morning. In the meantime you can <Link className="link" href="/">price any card</Link> or <Link className="link" href="/sets">browse the sets</Link>.</MaggieSays></div></div>
+      <div className="sheet"><div className="screen"><Note>Today&rsquo;s market figures aren&rsquo;t ready yet. They are rebuilt every morning. In the meantime you can <Link className="link" href="/">price any card</Link> or <Link className="link" href="/sets">browse the sets</Link>.</Note></div></div>
     </main>
   );
 }

@@ -9,7 +9,7 @@ import { cardPath, money, pctText, tone } from "@/lib/market/format";
 import AddCard from "../AddCard";
 import LineChart from "../LineChart";
 import { CardArt } from "../ui";
-import { MaggieSays, PageHead } from "../Maggie";
+import { Note, PageHead } from "../Brand";
 
 const FROM = { sold: "UK sold", guide: "guide price", own: "your figure", graded: "set your own value", none: "no price yet" };
 const parse = (v) => { const n = parseFloat(String(v).replace(/[^0-9.]/g, "")); return Number.isFinite(n) ? Math.round(n * 100) : null; };
@@ -49,6 +49,9 @@ export default function Collection() {
     return v == null ? sum : sum + h.qty * Math.max(0, Math.round((v + DEFAULT_POSTAGE_PENCE) * (1 - FEE_RATE)) - FEE_FIXED_PENCE - DEFAULT_POSTAGE_PENCE);
   }, 0);
 
+  // Only when the line and the cost cover the same cards, or it compares two different piles.
+  const paidLine = t.costed && holdings.every((h) => h.costPence != null) && worth.cards === holdings.length ? { value: t.costPence, label: "You paid" } : undefined;
+
   function download() {
     const url = URL.createObjectURL(new Blob(["\uFEFF" + toCsv(holdings, live)], { type: "text/csv" }));
     const a = Object.assign(document.createElement("a"), { href: url, download: `lastcomp-collection-${today()}.csv` });
@@ -87,18 +90,27 @@ export default function Collection() {
       <div className="sheet"><div className="screen">
 
       {holdings.length > 0 && (
-        <div className="tiles" style={{ margin: "0 0 30px" }}>
-          <div className="panel tile3"><span className="eyebrow">Worth about</span><span className="figure md">{state === "loading" && !live.size ? "…" : money(t.valuePence)}</span><span className="micro">{t.cards} {t.cards === 1 ? "card" : "cards"}{t.unvalued ? `, ${t.unvalued} without a price` : ""}</span></div>
-          <div className="panel tile3"><span className="eyebrow">Against what you paid</span><span className="figure md">{t.costed ? <span className="pct" data-tone={tone(t.gainPct ?? t.gainPence)}>{t.gainPence < 0 ? "−" : "+"}{money(Math.abs(t.gainPence))}</span> : "—"}</span><span className="micro">{t.costed ? `${t.gainPct != null ? `${pctText(t.gainPct)} · ` : ""}over ${t.costed} card${t.costed === 1 ? "" : "s"} with a cost` : "add what you paid to see this"}</span></div>
-          <div className="panel tile3"><span className="eyebrow">If you sold them on eBay</span><span className="figure md">{money(net)}</span><span className="micro">after a business seller&rsquo;s {(FEE_RATE * 100).toFixed(2)}% + {FEE_FIXED_PENCE}p fees and {money(DEFAULT_POSTAGE_PENCE)} post a card</span></div>
+        <div className="hero">
+          <div>
+            <p className="price-l">Your collection is worth about</p>
+            <b className="block">{state === "loading" && !live.size ? "…" : money(t.valuePence)}</b>
+            <div className="ln"><span>{t.gainPence < 0 ? "Below" : "Above"} what you paid</span>
+              <b>{t.costed ? <span className="pct" data-tone={tone(t.gainPct ?? t.gainPence)}>{money(Math.abs(t.gainPence))}{t.gainPct != null && ` (${pctText(t.gainPct)})`}</span> : "—"}</b></div>
+            <div className="ln"><span>In your pocket if you sold it all on eBay</span><b>{money(net)}</b></div>
+            <p className="micro">
+              {t.costed ? (t.costed < t.cards && `What you paid covers ${t.costed} of ${t.cards} cards. `) : "Add what you paid to see how far up you are. "}
+              {t.unvalued > 0 && `${t.unvalued} ${t.unvalued === 1 ? "has" : "have"} no price yet. `}
+              &ldquo;In your pocket&rdquo; is after a business seller&rsquo;s {(FEE_RATE * 100).toFixed(2)}% + {FEE_FIXED_PENCE}p fees and {money(DEFAULT_POSTAGE_PENCE)} post a card.
+            </p>
+          </div>
+          {worth.points.length > 1 && (
+            <div>
+              <LineChart height={270} label="Value of the cards you hold now, week by week" series={[{ label: "Value", color: "#14161A", points: worth.points }]}
+                base={paidLine} />
+              <p className="micro">Today&rsquo;s cards at each week&rsquo;s European guide price{worth.cards < holdings.length && `, ${worth.cards} of ${holdings.length} rows`}. It can differ from the total, which uses UK sold prices where we have them.</p>
+            </div>
+          )}
         </div>
-      )}
-      {worth.points.length > 1 && (
-        <section className="panel" style={{ marginBottom: 34 }}>
-          <h2>What these cards were worth</h2>
-          <LineChart height={200} label="Value of the cards you hold now, week by week" series={[{ label: "Value", color: "#2E62C9", points: worth.points }]} />
-          <p className="micro">Today&rsquo;s cards at each week&rsquo;s guide price, {worth.cards} of {holdings.length} rows. It can differ from the total above, which uses UK sold prices where we have them.</p>
-        </section>
       )}
 
       <AddCard label="Add a card you own" onPick={(c) => save([{ ...c, key: `${c.id}-${Date.now()}`, qty: 1, condition: "NM", costPence: null, ownPence: null }, ...holdings])} />
@@ -109,22 +121,22 @@ export default function Collection() {
       </div>
       {note && <p className="notice" role="status">{note}</p>}
       {state === "error" && <p className="caveat" style={{ marginTop: 10 }}>Some prices couldn&rsquo;t be read just now, so the totals may be short. Reload to try again.</p>}
-      {list && !holdings.length && <div className="empty"><MaggieSays>An empty nest! Add a card above, press I own this on any card, or load a CSV from another app. It needs a Name column, and Number and Set make the match certain.</MaggieSays></div>}
+      {list && !holdings.length && <div className="empty"><Note>Nothing here yet. Add a card above, press I own this on any card, or load a CSV from another app. It needs a Name column, and Number and Set make the match certain.</Note></div>}
 
-      {rows.length > 1 && <div className="boardhead" style={{ margin: "26px 0 6px" }}><span className="micro">{holdings.length} rows</span><span className="seg">{[["value", "Value"], ["move", "Rising"], ["added", "Newest"]].map(([k, l]) => <button key={k} type="button" aria-pressed={sort === k} onClick={() => setSort(k)}>{l}</button>)}</span></div>}
-      {rows.length > 0 && <div className="board">
+      {rows.length > 1 && <div className="boardhead" style={{ margin: "38px 0 8px" }}><h2>{t.cards} {t.cards === 1 ? "card" : "cards"}</h2><span className="seg">{[["value", "Value"], ["move", "Rising"], ["added", "Newest"]].map(([k, l]) => <button key={k} type="button" aria-pressed={sort === k} onClick={() => setSort(k)}>{l}</button>)}</span></div>}
+      {rows.length > 0 && <div className="board wide">
         {rows.map((h) => {
           const c = live.get(h.id);
           const v = unitValue(h, c);
           const gain = v.pence != null && h.costPence != null ? (v.pence - h.costPence) * h.qty : null;
-          const box = (label, val, on, width = 74) => <label>{label}<input key={val ?? "none"} style={{ width }} inputMode="decimal" defaultValue={val == null ? "" : (val / 100).toString()} aria-label={`${label} for ${h.name}`} onKeyDown={(e) => e.key === "Enter" && e.currentTarget.blur()} onBlur={(e) => { const n = e.target.value.trim() ? parse(e.target.value) : null; if (n !== val) on(n); }} /></label>;
+          const box = (label, val, on, width = 74) => <label><span>{label}</span><input key={val ?? "none"} style={{ width }} inputMode="decimal" defaultValue={val == null ? "" : (val / 100).toString()} aria-label={`${label} for ${h.name}`} onKeyDown={(e) => e.key === "Enter" && e.currentTarget.blur()} onBlur={(e) => { const n = e.target.value.trim() ? parse(e.target.value) : null; if (n !== val) on(n); }} /></label>;
           return (
             <div className="keeprow" key={h.key}>
               <Link href={cardPath(h.q)} className="keepcard"><CardArt src={h.image || c?.image} alt={h.name} className="xs" /><span className="who"><b>{h.name}{h.qty > 1 ? ` ×${h.qty}` : ""}</b><span>{[h.number, h.set].filter(Boolean).join(" · ")}</span></span></Link>
               <span className="fig"><b className="big">{v.pence == null ? (state === "loading" && !c ? "…" : "—") : money(v.pence * h.qty)}</b><span>{FROM[v.from]}{gain != null && <> · <span className="pct" data-tone={tone(gain)}>{gain < 0 ? "−" : "+"}{money(Math.abs(gain))}</span></>}</span></span>
               <span className="keeptools">
-                <label>Qty<input key={h.qty} style={{ width: 48 }} inputMode="numeric" defaultValue={h.qty} aria-label={`Quantity of ${h.name}`} onBlur={(e) => { const n = Math.min(9999, Math.max(1, parseInt(e.target.value, 10) || 1)); if (n !== h.qty) edit(h.key, { qty: n }); else e.target.value = h.qty; }} /></label>
-                <label>Condition<select value={h.condition} onChange={(e) => edit(h.key, { condition: e.target.value })}>{CONDITIONS.map((x) => <option key={x}>{x}</option>)}</select></label>
+                <label><span>Qty</span><input key={h.qty} style={{ width: 48 }} inputMode="numeric" defaultValue={h.qty} aria-label={`Quantity of ${h.name}`} onBlur={(e) => { const n = Math.min(9999, Math.max(1, parseInt(e.target.value, 10) || 1)); if (n !== h.qty) edit(h.key, { qty: n }); else e.target.value = h.qty; }} /></label>
+                <label><span>Condition</span><select value={h.condition} onChange={(e) => edit(h.key, { condition: e.target.value })}>{CONDITIONS.map((x) => <option key={x}>{x}</option>)}</select></label>
                 {box("Paid £", h.costPence, (n) => edit(h.key, { costPence: n }))}
                 {box("Worth £", h.ownPence, (n) => edit(h.key, { ownPence: n || null }))}
                 <button type="button" className="link quiet" onClick={() => save(holdings.filter((x) => x.key !== h.key))}>Remove</button>

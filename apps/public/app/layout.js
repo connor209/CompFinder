@@ -1,15 +1,14 @@
 import "./globals.css";
-import { Figtree, Grandstander } from "next/font/google";
+import { Schibsted_Grotesk } from "next/font/google";
 import SiteNav from "./SiteNav";
 import { SPLASH } from "@/lib/splash-frame";
 import { indexingAllowed } from "@/lib/indexing";
 
 /**
- * Fonts are self-hosted, not linked: next/font downloads them at build time and
- * serves them from our own origin, so no text waits on somebody else's CDN.
+ * The font is self-hosted, not linked: next/font downloads it at build time and
+ * serves it from our own origin, so no text waits on somebody else's CDN.
  */
-const display = Grandstander({ subsets: ["latin"], weight: ["700", "800"], variable: "--font-display", display: "swap" });
-const sans = Figtree({ subsets: ["latin"], weight: ["400", "500", "600", "700"], variable: "--font-sans", display: "swap" });
+const sans = Schibsted_Grotesk({ subsets: ["latin"], weight: ["500", "600", "700", "800", "900"], variable: "--font-sans", display: "swap" });
 
 const STARTUP = [
   [1179, 2556], [1284, 2778], [1170, 2532], [1125, 2436],
@@ -49,7 +48,7 @@ export const metadata = {
   // nothing at all.
   appleWebApp: {
     title: "Last Comp",
-    // Dark clock and battery, because the page under them is pink.
+    // Dark clock and battery, because the page under them is white.
     statusBarStyle: "default",
     startupImage: STARTUP.map(([w, h]) => ({
       url: `/launch-image?w=${w}&h=${h}`,
@@ -109,7 +108,7 @@ export default function RootLayout({ children }) {
   return (
     <html
       lang="en-GB"
-      className={`${display.variable} ${sans.variable}`}
+      className={sans.variable}
     >
       <body>
         {/* First thing in the body so it runs before anything below it is

@@ -7,11 +7,12 @@ const short = (d) => new Date(`${d}T00:00:00Z`).toLocaleDateString("en-GB", { da
 
 /**
  * One or more lines over dates, with a crosshair that reads every line at once.
- * `series` [{ label, color, points: [{ date, value }] }], `format` "gbp" | "index".
+ * `series` [{ label, color, dash, points: [{ date, value }] }], `format` "gbp" | "index".
+ * `base` { value, label } is a level to measure against, like what you paid.
  * One series needs no legend; two or more get one, with the latest value beside
  * each name so the colour is never the only way to tell them apart.
  */
-export default function LineChart({ series, format = "gbp", height = 220, label }) {
+export default function LineChart({ series, format = "gbp", height = 220, label, base }) {
   const box = useRef(null);
   const [at, setAt] = useState(null);
   const fmt = (v) => (v == null ? "—" : format === "index" ? v.toFixed(1)
@@ -20,7 +21,7 @@ export default function LineChart({ series, format = "gbp", height = 220, label 
   if (dates.length < 2) return null;
 
   const W = 720, H = height, L = 84, R = 14, T = 12, B = 26;
-  const vals = series.flatMap((s) => s.points.map((p) => p.value));
+  const vals = [...series.flatMap((s) => s.points.map((p) => p.value)), ...(base ? [base.value] : [])];
   const min = Math.min(...vals), max = Math.max(...vals);
   const pad = (max - min) * 0.12 || max * 0.05 || 1;
   const lo = Math.max(0, min - pad), hi = max + pad;
@@ -49,7 +50,7 @@ export default function LineChart({ series, format = "gbp", height = 220, label 
         <span className="lc-date">{short(shown)}</span>
         {series.map((s) => (
           <span className="lc-key" key={s.label}>
-            {series.length > 1 && <i style={{ background: s.color }} />}
+            {series.length > 1 && <svg viewBox="0 0 22 4" aria-hidden="true"><path d="M0 2h22" stroke={s.color} strokeWidth="3" strokeDasharray={s.dash} /></svg>}
             {series.length > 1 && s.label} <b>{fmt(valueAt(s, shown))}</b>
           </span>
         ))}
@@ -58,12 +59,13 @@ export default function LineChart({ series, format = "gbp", height = 220, label 
            onPointerMove={move} onPointerDown={move} onPointerLeave={() => setAt(null)} onKeyDown={key} onBlur={() => setAt(null)}>
         {grid.map((g) => (
           <g key={g}>
-            <line x1={L} x2={W - R} y1={y(g)} y2={y(g)} stroke="var(--line)" strokeWidth="2" />
+            <line x1={L} x2={W - R} y1={y(g)} y2={y(g)} stroke="var(--rule)" />
             <text x={L - 9} y={y(g) + 4} textAnchor="end" className="lc-axis">{format === "index" ? Math.round(g) : fmt(Math.round(g))}</text>
           </g>
         ))}
-        {series.map((s) => <path key={s.label} d={path(s.points)} fill="none" stroke={s.color} strokeWidth="3" strokeLinejoin="round" strokeLinecap="round" />)}
-        {at && <line x1={x(at)} x2={x(at)} y1={T} y2={H - B} stroke="var(--ink-faint)" />}
+        {series.map((s) => <path key={s.label} d={path(s.points)} fill="none" stroke={s.color} strokeWidth="2.5" strokeDasharray={s.dash} strokeLinejoin="round" />)}
+        {base && <g><line x1={L} x2={W - R} y1={y(base.value)} y2={y(base.value)} stroke="var(--ink)" strokeWidth="1.5" strokeDasharray="6 4" /><text x={W - R} y={y(base.value) - 7} textAnchor="end" className="lc-axis strong">{base.label}</text></g>}
+        {at && <line x1={x(at)} x2={x(at)} y1={T} y2={H - B} stroke="var(--ink)" />}
         {series.map((s) => {
           const v = valueAt(s, shown);
           return v == null ? null : <circle key={s.label} cx={x(shown)} cy={y(v)} r="6" fill={s.color} stroke="#fff" strokeWidth="2" />;

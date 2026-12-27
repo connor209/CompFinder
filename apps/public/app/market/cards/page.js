@@ -2,7 +2,7 @@ import Link from "next/link";
 import { CardRows, MarketTabs } from "../parts";
 import { loadCards } from "@/lib/market/read";
 import { LANES } from "@/lib/market/facts";
-import { PageHead } from "../../Maggie";
+import { PageHead } from "../../Brand";
 
 export const dynamic = "force-dynamic";
 // A filter page has as many addresses as filters. It leads to the pages worth

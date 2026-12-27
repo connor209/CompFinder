@@ -25,14 +25,14 @@ export default function GuidePanel({ id, early = false }) {
   const pts = guide.points.filter((p) => Date.parse(p.date) >= from).map((p) => ({ date: p.date, value: p.pence }));
   const change = pts.length > 1 ? pts[pts.length - 1].value / pts[0].value - 1 : null;
   return (
-    <div className="panel guide">
+    <section className="guide">
       <div className="boardhead">
         <h2>{early ? "While you wait" : "The longer view"}</h2>
         {guide.points.length > 32 && <span className="seg">{SPANS.map(([l, d]) => <button key={l} type="button" aria-pressed={span === d} onClick={() => setSpan(d)}>{l}</button>)}</span>}
       </div>
       <p className="guidefig"><b>{money(guide.pence)}</b>{change != null && <span className="pct" data-tone={tone(change)}>{pctText(change)} over this chart</span>}</p>
-      <LineChart height={190} label="Guide price over time" series={[{ label: "Guide price", color: "#2E62C9", points: pts }]} />
+      <LineChart height={190} label="Guide price over time" series={[{ label: "Guide price", color: "#14161A", points: pts }]} />
       <p className="micro">Cardmarket&rsquo;s European 7-day average to {longDate(guide.asOf)}, every condition together, in pounds. It isn&rsquo;t part of the UK sold price.</p>
-    </div>
+    </section>
   );
 }

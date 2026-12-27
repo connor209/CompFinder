@@ -17,7 +17,8 @@ import { buildMarket, isBoardCard, isSleeper, guideEur } from "../apps/public/li
 import { laneForDate } from "../apps/public/lib/market/facts.js";
 import { WEEK, buildPost, postsFor, slotTime } from "../apps/public/lib/market/posts.js";
 import { cleanHoldings, cleanWatch, parseCsv, readCollectionCsv, readCondition, summarise, toCsv, unitValue, worthOverTime } from "../apps/public/lib/collection.js";
-import { mostPaid, receipt, soldMove } from "../apps/public/lib/receipt.js";
+import { middleLine, mostPaid, soldMove } from "../apps/public/lib/sold-stats.js";
+import { plotCards, STEADY } from "../apps/public/lib/market/plot.js";
 import { pctText, tone } from "../apps/public/lib/market/format.js";
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
@@ -131,26 +132,39 @@ ok("a file without names is refused", readCollectionCsv("a,b\n1,2").error);
 eq("grades", [readCondition("Near Mint", "PSA 10"), readCondition("Near Mint", "Ungraded"), readCondition("Heavily Played")], ["Graded", "NM", "HP"]);
 eq("quoted commas", parseCsv('a,"b,c"\r\n'), [["a", "b,c"]]);
 
-/* -- the till receipt on a card page -------------------------------------- */
+/* -- the sales chart on a card page --------------------------------------- */
 const T0 = Date.parse("2026-12-26T12:00:00Z");
 const sold = (...rows) => rows.map(([pence, ago]) => ({ pence, t: T0 - ago * 86400000 }));
 {
   const nine = sold([900, 1], [100, 2], [500, 3], [510, 4], [520, 5], [530, 6], [540, 7], [550, 8], [560, 9]);
-  const r = receipt({ sales: nine, exclusions: [{ reason: "a", n: 9 }, { reason: "b", n: 4 }, { reason: "c", n: 3 }, { reason: "d", n: 2 }, { reason: "e", n: 1 }], excludedCount: 19 });
-  eq("the receipt adds up to every sale counted", r.listed.length + r.more.n, 9);
-  eq("and to every sale left out", r.leftOut.reduce((n, x) => n + x.n, 0) + r.leftOutOther, 19);
-  eq("the range is over the unlisted sales only", [r.more.lo, r.more.hi], [520, 560]);
-  eq("five sales are all listed, not four and '1 more'", receipt({ sales: nine.slice(0, 5) }).more, null);
   eq("most people paid drops the odd one at each end", mostPaid(nine), { lo: 500, hi: 560 });
   eq("four sales can't say what most people paid", mostPaid(nine.slice(0, 4)), null);
 }
 eq("a move needs four sales each side", soldMove(sold([100, 1], [100, 2], [100, 3], [100, 40], [100, 41], [100, 42], [100, 43]), T0), null);
 eq("a move is the middle of each side", soldMove(sold([110, 1], [110, 2], [110, 3], [999, 4], [100, 40], [100, 41], [100, 42], [1, 43]), T0), { pct: 110 / 100 - 1, was: 100, is: 110 });
 
+{
+  // The front page's chart: a card's place is a fact, so one is left off rather than moved.
+  const c = (id, pct, pence, image = "x") => ({ id, pct, pence, image, name: `Card ${id}` });
+  const board = {
+    week: { up: [c(1, 0.8, 5000), c(2, 0.79, 5100), c(3, 0.3, 900), c(4, 0.2, 90000), c(5, 0.5, 700, null)], down: [c(6, -0.4, 2000), c(7, -0.1, 40000)] },
+    dear: [c(8, 0.002, 200000), c(4, 0.2, 90000), c(9, null, 100000)]
+  };
+  const p = plotCards(board);
+  const ids = p.points.map((x) => x.id).sort();
+  eq("each card once, none on top of another, none without a picture or a move", ids, [1, 3, 4, 6, 7, 8]);
+  ok("every point is inside the plot", p.points.every((q) => q.x >= 0 && q.x <= 1 && q.y >= 0 && q.y <= 1));
+  const at = Object.fromEntries(p.points.map((q) => [q.id, q]));
+  ok("risers right, fallers left, dearer higher", at[1].x > at[3].x && at[3].x > 0.5 && at[7].x < 0.5 && at[6].x < at[7].x && at[8].y < at[4].y && at[4].y < at[1].y);
+  ok("a card that held still sits in the steady band", Math.abs(at[8].pct) < STEADY && at[8].x > p.steady[0] && at[8].x < p.steady[1]);
+  ok("a phone shows some of the same cards", p.points.some((q) => q.phone) && p.points.filter((q) => q.phone).length <= 9);
+  eq("too few cards is no chart", plotCards({ week: { up: [c(1, 0.5, 500)], down: [] } }), null);
+}
+
 /* -- 6. what these pages must never do ------------------------------------ */
 const walk = (d) => readdirSync(join(ROOT, d)).flatMap((n) => { const p = join(d, n); return statSync(join(ROOT, p)).isDirectory() ? walk(p) : p.endsWith(".js") ? [p] : []; });
 const PUBLIC = "apps/public/";
-const files = [...["app/market", "app/artist", "app/post", "app/studio", "app/wishlist", "app/collection", "app/posts.xml", "app/api/cards", "app/api/history", "app/api/worth", "lib/market"].flatMap((d) => walk(PUBLIC + d)), PUBLIC + "app/page.js", PUBLIC + "app/KeepButtons.js", PUBLIC + "app/AddCard.js", PUBLIC + "lib/use-live.js", PUBLIC + "lib/collection.js"];
+const files = [...["app/market", "app/artist", "app/post", "app/studio", "app/wishlist", "app/collection", "app/posts.xml", "app/api/cards", "app/api/history", "app/api/worth", "lib/market"].flatMap((d) => walk(PUBLIC + d)), PUBLIC + "app/page.js", PUBLIC + "app/CardChart.js", PUBLIC + "app/Pct.js", PUBLIC + "app/KeepButtons.js", PUBLIC + "app/AddCard.js", PUBLIC + "lib/use-live.js", PUBLIC + "lib/collection.js"];
 for (const f of files) {
   const src = read(f);
   ok(`${f} can't spend a SoldComps request`, !/api\/price|fetchSoldComps|soldcomps\.js|SOLDCOMPS_API/.test(src));

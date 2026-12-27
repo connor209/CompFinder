@@ -1,8 +1,8 @@
 /** Same reason as apps/app: @compfinder/core ships untranspiled source. */
 const nextConfig = {
   transpilePackages: ["@compfinder/core"],
-  // The launch image and the share image read the Grandstander file off disk at
-  // request time. Nothing imports it, so tracing can't infer it and the route
+  // The launch image and the share image read the font files off disk at
+  // request time. Nothing imports them, so tracing can't infer them and the route
   // 500s in production while building perfectly well locally.
   //
   // THESE KEYS ARE GLOBS, NOT ROUTE NAMES. "/card/[q]/share.png" reads like

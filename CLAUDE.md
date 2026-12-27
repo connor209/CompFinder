@@ -1214,40 +1214,38 @@ few one-off promos, which neither index holds.
 
 ## Last Comp: the public page's design system
 
-**Restyled 2026-12-27: a magpie called Maggie, and a till receipt.** The brief
-was "very friendly", and specifically NOT the dark, tracked-capitals,
-glowing-panel look a machine reaches for. It replaced a dark three-font design.
-`apps/public/app/globals.css` holds the tokens.
+**Black and white, 2026-12-27.** The brief was friendly, analytical, and not
+something a machine reaches for. A pink page with a magpie was built first and
+turned down (it read as car insurance), as was a yellow one. What stayed is
+cards sitting at an angle. `apps/public/app/globals.css` holds the tokens.
 
-- **Light only.** Pink ground, one white sheet with a big rounded top, ink
-  `#1E1B3A`, red for the one thing to press, blue for links and lines, four
-  pastel tiles. The page title sits on the pink (`PageHead`), everything else
-  on the sheet: `<PageHead title/>` then `.sheet > .screen`.
-- **Two fonts, self-hosted through `next/font`**: Grandstander for headings and
-  figures, Figtree for everything else. **No uppercase tracked labels, no
-  gradients, no hairline boxes round every block.** A section is a heading and
-  some space. If a change adds one of those, it is drifting back.
-- **`app/Maggie.js` is server-safe** (no `"use client"`): the mark, the big
-  drawing, `MaggieSays` (the speech bubble), `PageHead`, and `Lockup` for the
-  PNG routes. She speaks where there is something worth saying: the range
-  people paid, a wait, an empty list, an error. Every figure she says is
-  counted off the sales.
-- **The receipt** (`lib/receipt.js`, drawn in `CardScreen.js`) is the working,
-  on the answer screen: the latest sales, the rest as a range, what was left
-  out and why, the typical price. It must add up to every sale counted and
-  every one excluded, which `check-market.mjs` pins. "Most people paid" is the
-  range less the top and bottom fifth, and says nothing under five sales; the
-  "up 8% lately" line needs four sales each side of 30 days.
+- **The cards are the colour.** White page, `#14161A` ink, greys. Green and red
+  are for up and down only, never without an arrow, a sign or a word. Light only.
+- **Three things hold a page together**: a bold heading, a thin rule, and the
+  black block (the name, the headline price, the one button to press). No
+  gradients, glow, pills, spaced-out capitals or boxes round everything. Tabs
+  are words with an underline. If a change adds one of those, it is drifting.
+- **One typeface, Schibsted Grotesk**, self-hosted through `next/font`.
+  **Never `tabular-nums` with it**: its tabular figures look like a typewriter's.
+- **The front page is a chart made of cards** (`app/CardChart.js`, placed by
+  `lib/market/plot.js`): across is the week's move, up is the price. A card's
+  place is a fact, so one that would land on another is left off, never nudged.
+- **`app/Brand.js` is server-safe** (no `"use client"`): `Mark`, `Lockup` for
+  the PNG routes, `Note`, `PageHead`. So is `app/Pct.js`.
+- **Every sale is a dot** on the card page (`SalesChart.js`), and each one left
+  out is a cross under it with the reason. `lib/sold-stats.js` owns the
+  summaries: "most people paid" is the range less the top and bottom fifth, and
+  says nothing under five sales; the 30-day move needs four sales each side.
 - **The headline is what a card USUALLY SELLS FOR**, not the cheapest listing,
-  which is now the red button. The section above on the hero being a minimum
-  still governs that button: it is the cheapest live listing, in the loudest
-  colour, with an affiliate link on it.
-- **Every generated picture shares `lib/og.js`** (palette and the one TTF,
-  `assets/Grandstander-800.ttf`, read off disk and force-traced in
-  `next.config.js`). `fetch(new URL(…, import.meta.url))` can't be fetched at
-  build time. A missing font draws in the fallback rather than failing.
-- **Era chart colours were run through a colour-blind check** on white:
-  `#C98500`, `#B8327F`, `#2E62C9`. Up and down never rely on colour alone.
+  which is the black button. The section above on the hero being a minimum
+  still governs that button: it is the cheapest live listing, as the loudest
+  thing to press, with an affiliate link on it.
+- **Every generated picture shares `lib/og.js`** (palette and the two TTFs in
+  `assets/`, read off disk and force-traced in `next.config.js`).
+  `fetch(new URL(…, import.meta.url))` can't be fetched at build time. A
+  missing font draws in the fallback rather than failing.
+- **Chart lines differ by shade and dash, not hue**: modern solid black,
+  mid-era grey, vintage dotted.
 
 **The splash and the iOS launch image are one picture.** iOS draws a static PNG
 before any of our code runs, and the splash continues from exactly that state,
@@ -1268,7 +1266,7 @@ renders nothing.
 
 **The mark is on every screen, because people screenshot the answer.** Price
 guidance gets given by snipping a rectangle of this site into a thread. The
-magpie and the name sit in the top bar on every page, right above the card.
+name sits in the top bar on every page, right above the card.
 
 **`share.png` answers to both methods, and the split is the point.** POST is
 the Save-image button: the figures arrive in the body from the client that

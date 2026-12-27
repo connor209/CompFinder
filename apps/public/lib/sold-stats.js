@@ -1,11 +1,9 @@
 /**
- * The till receipt on a card page, and what Maggie says beside the price.
- *
- * Every line is counted off the same sales the price was worked out from
- * (derive() in use-card.js), so it adds up: the sales listed plus "more sales"
- * is the number counted, and the "left out" lines come to the number excluded.
+ * What a card's counted sales say beyond the price: what most people paid,
+ * which way it is going, and the line through the chart. Everything is worked
+ * out from the same sales the price is (derive() in use-card.js).
  */
-const LISTED = 4, REASONS = 3, DAY = 86400000;
+const DAY = 86400000;
 
 const middle = (nums) => {
   const s = [...nums].sort((a, b) => a - b), m = Math.floor(s.length / 2);
@@ -33,18 +31,15 @@ export function soldMove(sales, now = Date.now()) {
   return { pct: is / was - 1, was, is };
 }
 
-export function receipt({ sales = [], exclusions = [], excludedCount = 0 }) {
-  const listed = sales.length <= LISTED + 1 ? sales : sales.slice(0, LISTED);
-  const rest = sales.slice(listed.length);
-  const prices = rest.map((s) => s.pence);
-  const reasons = exclusions.length <= REASONS + 1 ? exclusions : exclusions.slice(0, REASONS);
-  const named = reasons.reduce((n, r) => n + r.n, 0);
-  return {
-    listed,
-    more: rest.length ? { n: rest.length, lo: Math.min(...prices), hi: Math.max(...prices) } : null,
-    leftOut: reasons,
-    leftOutOther: Math.max(0, excludedCount - named)
-  };
+/**
+ * The line on the chart: at each sale, the middle of that sale and the two
+ * either side. Null under five sales, where a line would be drawing a trend
+ * through three buyers.
+ */
+export function middleLine(sales) {
+  const s = sales.filter((x) => x.t && x.pence > 0).sort((a, b) => a.t - b.t);
+  if (s.length < 5) return null;
+  return s.map((x, i) => ({ t: x.t, pence: middle(s.slice(Math.max(0, i - 2), i + 3).map((y) => y.pence)) }));
 }
 
-export default { mostPaid, soldMove, receipt };
+export default { mostPaid, soldMove, middleLine };

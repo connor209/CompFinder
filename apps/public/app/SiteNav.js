@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { Wordmark } from "./ui";
+import SearchField from "./SearchField";
 
 const TABS = [
   ["/", "Search", "M10 4a6 6 0 1 0 0 12 6 6 0 0 0 0-12Zm4.5 10.5L20 20", (p) => p === "/" || p.startsWith("/card")],
@@ -12,13 +13,21 @@ const TABS = [
   ["/collection", "Collection", "M4 8h16v11H4zM9 8V5h6v3", (p) => p.startsWith("/collection")]
 ];
 
-/** The mark on top of every page; the tabs sit under the thumb on a phone and beside the mark on anything wider. */
+/**
+ * The name, the search box and the tabs, on every page.
+ *
+ * The box is the front door on "/", so it is bigger there and shows on a phone
+ * too. Everywhere else a phone has the Search tab, and the room goes to the page.
+ * `key` empties the box when you move, or it would keep the last card's name.
+ */
 export default function SiteNav() {
   const path = usePathname() || "/";
+  const home = path === "/";
   return (
-    <div className="topbar">
-      {/* The splash travels its mark to this one. */}
-      <div className="sitetop"><Wordmark id="lc-header-mark" /></div>
+    <div className="topbar" data-home={home || undefined}><div className="topbar-in">
+      {/* The splash travels the name to this one. */}
+      <Wordmark id="lc-header-mark" />
+      <div className="topsearch"><SearchField key={path} home={home} /></div>
       <nav className="sitenav" aria-label="Main">
         <div className="sitenav-in">
           {TABS.map(([href, label, d, on]) => (
@@ -29,6 +38,6 @@ export default function SiteNav() {
           ))}
         </div>
       </nav>
-    </div>
+    </div></div>
   );
 }

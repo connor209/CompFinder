@@ -9,7 +9,7 @@ import { useLive } from "@/lib/use-live";
 import { cardPath, money, pctText, tone } from "@/lib/market/format";
 import AddCard from "../AddCard";
 import { CardArt } from "../ui";
-import { MaggieSays, PageHead } from "../Maggie";
+import { Note, PageHead } from "../Brand";
 
 export default function Wishlist() {
   const [list, setList] = useState(null);
@@ -31,14 +31,14 @@ export default function Wishlist() {
       <AddCard onPick={(c) => save([c, ...list.filter((w) => w.id !== c.id)])} label="Add a card you want" />
       {hits > 0 && <p className="notice">{hits === 1 ? "One card is" : `${hits} cards are`} at or under your price.</p>}
       {state === "error" && <p className="caveat" style={{ marginTop: 10 }}>Some prices couldn&rsquo;t be read just now. Reload to try again.</p>}
-      {list && !list.length && <div className="empty"><MaggieSays>Nothing here yet. Search above, or press Add to wishlist on any card.</MaggieSays></div>}
+      {list && !list.length && <div className="empty"><Note>Nothing here yet. Search above, or press Add to wishlist on any card.</Note></div>}
       {rows.length > 1 && (
-        <div className="boardhead" style={{ margin: "26px 0 6px" }}>
-          <span className="micro">{rows.length} cards</span>
+        <div className="boardhead" style={{ margin: "38px 0 8px" }}>
+          <h2>{rows.length} cards</h2>
           <span className="seg">{[["added", "Newest"], ["price", "Dearest"], ["move", "Rising"]].map(([k, l]) => <button key={k} type="button" aria-pressed={sort === k} onClick={() => setSort(k)}>{l}</button>)}</span>
         </div>
       )}
-      {rows.length > 0 && <div className="board">
+      {rows.length > 0 && <div className="board wide wish">
         {rows.map((w) => {
           const c = live.get(w.id);
           const p = priceOf(w);
@@ -51,7 +51,7 @@ export default function Wishlist() {
               <span className="fig"><b className="big">{p == null ? (state === "loading" ? "…" : "—") : money(p)}</b>
                 <span>{c?.soldPence ? `UK, ${c.soldUsed} sales` : c?.guidePence ? "guide price" : "no price yet"}{c?.month != null && <> · <span className="pct" data-tone={tone(c.month)}>{pctText(c.month)}</span> in 30 days</>}</span></span>
               <span className="keeptools">
-                <label>I&rsquo;d pay £<input key={w.targetPence ?? "none"} inputMode="decimal" defaultValue={w.targetPence ? (w.targetPence / 100).toString() : ""} aria-label={`What you'd pay for ${w.name}`}
+                <label><span>I&rsquo;d pay £</span><input key={w.targetPence ?? "none"} inputMode="decimal" defaultValue={w.targetPence ? (w.targetPence / 100).toString() : ""} aria-label={`What you'd pay for ${w.name}`}
                   onKeyDown={(e) => e.key === "Enter" && e.currentTarget.blur()}
                   onBlur={(e) => { const n = Math.round(parseFloat(e.target.value.replace(/[^0-9.]/g, "")) * 100); const t = n > 0 ? n : null; if (t !== w.targetPence) save(list.map((x) => (x.id === w.id ? { ...x, targetPence: t } : x))); }} /></label>
                 <a className="link" href={ebaySearchUrl(w.q, { sold: false, customId: cardCustomId("watch-row", w) })} target="_blank" rel={relFor("https://www.ebay.co.uk/", "noopener noreferrer")}>On eBay</a>

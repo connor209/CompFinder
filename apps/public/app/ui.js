@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { gbp } from "@/lib/money";
-import { MagpieMark, MaggieSays } from "./Maggie";
+import { INK, Mark, Note } from "./Brand";
 import { STEP_MS, stepFor } from "@/lib/progress-steps";
 import { DEFAULT_SOLD_WINDOW } from "@/lib/windows";
 
@@ -13,11 +13,11 @@ import { DEFAULT_SOLD_WINDOW } from "@/lib/windows";
 // request-time throw from a server one. See that file.
 export { gbp };
 
-/** The mark: Maggie's head and the name, always on one line. */
+/** The name, always on one line. */
 export function Wordmark({ href = "/", id }) {
   // Link, not <a>: a full document load would replay the launch splash.
   const El = href ? Link : "span";
-  return <El className="wordmark" id={id} href={href || undefined}><MagpieMark /><span>Last Comp</span></El>;
+  return <El className="wordmark" id={id} href={href || undefined} aria-label="Last Comp">Last<i>Comp</i></El>;
 }
 
 /**
@@ -26,25 +26,29 @@ export function Wordmark({ href = "/", id }) {
  * Plenty of cards have no picture (nothing at all for Japanese sets), so the
  * stand-in is an ordinary state and holds the same box. A URL that fails to
  * load falls back to it too: the images come from a third party.
+ *
+ * `big` asks for the larger scan, for the one card a page is about. If that
+ * one won't load it tries the small picture before giving up.
  */
-export function CardArt({ src, alt, className = "" }) {
-  const [failed, setFailed] = useState(false);
+export function CardArt({ src, alt, className = "", big = false }) {
+  const large = big && src ? src.replace(/\/low\.webp$/i, "/high.webp") : src;
+  const [failed, setFailed] = useState(0);
+  const url = failed === 0 ? large : failed === 1 && large !== src ? src : null;
   return (
     <span className={`art ${className}`}>
-      {src && !failed ? (
+      {url ? (
         // eslint-disable-next-line @next/next/no-img-element
-        <img src={src} alt={alt ? `${alt} card` : ""} loading="lazy" decoding="async" onError={() => setFailed(true)} />
+        <img src={url} alt={alt ? `${alt} card` : ""} loading={big ? "eager" : "lazy"} decoding="async" onError={() => setFailed((n) => n + 1)} />
       ) : (
         <svg viewBox="0 0 63 88" aria-hidden="true">
-          <rect width="63" height="88" fill="#2E62C9" /><rect x="5" y="5" width="53" height="78" rx="4" fill="#D9E6FF" />
-          <g transform="translate(14 28) scale(.84)"><MagpieMark /></g>
+          <rect width="63" height="88" fill={INK} /><g transform="translate(7.5 20) scale(.75)"><Mark /></g>
         </svg>
       )}
     </span>
   );
 }
 
-/** The way back, above a card or a set. The mark is in the bar over it. */
+/** The way back, above a card or a set. The name is in the bar over it. */
 export function Crumb({ back = "/", label, scope = null }) {
   return (
     <div className="crumb">
@@ -77,7 +81,7 @@ export function SearchProgress({ stage = "resolving", days = DEFAULT_SOLD_WINDOW
 
   return (
     <div className="progress" role="status" aria-live="polite">
-      <MaggieSays>{stepFor(stage, days, elapsed)}</MaggieSays>
+      <Note>{stepFor(stage, days, elapsed)}</Note>
       <span className="pbar" aria-hidden="true"><span className="pfill" /></span>
     </div>
   );

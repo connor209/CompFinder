@@ -1,7 +1,7 @@
 import { ImageResponse } from "next/og";
 import { SPLASH, frame } from "@/lib/splash-frame";
-import { grandstander, ogFonts } from "@/lib/og";
-import { Lockup } from "../Maggie";
+import { OG_FACE, ogFonts } from "@/lib/og";
+import { Lockup } from "../Brand";
 
 /**
  * Frame one of the splash, as a PNG.
@@ -27,10 +27,10 @@ export async function GET(request) {
   const height = clamp(params.get("h"), 120, 2732, 844);
   return new ImageResponse(
     (
-      <div style={{ width: "100%", height: "100%", display: "flex", alignItems: "center", justifyContent: "center", background: SPLASH.ground, fontFamily: "Grandstander" }}>
+      <div style={{ width: "100%", height: "100%", display: "flex", alignItems: "center", justifyContent: "center", background: SPLASH.ground, fontFamily: OG_FACE }}>
         <Lockup size={frame(width).fontSize} />
       </div>
     ),
-    { width, height, ...ogFonts(await grandstander()) }
+    { width, height, ...(await ogFonts()) }
   );
 }

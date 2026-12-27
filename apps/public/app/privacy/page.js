@@ -1,4 +1,4 @@
-import { PageHead } from "../Maggie";
+import { PageHead } from "../Brand";
 
 /**
  * Privacy and affiliate disclosure.
@@ -62,7 +62,7 @@ export default function PrivacyPage() {
         <ul className="body">
           <li>
             <b>The cards you&rsquo;ve looked at.</b> The last few are kept in your own browser so the
-            &ldquo;Recent&rdquo; button on the search screen has something to show. They are never sent to us and we
+            search box can offer them again. They are never sent to us and we
             have no way to read them &mdash; clearing them, or your browser data, removes them for good.
           </li>
           <li>

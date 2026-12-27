@@ -8,7 +8,7 @@ import { settingsForCard } from "./settings.js";
 import { priceCard } from "./price.js";
 import { assessLiquidity } from "./liquidity.js";
 import { assessConfidence } from "./confidence.js";
-import { groupExclusions } from "./exclusions.js";
+import { groupExclusions, shortLabel } from "./exclusions.js";
 import { conditionBands } from "./condition.js";
 import { variantsPresent } from "./variants.js";
 import { caveatsFor } from "./caveats.js";
@@ -405,6 +405,12 @@ export function derive(card, searchText, soldRes, liveRes, windowDays = DEFAULT_
     liquidity,
     confidence,
     exclusions: groupExclusions((rec && rec.excluded) || []),
+    // The same sales, dated, for the crosses under the chart.
+    leftOut: ((rec && rec.excluded) || []).map((c) => ({
+      pence: c.totalPence ?? c.itemPricePence,
+      t: c._source && c._source.endedAt ? new Date(c._source.endedAt).getTime() : 0,
+      why: shortLabel(c.exclusionReason)
+    })).filter((x) => x.t),
     excludedCount: rec ? (rec.excluded || []).length : 0,
     viaName: priced.viaName,
     lo: priced.lo,

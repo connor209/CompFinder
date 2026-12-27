@@ -27,8 +27,9 @@ export const CHANGELOG = [
   {
     date: "2026-12-26",
     changes: [
-      "Last Comp has a new look, and a magpie called Maggie. The old site was dark, small and hard going; this one has bigger words, bigger buttons and plainer English.",
-      "Card pages come with a receipt. It lists the latest sales, what we left out and why, and the price they add up to. The big number is now what a card usually sells for. It used to be the cheapest one on sale, which has moved to the button.",
+      "Last Comp has a new look: black and white, so the only colour on the page is the cards. The old site was dark, small and hard going; this one has bigger words, bigger buttons and plainer English.",
+      "Card pages show every sale as a dot on a chart, with the ones we left out as crosses underneath and the reasons beside them. The big number is now what a card usually sells for. It used to be the cheapest one on sale, which has moved to the button.",
+      "The front page is a chart made of cards. The further right one sits, the more it went up this week, and the higher it sits, the more it costs.",
       "There's a Market section. It shows which Pokémon cards rose and fell over the last week and month, split into vintage, mid-era and modern, plus sleepers that have climbed quietly for three months, and every artist's cards. The figures come from Cardmarket's European averages and are rebuilt every morning.",
       "We leave out price spikes the rest of the data doesn't support, and show you those too. Averages for cheap cards swing wildly on one odd sale, so a card only makes a list if its trend, its newest sales and the copies on sale agree. The ones that failed are at the bottom of the Market page with the reason.",
       "You can keep a wishlist and a collection, with no account. Set the price you'd pay for a card, or add what you own and what it cost. Both lists stay on your own device, so save a copy of your collection now and then.",

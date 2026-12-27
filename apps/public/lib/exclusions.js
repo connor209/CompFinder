@@ -37,6 +37,16 @@ export const EXCLUSION_LABELS = {
   damaged: "Described as damaged or fake"
 };
 
+/** The same reasons in a word or two, for the crosses under the chart. */
+const SHORT = {
+  nameMismatch: "Other card", variantMismatch: "Other printing", graded: "Slab", rawCopy: "Raw copy", otherGrade: "Other grade",
+  multiCardLot: "Bundle", bundle: "Bundle", pickYourOwn: "Pick-list", notACard: "Not a card", proxy: "Fake", nonUkLocation: "Overseas",
+  foreignPrint: "Not English", setMismatch: "Other set", catalogMismatch: "Other item", catalogSignal: "Other item",
+  promoVariant: "Promo", plainPrinting: "Unstamped", priceOutlier: "Far too dear", priceOutlierLow: "Far too cheap",
+  postageOutlier: "Odd postage", damaged: "Damaged"
+};
+export const shortLabel = (reason) => SHORT[reason] || "Left out";
+
 export function labelFor(reason) {
   return EXCLUSION_LABELS[reason] || reason;
 }

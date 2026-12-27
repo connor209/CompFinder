@@ -1,7 +1,7 @@
 import { cachedAllSets } from "./cached-sets";
 import { hubView } from "@/lib/card-page";
 import { CardArt } from "../ui";
-import { PageHead } from "../Maggie";
+import { PageHead } from "../Brand";
 // gbp from lib/money, NOT from ui: ui.js is "use client", so calling one of
 // its exports on the server throws at request time. This page did exactly
 // that, and only once the cards had prices to format.
@@ -95,26 +95,21 @@ export default async function SetsPage() {
       </PageHead>
       <div className="sheet"><div className="screen">
 
-        <div className="setgrid">
+        <div className="gallery">
           {sets.map((s) => (
-            <a className="setcard" href={`/set/${s.slug}`} key={s.slug}>
+            <a className="shelf" href={`/set/${s.slug}`} key={s.slug}>
               {/* The set's dearest card stands for it. Free: the image URL is
                   already on the catalogue row loadAllSets read. */}
-              <CardArt src={s.top ? s.top.image : null} alt={s.top ? s.top.name : s.name} className="xs" />
-              <span className="setmeta">
-                <span className="setname">{s.name}</span>
-                <span className="setnum">
-                  {s.cards} {s.cards === 1 ? "card" : "cards"}
-                  {s.priced < s.cards ? ` · ${s.priced} priced` : ""}
-                </span>
-                <span className="setprice">{totalGbp(s.totalPence)}</span>
-                {/* What the figure IS, on every row. A total with no label is
-                    the kind of number people quote back at you as the price of
-                    one card. */}
-                <span className="setnum">
-                  {s.top ? `together · top ${s.top.name} ${gbp(s.top.pence)}` : "prices coming"}
-                </span>
+              <span className="stand"><CardArt src={s.top ? s.top.image : null} alt={s.top ? s.top.name : s.name} /></span>
+              <b>{s.name}</b>
+              {s.totalPence != null && <b className="amount">{totalGbp(s.totalPence)}</b>}
+              {/* What the figure IS, on every one. A total with no label is the
+                  kind of number people quote back at you as one card's price. */}
+              <span>
+                {s.totalPence == null ? "Prices coming" : `for ${s.priced} ${s.priced === 1 ? "card" : "cards together"}`}
+                {s.priced < s.cards && s.totalPence != null ? ` of ${s.cards}` : ""}
               </span>
+              {s.top && <span>Dearest: {s.top.name}, {gbp(s.top.pence)}</span>}
             </a>
           ))}
         </div>

@@ -70,6 +70,12 @@ function board(cards, win, dir) {
     .map((c) => entry(c, c.moves[win].pct, c.was[win]));
 }
 
+/** The dearest cards whose week we believe, moving or not: the steady ones fill in the front page's chart. */
+function dearest(cards) {
+  return spread(cards.filter((c) => c.image && c.moves.week?.ok).sort((a, b) => b.eur - a.eur))
+    .map((c) => entry(c, c.moves.week.pct, c.was.week));
+}
+
 /**
  * Sleepers: cards that have climbed at every step for three months without
  * ever being loud enough to make a movers board.
@@ -154,7 +160,7 @@ export function buildMarket({ rows, latest, past, series, dates, windows, asOf, 
   const boards = {};
   for (const lane of ["all", ...Object.keys(LANES)]) {
     const mine = lane === "all" ? cards : cards.filter((c) => c.lane === lane);
-    boards[lane] = {};
+    boards[lane] = { dear: dearest(mine) };
     for (const win of ["week", "month"]) boards[lane][win] = { up: board(mine, win, 1), down: board(mine, win, -1) };
   }
 

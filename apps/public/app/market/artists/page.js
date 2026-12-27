@@ -3,7 +3,7 @@ import { snapshot } from "../cached";
 import { Basis, MarketTabs, NotYet, Pct } from "../parts";
 import { CardArt } from "../../ui";
 import { money } from "@/lib/market/format";
-import { PageHead } from "../../Maggie";
+import { PageHead } from "../../Brand";
 
 export const revalidate = 600;
 const title = "Pokémon card artists, by what their cards are worth";
@@ -17,13 +17,13 @@ export default async function ArtistsPage() {
       <PageHead title="Artists">{s.artists.length} illustrators with eight or more English cards worth over about £3. The move is their typical card over 30 days.</PageHead>
       <div className="sheet"><div className="screen">
       <MarketTabs on="/market/artists" />
-      <div className="artistgrid">
+      <div className="gallery">
         {s.artists.map((a) => (
-          <Link className="panel artist" key={a.slug} href={`/artist/${a.slug}`}>
-            <span className="fan">{a.top.slice(0, 3).map((c) => <CardArt key={c.id} src={c.image} alt={c.name} className="xs" />)}</span>
+          <Link className="shelf" key={a.slug} href={`/artist/${a.slug}`}>
+            <span className="stand fan">{a.top.slice(0, 3).map((c) => <CardArt key={c.id} src={c.image} alt={c.name} />)}</span>
             <b>{a.name}</b>
-            <span className="micro">{a.cards} cards · {money(a.totalPence)} together</span>
-            <span><Pct value={a.month} /></span>
+            <span>{a.cards} cards, {money(a.totalPence)} together</span>
+            <span><Pct value={a.month} /> in 30 days</span>
           </Link>
         ))}
       </div>

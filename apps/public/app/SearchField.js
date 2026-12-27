@@ -6,7 +6,14 @@ import { queryForCard } from "@/lib/card-query";
 import { carryGrade } from "@/lib/grade-ask";
 import { remember } from "@/lib/card-handoff";
 import { readRecent, clearRecent } from "@/lib/recent-searches";
-import { gbp } from "./ui";
+
+// Examples to tap. No prices on them: these once carried hand-typed figures,
+// and "Umbreon VMAX £412" was still up when the card was selling for £1,400.
+const SEEDS = [
+  { name: "Umbreon VMAX", q: "Umbreon VMAX 215 Evolving Skies" },
+  { name: "Charizard ex", q: "Charizard ex 223 Obsidian Flames" },
+  { name: "Magikarp", q: "Magikarp 203 Paldea Evolved" }
+];
 
 /**
  * One field, and the whole of screen one's job: get a name and a number out of
@@ -17,14 +24,13 @@ import { gbp } from "./ui";
  * can't diverge. Picking a suggestion navigates to that exact card; typing
  * free text hands the string to the resolver and lets it ask.
  */
-export default function SearchField({ seeds = [] }) {
+export default function SearchField({ home = false }) {
   const router = useRouter();
   const [q, setQ] = useState("");
   const [sugs, setSugs] = useState([]);
   const [open, setOpen] = useState(false);
   const [active, setActive] = useState(-1);
   const [recent, setRecent] = useState([]);
-  const [showRecent, setShowRecent] = useState(false);
   const box = useRef(null);
   const timer = useRef(null);
 
@@ -78,7 +84,7 @@ export default function SearchField({ seeds = [] }) {
     setQ(value);
     setActive(-1);
     clearTimeout(timer.current);
-    if (value.trim().length < 2) { setSugs([]); setOpen(false); return; }
+    if (value.trim().length < 2) { setSugs([]); return; }
     timer.current = setTimeout(async () => {
       try {
         const res = await fetch(`/api/suggest?q=${encodeURIComponent(value.trim())}`).then((r) => r.json());
@@ -104,13 +110,6 @@ export default function SearchField({ seeds = [] }) {
     }
   }
 
-  // The chips are the seeded examples, always. They used to be replaced by
-  // the visitor's own recents — but nothing ever wrote that list, so no
-  // visitor saw it, and now that there IS a history it has a control of its
-  // own. Two rows saying the same thing would be noise, and a first-time
-  // visitor still needs something to tap.
-  const chips = seeds;
-
   return (
     <>
       <div className="searchwrap" ref={box}>
@@ -119,14 +118,26 @@ export default function SearchField({ seeds = [] }) {
             value={q}
             onChange={(e) => onType(e.target.value)}
             onKeyDown={onKeyDown}
-            onFocus={() => sugs.length && setOpen(true)}
-            placeholder="Umbreon 215"
+            onFocus={() => { setRecent(readRecent()); setOpen(true); }}
+            placeholder="Which card?"
             aria-label="Search for a card by name and number"
             autoComplete="off"
             enterKeyHint="search"
           />
-          <button type="button" className="go" onClick={() => go(q)}>Check it</button>
+          <button type="button" className="go" onClick={() => go(q)}>{home ? <>What&rsquo;s it worth?</> : "Search"}</button>
         </div>
+        {/* An empty box offers the cards you looked at last. */}
+        {open && q.trim().length < 2 && recent.length > 0 && (
+          <div className="sugs">
+            <p className="sugs-h">You looked at <button type="button" className="link" onClick={() => setRecent(clearRecent())}>Clear</button></p>
+            {recent.map((r) => (
+              <button key={r.q} type="button" onClick={() => goToRecent(r)}>
+                <span className="nm">{r.name}</span>
+                <span className="mt">{[r.number, r.set].filter(Boolean).join(" · ")}</span>
+              </button>
+            ))}
+          </div>
+        )}
         {open && sugs.length > 0 && (
           <div className="sugs" role="listbox">
             {sugs.map((c, i) => (
@@ -145,45 +156,11 @@ export default function SearchField({ seeds = [] }) {
         )}
       </div>
 
-      {recent.length > 0 && (
-        <div className="recentrow">
-          <button
-            type="button"
-            className="pill"
-            data-on={showRecent}
-            aria-expanded={showRecent}
-            onClick={() => setShowRecent((v) => !v)}
-          >
-            <b>Recent</b>
-            <span>{recent.length}</span>
-          </button>
-          {showRecent && (
-            <button type="button" className="link" onClick={() => { setRecent(clearRecent()); setShowRecent(false); }}>
-              Clear
-            </button>
-          )}
-        </div>
-      )}
-
-      {/* Inline rather than a dropdown over the page: on a phone an overlay
-          anchored to the field can open off the bottom of the screen, and
-          there is nothing underneath here worth covering. */}
-      {showRecent && recent.length > 0 && (
-        <div className="sugs inline">
-          {recent.map((r) => (
-            <button key={r.q} type="button" onClick={() => goToRecent(r)}>
-              <span className="nm">{r.name}</span>
-              <span className="mt">{[r.number, r.set].filter(Boolean).join(" · ")}</span>
-            </button>
-          ))}
-        </div>
-      )}
-
-      {chips.length > 0 && (
-        <div className="tries">
-          <span>Or try</span>
-          {chips.map((c) => <button key={c.q} type="button" className="pill" onClick={() => go(c.q)}><b>{c.name}</b></button>)}
-        </div>
+      {home && (
+        <p className="tries">
+          Real eBay UK sold prices, junk left out. Try{" "}
+          {SEEDS.map((c, i) => <span key={c.q}>{i > 0 && (i === SEEDS.length - 1 ? " or " : ", ")}<button type="button" className="link" onClick={() => go(c.q)}>{c.name}</button></span>)}.
+        </p>
       )}
     </>
   );

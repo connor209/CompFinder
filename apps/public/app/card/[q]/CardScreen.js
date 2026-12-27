@@ -14,14 +14,15 @@ import { carryGrade } from "@/lib/grade-ask";
 import { remember as rememberHandoff } from "@/lib/card-handoff";
 import { SOLD_WINDOWS, cardHref } from "@/lib/windows";
 import { VARIANTS, variantQueryTerms } from "@/lib/variants";
-import TrendChart from "../../TrendChart";
 import { CardArt, Crumb, SearchProgress, gbp } from "../../ui";
 import ShareButton from "../../ShareButton";
 import KeepButtons from "../../KeepButtons";
 import GuidePanel from "./GuidePanel";
-import { MaggieSays, PageHead } from "../../Maggie";
+import SalesChart from "./SalesChart";
+import { Note, PageHead } from "../../Brand";
+import { Pct } from "../../Pct";
 import { money } from "@/lib/market/format";
-import { mostPaid, receipt, soldMove } from "@/lib/receipt";
+import { mostPaid, soldMove } from "@/lib/sold-stats";
 
 function when(iso) {
   const d = new Date(iso);
@@ -83,7 +84,7 @@ export default function CardScreen({ query, days, initial = null, set = null, si
         <Crumb label={query} />
         <PageHead title={state.needsChallenge ? "Still there?" : "No luck"} />
         <div className="sheet narrow"><div className="screen">
-          <MaggieSays>{state.error}</MaggieSays>
+          <Note>{state.error}</Note>
           <p className="keep" style={{ marginTop: 22 }}>
             <button type="button" className="btn" onClick={state.retry}>Try again</button>
             <Link className="btn ghost" href="/">Try another card</Link>
@@ -114,10 +115,6 @@ function WhichOne({ query, candidates, fuzzy }) {
   const count = candidates.length;
   const spelled = ["", "One", "Two", "Three", "Four", "Five", "Six"][count] || String(count);
 
-  // The first two get the full treatment; the long tail is a compact row, so a
-  // six-way collision doesn't become six identical squares to read through.
-  const big = candidates.slice(0, 2);
-  const rest = candidates.slice(2);
   // carryGrade: the visitor may have typed a grade into the search that led
   // here, and picking which printing they meant is not withdrawing that
   // question. The handoff saves the pick a second resolve, same as the
@@ -138,36 +135,18 @@ function WhichOne({ query, candidates, fuzzy }) {
             : <>{spelled} sets print a {number}. Tap the one that matches your card&rsquo;s set symbol.</>}
       </PageHead>
       <div className="sheet"><div className="screen">
-        <div className="picks">
-          {big.map((c, i) => (
-            <button key={c.id} type="button" className="pick" data-best={i === 0} onClick={() => go(c)}>
-              <CardArt src={c.image} alt={c.name} />
-              <span className="meta">
-                <span className="set">{c.set}</span>
-                <span className="num">
-                  {[c.number, c.rarity].filter(Boolean).join(" · ")}
-                </span>
-                {c.language && c.language !== "English"
-                  ? <span className="num" style={{ fontWeight: 700 }}>{c.language} print</span>
-                  : null}
-              </span>
-            </button>
-          ))}
-          {rest.map((c) => (
-            <button key={c.id} type="button" className="pick compact" onClick={() => go(c)}>
-              <CardArt src={c.image} alt={c.name} className="xs" />
-              <span className="meta">
-                <span className="set">{c.set}</span>
-                <span className="num">
-                  {[c.number, c.rarity, c.language !== "English" ? c.language : null]
-                    .filter(Boolean).join(" · ")}
-                </span>
-              </span>
+        <div className="gallery">
+          {candidates.map((c) => (
+            <button key={c.id} type="button" className="shelf" onClick={() => go(c)}>
+              <span className="stand"><CardArt src={c.image} alt={c.name} /></span>
+              <b>{c.name}</b>
+              <span>{[c.set, c.number].filter(Boolean).join(" ")}</span>
+              <span>{[c.rarity, c.language && c.language !== "English" ? `${c.language} print` : null].filter(Boolean).join(", ")}</span>
             </button>
           ))}
         </div>
 
-        <p className="micro" style={{ margin: "18px 0 0" }}>
+        <p className="micro" style={{ margin: "26px 0 0" }}>
           Still stuck? Check the tiny number in the bottom corner of the card. That&rsquo;s the one we want.
         </p>
       </div></div>
@@ -217,34 +196,24 @@ function Answer({ query, card, d, set = null, siblings = [], pending, days, setD
   const move = days >= 90 ? soldMove(d.sales) : null;
   const name = [card.name, card.number].filter(Boolean).join(" ");
 
+  const paid = mostPaid(d.sales);
+  // Raw copies by condition, then slabs: one strip, because "what if mine is
+  // played, or graded?" is one question. None of the slabs feed the price above.
+  const kinds = [
+    ...(d.bands ? [
+      { label: "Near mint", pence: d.bands.nmPence, n: d.bands.nmCount },
+      { label: "Played", pence: d.bands.playedPence, n: d.bands.playedCount }
+    ] : []),
+    ...d.graded.map((g) => ({ label: g.label, pence: g.medianPence, n: g.count }))
+  ].slice(0, 8);
+  const listedSales = d.sales.slice(0, 6);
+
   return (
-    <main className="cardpage">
-      <Crumb label="Look up another card" scope={`UK, ${days} days`} />
-      <header className="cardhead">
-        <CardArt src={card.image} alt={card.name} className="lg" />
-        <div>
-          <h1>{card.name}</h1>
-          <p>
-            {set ? <a href={`/set/${set.slug}`}>{set.name}</a> : card.set}
-            {card.number ? <>{set || card.set ? <br /> : null}{card.number}</> : null}
-            {card.rarity ? <>, {card.rarity}</> : null}
-          </p>
-        </div>
-      </header>
+    <main className="cardpage"><div className="screen">
+      <div className="cd-left">
+        <div className="cd-pic"><CardArt src={card.image} alt={card.name} className="lg" big /></div>
 
-      <div className="sheet"><div className="screen cardcols">
-        <div>
-          <MaggieSays>{maggieLine(d, days)}</MaggieSays>
-
-          {d.marketPence != null && <div className="price">
-            <span className="eyebrow">{d.subjectGrade ? "This slab usually sells for" : "Usually sells for"}</span>
-            <span className="figure">{gbp(d.marketPence)}</span>
-            <p>From {d.used} sale{d.used === 1 ? "" : "s"} in the last {days} days</p>
-            {d.restPence != null && d.marketUsed > 0 && (
-              <p className="rest">UK {gbp(d.ukPence)}, rest of the market {gbp(d.restPence)}{premiumLine(d.ukPence, d.restPence)}</p>
-            )}
-          </div>}
-
+        <div className="cd-buy">
           {cheapest && cheapest.url ? (
             <a className="cta" href={epnLink(cheapest.url, { customId: tag("buy-hero") })}
                target="_blank" rel={relFor(cheapest.url, "noopener noreferrer")}>
@@ -268,47 +237,10 @@ function Answer({ query, card, d, set = null, siblings = [], pending, days, setD
             Affiliate link: we get a small cut if you buy. It never changes the price or which listing we show first.
           </p>
           <KeepButtons card={{ ...card, q: card.q || query }} />
-
-          {d.caveats.length > 0 && (
-            <div className="caveats">
-              {d.caveats.map((c, i) => <p className="caveat" data-tone={c.tone} key={i}>{c.text}</p>)}
-            </div>
-          )}
-
-          <Receipt d={d} move={move} days={days} workings={workings}>
-            <ShareButton
-              payload={sharePayload}
-              filename={`lastcomp-${name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "") || "card"}.png`}
-            />
-          </Receipt>
         </div>
 
-        <div>
-          {d.sales.length >= 2 && (
-            <section className="panel">
-              <h2>The last {days} days</h2>
-              <TrendChart
-                sales={d.sales.filter((s) => s.t).map((s) => ({ t: s.t, v: s.pence }))}
-                medianPence={d.marketPence}
-                windowDays={days}
-              />
-            </section>
-          )}
-
-          <div className="pair panel">
-            <div className="tile tint4">
-              <span className="eyebrow">How sure are we?</span>
-              <span className="big">{d.confidence.tier}</span>
-              <p>{d.confidence.prose}</p>
-            </div>
-            <div className="tile tint3">
-              <span className="eyebrow">Does it sell?</span>
-              <span className="big">{d.liquidity.label}</span>
-              {!rateLine(d.liquidity).startsWith(d.liquidity.label) && <p>{rateLine(d.liquidity)}</p>}
-            </div>
-          </div>
-
-          <section className="panel">
+        <div className="cd-side">
+          <section>
             <h2>Being offered one?</h2>
             <div className="askrow">
               <label className="askbox">£
@@ -322,42 +254,136 @@ function Answer({ query, card, d, set = null, siblings = [], pending, days, setD
               </label>
               <span className="verdict" data-tone={verdict ? verdict.tone : undefined} aria-live="polite">{verdict ? verdict.call : ""}</span>
             </div>
-            <p className="body" style={{ marginTop: 12 }}>
+            <p className="micro">
               {askPence
                 ? <>{onlineLine(askPence, cheapest)} {verdict ? verdict.notes[0] : null}</>
                 : <>Type what they&rsquo;re asking and we&rsquo;ll tell you how it compares.</>}
             </p>
           </section>
+          <Grading d={d} />
+          {d.marketPence != null && (
+            <section>
+              <h2>Send the price to someone</h2>
+              <ShareButton
+                payload={sharePayload}
+                filename={`lastcomp-${name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "") || "card"}.png`}
+              />
+            </section>
+          )}
+        </div>
+      </div>
 
-          {d.bands && (
-            <section className="panel">
-              <h2>Condition matters on this one</h2>
-              <div className="bands">
-                <div className="tile tint2">
-                  <span className="eyebrow">Near mint</span>
-                  <span className="figure sm">{gbp(d.bands.nmPence)}</span>
-                  <span className="bandn">{d.bands.nmCount} sale{d.bands.nmCount === 1 ? "" : "s"}</span>
-                </div>
-                <div className="tile tint1">
-                  <span className="eyebrow">Played</span>
-                  <span className="figure sm">{gbp(d.bands.playedPence)}</span>
-                  <span className="bandn">{d.bands.playedCount} sale{d.bands.playedCount === 1 ? "" : "s"}</span>
-                </div>
+      <div className="cd-right">
+        <header className="cd-head">
+          <h1>{card.name}</h1>
+          <p>
+            {[set ? <a key="set" href={`/set/${set.slug}`}>{set.name}</a> : card.set, card.number, card.rarity]
+              .filter(Boolean).map((part, i) => <span key={i}>{i > 0 && ", "}{part}</span>)}
+          </p>
+        </header>
+
+        <section className="cd-price">
+          <span className="seg">
+            {SOLD_WINDOWS.map((w) => <button key={w} type="button" aria-pressed={w === days} onClick={() => setDays(w)}>{w} days</button>)}
+          </span>
+          {d.marketPence != null ? (
+            <div className="price">
+              <div>
+                <p className="price-l">{d.subjectGrade ? "This slab usually sells for" : "Usually sells for"}</p>
+                <b className="block">{gbp(d.marketPence)}</b>
+              </div>
+              <div className="price-r">
+                {move && Math.abs(move.pct) >= 0.01 && <p><Pct value={move.pct} /> in 30 days, from {money(move.was)}</p>}
+                <p><b>{d.used}</b> sale{d.used === 1 ? "" : "s"} counted{d.excludedCount > 0 && <>, <b>{d.excludedCount}</b> left out</>}</p>
+                {paid && <p>Most people paid <b>{money(paid.lo)} to {money(paid.hi)}</b></p>}
+                {d.restPence != null && d.marketUsed > 0 && (
+                  <p>UK <b>{gbp(d.ukPence)}</b>, rest of the market <b>{gbp(d.restPence)}</b>{premiumLine(d.ukPence, d.restPence)}</p>
+                )}
+              </div>
+            </div>
+          ) : (
+            <p className="says">We couldn&rsquo;t find enough good sales in the last {days} days to put a price on this one.</p>
+          )}
+          {d.caveats.map((c, i) => <p className="caveat" data-tone={c.tone} key={i}>{c.text}</p>)}
+          <SalesChart sales={d.sales} leftOut={d.leftOut} windowDays={days} />
+        </section>
+
+        <div className="cd-rest">
+          {kinds.length > 0 && (
+            <section className="kinds-w">
+              <div className="kinds">
+                {kinds.map((k) => <div key={k.label}><span>{k.label}</span><b>{gbp(k.pence)}</b><span>{k.n} sale{k.n === 1 ? "" : "s"}</span></div>)}
               </div>
               <p className="micro">
-                Only sellers who stated a condition. On this card that is a{" "}
-                {Math.round((d.bands.nmPence / d.bands.playedPence - 1) * 100)}% difference,
-                so which one you are holding matters more than the headline.
+                {d.bands && <>Condition only counts sellers who stated one. </>}
+                {d.graded.length > 0 && !d.subjectGrade && "Slabs are a different market, and none of them are in the price above."}
               </p>
             </section>
           )}
 
+          <div className="counted">
+            <section>
+              <h2>The sales we counted</h2>
+              {listedSales.length === 0 && <p className="body">None in the last {days} days.</p>}
+              {listedSales.map((x, i) => (
+                <div className="ln" key={x.url || i}><span className="when">{(x.endedAt && when(x.endedAt)) || "Sold"}</span><span className="title">{x.title}</span><b>{gbp(x.pence)}</b></div>
+              ))}
+              <p style={{ marginTop: 14 }}><a className="link" href={workings}>{d.sales.length > listedSales.length ? `See all ${d.sales.length}` : "See the workings"}, and what you&rsquo;d keep if you sold it</a></p>
+            </section>
+            {d.excludedCount > 0 && (
+              <section>
+                <h2>And the ones we didn&rsquo;t</h2>
+                {d.exclusions.map((x) => <div className="ln" key={x.reason}><span>{x.reason}</span><b>{x.n}</b></div>)}
+              </section>
+            )}
+          </div>
+
+          <div className="counted even">
+            <section>
+              <h2>How sure are we? <em>{d.confidence.tier}</em></h2>
+              <p className="body">{d.confidence.prose}</p>
+            </section>
+            <section>
+              <h2>Does it sell? <em>{d.liquidity.label}</em></h2>
+              {!rateLine(d.liquidity).startsWith(d.liquidity.label) && <p className="body">{rateLine(d.liquidity)}.</p>}
+            </section>
+          </div>
+
+          {d.listings.length > 0 && (
+            <section>
+              <h2>Cheapest for sale now</h2>
+              {/* Said out loud rather than quietly dropped: a count that shrinks
+                  with no explanation reads as having found less than we did. */}
+              {d.suppressedListings > 0 && (
+                <p className="body" style={{ marginTop: 8 }}>
+                  We&rsquo;ve hidden {d.suppressedListings} cheaper {d.suppressedListings === 1 ? "listing" : "listings"}
+                  {d.listingFloorPence ? <> under {gbp(d.listingFloorPence)}</> : null}. That is too far below what this
+                  card sells for to be the same card. Fakes and wrong printings collect at the bottom of the list.
+                </p>
+              )}
+              {d.listings.slice(0, 4).map((l, i) => (
+                <a key={l.url || i} className="ln" href={epnLink(l.url, { customId: tag("buy-row") })}
+                   target="_blank" rel={relFor(l.url, "noopener noreferrer")}>
+                  <span className="title">{l.title}</span>
+                  {l.condition && <span className="when wide">{l.condition}</span>}
+                  <b>{gbp(l.totalPence)}</b>
+                </a>
+              ))}
+              <p style={{ marginTop: 14 }}><a className="link" href={searchUrl} target="_blank"
+                 rel={relFor("https://www.ebay.co.uk/", "noopener noreferrer")}>
+                {d.listings.length === 1 ? "See it on eBay" : `See all ${d.listings.length} on eBay`}
+              </a></p>
+            </section>
+          )}
+
+          {card.id && <GuidePanel id={card.id} />}
+
           {/* variantsPresent returns a COUNT MAP, not a list. Reading .length
               off it silently hid this control on the first attempt. */}
           {Object.keys(d.variantsHere).length > 0 && (
-            <section className="panel">
+            <section>
               <h2>Which printing is yours?</h2>
-              <div className="pills" style={{ marginTop: 14 }}>
+              <div className="pills">
                 {VARIANTS.filter((v) => v.key === "any" || d.variantsHere[v.key]).map((v) => {
                   // A variant is just a different search, so it gets its own URL
                   // rather than being a control that mutates this one.
@@ -376,74 +402,12 @@ function Answer({ query, card, d, set = null, siblings = [], pending, days, setD
             </section>
           )}
 
-          {d.graded.length > 0 && (
-            <section className="panel">
-              <h2>If yours were graded</h2>
-              <div className="rows">
-                {d.graded.slice(0, 6).map((g) => (
-                  <div className="row three" key={g.key}>
-                    <span>{g.label}</span>
-                    <span className="rowprice">{gbp(g.medianPence)}</span>
-                    <span className="n">{g.count} sale{g.count === 1 ? "" : "s"}</span>
-                  </div>
-                ))}
-              </div>
-              <p className="micro">Slabs are a different market, and none of these are in the price above.</p>
-            </section>
-          )}
-
-          {card.id && <GuidePanel id={card.id} />}
-
-          {d.listings.length > 0 && (
-            <section className="panel">
-              <h2>Cheapest for sale now</h2>
-              {/* Said out loud rather than quietly dropped: a count that shrinks
-                  with no explanation reads as having found less than we did. */}
-              {d.suppressedListings > 0 && (
-                <p className="body" style={{ marginTop: 8 }}>
-                  We&rsquo;ve hidden {d.suppressedListings} cheaper {d.suppressedListings === 1 ? "listing" : "listings"}
-                  {d.listingFloorPence ? <> under {gbp(d.listingFloorPence)}</> : null}. That is too far below what this
-                  card sells for to be the same card. Fakes and wrong printings collect at the bottom of the list.
-                </p>
-              )}
-              <div className="rows">
-                {d.listings.slice(0, 4).map((l, i) => (
-                  <a key={l.url || i} className="row" href={epnLink(l.url, { customId: tag("buy-row") })}
-                     target="_blank" rel={relFor(l.url, "noopener noreferrer")}>
-                    <span className="title">{l.title}</span>
-                    <span className="rowprice">{gbp(l.totalPence)}</span>
-                    {l.condition && <span className="note">{l.condition}</span>}
-                  </a>
-                ))}
-              </div>
-              <a className="link" href={searchUrl} target="_blank"
-                 rel={relFor("https://www.ebay.co.uk/", "noopener noreferrer")}>
-                {d.listings.length === 1 ? "See it on eBay" : `See all ${d.listings.length} on eBay`}
-              </a>
-            </section>
-          )}
-
-          <section className="panel">
-            <h2>How far back to look</h2>
-            <div className="pills" style={{ marginTop: 14 }}>
-              {SOLD_WINDOWS.map((w) => (
-                <button key={w} type="button" className="pill" data-on={w === days}
-                        onClick={() => setDays(w)}>
-                  <b>Last {w} days</b>
-                </button>
-              ))}
-            </div>
-            <p className="micro" style={{ marginTop: 10 }}>
-              Ninety days finds more sales. Thirty is more current on a card that&rsquo;s moving.
-            </p>
-          </section>
-
           {/* The internal linking. Rendered from the manifest, so it costs no
               query: the prices live on the set page, one click away. */}
           {set && siblings.length > 0 && (
-            <section className="panel">
+            <section>
               <h2>More from {set.name}</h2>
-              <div className="siblings">
+              <div className="pills">
                 {siblings.map((c) => (
                   <a className="pill" key={c.q} href={`/card/${encodeURIComponent(c.q)}`}>
                     <b>{c.name}</b><span>{c.number}</span>
@@ -454,55 +418,29 @@ function Answer({ query, card, d, set = null, siblings = [], pending, days, setD
             </section>
           )}
         </div>
-      </div></div>
-    </main>
+      </div>
+    </div></main>
   );
 }
 
-/** What Maggie says about this card. Every figure is counted off the sales. */
-function maggieLine(d, days) {
-  if (d.marketPence == null) return `I couldn't find enough good sales in the last ${days} days to put a price on this one.`;
-  const paid = mostPaid(d.sales);
-  if (paid) return `Most people paid between ${money(paid.lo)} and ${money(paid.hi)}.`;
-  if (d.used <= 1) return "Only one good sale lately, so treat this as a rough idea.";
-  return `Only ${d.used} good sales lately, so treat this as a rough idea.`;
-}
-
-const ZIG = `M0 0H350L${Array.from({ length: 35 }, (_, i) => `${345 - i * 10} 12L${340 - i * 10} 0`).join("L")}Z`;
-
-/** The till receipt: how the price was reached, on one bit of paper. */
-function Receipt({ d, move, days, workings, children }) {
-  if (d.marketPence == null || !d.sales.length) {
-    return d.excludedCount > 0 ? <p style={{ marginTop: 20 }}><a className="link" href={workings}>See the {d.excludedCount} sale{d.excludedCount === 1 ? "" : "s"} we left out</a></p> : null;
-  }
-  const r = receipt(d);
+/**
+ * What a slab of it goes for over a raw one. Only from two sales up at that
+ * grade, only for PSA (the one with sales on most cards), and never for a
+ * search that was already about a slab.
+ */
+function Grading({ d }) {
+  const raw = d.bands ? d.bands.nmPence : d.marketPence;
+  if (d.subjectGrade || raw == null) return null;
+  const rows = [10, 9].map((n) => d.graded.find((g) => g.company === "PSA" && Number(g.grade) === n && g.count >= 2)).filter(Boolean);
+  if (!rows.length) return null;
   return (
-    <section className="slip">
-      <div className="paper">
-        <h2>Your receipt</h2>
-        <p className="how">How we got to {gbp(d.marketPence)}</p>
-        {r.listed.map((x, i) => (
-          <div className="r" key={x.url || i}><span>{x.endedAt && when(x.endedAt) ? `Sold ${when(x.endedAt)}` : "Sold"}</span><span>{gbp(x.pence)}</span></div>
-        ))}
-        {r.more && <div className="r"><span>{r.more.n} more sale{r.more.n === 1 ? "" : "s"}</span><span>{r.more.lo === r.more.hi ? money(r.more.lo) : `${money(r.more.lo)} to ${money(r.more.hi)}`}</span></div>}
-        {d.excludedCount > 0 && (
-          <>
-            <hr />
-            {r.leftOut.map((x) => <div className="r" key={x.reason}><span>Left out: {x.reason}</span><span>{x.n}</span></div>)}
-            {r.leftOutOther > 0 && <div className="r"><span>Left out: other reasons</span><span>{r.leftOutOther}</span></div>}
-          </>
-        )}
-        <hr />
-        <div className="r tot"><span>Typical price</span><span>{gbp(d.marketPence)}</span></div>
-        {move && Math.abs(move.pct) >= 0.01 && (
-          <div className="r"><span>{move.pct > 0 ? "Up" : "Down"} {Math.abs(Math.round(move.pct * 100))}% lately, to {money(move.is)}</span><span>was {money(move.was)}</span></div>
-        )}
-      </div>
-      <svg className="zig" viewBox="0 0 350 12" preserveAspectRatio="none" aria-hidden="true"><path d={ZIG} fill="#fff" /></svg>
-      <div className="slipfoot">
-        <a className="link" href={workings}>See every sale</a>
-        {children}
-      </div>
+    <section>
+      <h2>Worth grading?</h2>
+      {rows.map((g) => {
+        const more = g.medianPence - raw;
+        return <div className="ln" key={g.key}><span>If it gets a {g.label}</span><b className="pct" data-tone={more > 0 ? "up" : "down"}>{money(Math.abs(more))} {more > 0 ? "more" : "less"}</b></div>;
+      })}
+      <p className="micro">Against {d.bands ? "a near mint raw copy" : "the price here"}, before the grading fee.</p>
     </section>
   );
 }

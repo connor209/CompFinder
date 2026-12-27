@@ -4,8 +4,8 @@ import { gradeAskFrom } from "@/lib/grade-ask";
 import { windowFromParam } from "@/lib/windows";
 import { serverCard } from "@/lib/card-page";
 import { priceCard } from "@/lib/price";
-import { OG as C, grandstander, ogFonts } from "@/lib/og";
-import { Lockup, MagpieMark } from "../../../Maggie";
+import { OG as C, OG_FACE, ogFonts } from "@/lib/og";
+import { INK, Lockup, Mark } from "../../../Brand";
 
 /**
  * The answer, as a PNG you can paste into a thread.
@@ -64,7 +64,7 @@ async function artDataUri(src) {
 
 /** The picture. Both methods reach the same one, from different data. */
 async function render(fields, artSrc) {
-  const [art, font] = await Promise.all([artDataUri(artSrc), grandstander()]);
+  const [art, font] = await Promise.all([artDataUri(artSrc), ogFonts()]);
   return { fields, art, font };
 }
 
@@ -223,41 +223,39 @@ async function settled(response, headers) {
 function image(fields, art, font, headers) {
   return new ImageResponse(
     (
-      <div style={{ width: W, height: H, display: "flex", flexDirection: "column", background: C.ground, color: C.ink, fontFamily: "Grandstander", padding: "38px 56px 34px" }}>
+      <div style={{ width: W, height: H, display: "flex", flexDirection: "column", background: C.ground, color: C.ink, fontFamily: OG_FACE, fontWeight: 600, padding: "38px 56px 32px" }}>
         {/* Brand first, because the crop that loses it is the reason this exists. */}
         <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between" }}>
-          <Lockup size={40} />
-          <div style={{ display: "flex", whiteSpace: "nowrap", fontSize: 25 }}>{fields.domain}</div>
+          <Lockup size={38} />
+          <div style={{ display: "flex", whiteSpace: "nowrap", fontSize: 24 }}>{fields.domain}</div>
         </div>
 
-        <div style={{ display: "flex", flex: 1, alignItems: "center", gap: 50 }}>
+        <div style={{ display: "flex", flex: 1, alignItems: "center", gap: 62, paddingLeft: 14 }}>
           {art ? (
-            <img src={art} width={286} height={399} style={{ borderRadius: 16, objectFit: "cover", transform: "rotate(-4deg)" }} />
+            <img src={art} width={280} height={391} style={{ borderRadius: 13, objectFit: "cover", transform: "rotate(-4deg)", boxShadow: "0 20px 34px -10px rgba(10,15,25,.5)" }} />
           ) : (
-            <div style={{ display: "flex", alignItems: "center", justifyContent: "center", width: 286, height: 399, borderRadius: 16, background: C.sky, border: `18px solid ${C.blue}`, transform: "rotate(-4deg)" }}>
-              <MagpieMark width={140} />
+            <div style={{ display: "flex", alignItems: "center", justifyContent: "center", width: 280, height: 391, borderRadius: 13, background: INK, transform: "rotate(-4deg)" }}>
+              <Mark width={170} />
             </div>
           )}
 
-          <div style={{ display: "flex", flexDirection: "column", flex: 1 }}>
-            <div style={{ display: "flex", fontSize: 50, lineHeight: 1.05 }}>{fields.name}</div>
-            <div style={{ display: "flex", fontSize: 25, marginTop: 4 }}>{fields.setLine}</div>
-            <div style={{ display: "flex", flexDirection: "column", background: C.sheet, borderRadius: 34, padding: "26px 34px 20px", marginTop: 20 }}>
-              <div style={{ display: "flex", fontSize: 26 }}>{fields.figureLabel}</div>
-              <div style={{ display: "flex", fontSize: 104, lineHeight: 1 }}>{fields.figure}</div>
-              <div style={{ display: "flex", fontSize: 24, color: C.soft }}>{fields.basis}</div>
-              {fields.lastSale ? <div style={{ display: "flex", fontSize: 24, color: C.soft, marginTop: 4 }}>{fields.lastSale}</div> : null}
-            </div>
+          <div style={{ display: "flex", flexDirection: "column", alignItems: "flex-start", flex: 1 }}>
+            <div style={{ display: "flex", fontSize: 54, fontWeight: 900, letterSpacing: -1.9, lineHeight: 1.05 }}>{fields.name}</div>
+            <div style={{ display: "flex", fontSize: 25, color: C.soft, marginTop: 6 }}>{fields.setLine}</div>
+            <div style={{ display: "flex", fontSize: 26, marginTop: 30 }}>{fields.figureLabel}</div>
+            <div style={{ display: "flex", fontSize: 112, fontWeight: 900, letterSpacing: -5, lineHeight: 1, background: INK, color: "#FFFFFF", padding: "0 24px 10px 18px", marginTop: 8 }}>{fields.figure}</div>
+            <div style={{ display: "flex", fontSize: 24, color: C.soft, marginTop: 18 }}>{fields.basis}</div>
+            {fields.lastSale ? <div style={{ display: "flex", fontSize: 24, color: C.soft, marginTop: 2 }}>{fields.lastSale}</div> : null}
           </div>
         </div>
 
         {/* display:flex + nowrap on BOTH children, or Satori wraps them into each other. */}
-        <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", fontSize: 22 }}>
+        <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", fontSize: 21, color: C.soft }}>
           <span style={{ display: "flex", whiteSpace: "nowrap" }}>{fields.stamp}</span>
           <span style={{ display: "flex", whiteSpace: "nowrap" }}>We show our working</span>
         </div>
       </div>
     ),
-    { width: W, height: H, ...ogFonts(font), headers }
+    { width: W, height: H, ...font, headers }
   );
 }

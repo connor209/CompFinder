@@ -4,8 +4,8 @@ import { loadSnapshot } from "@/lib/market/read";
 import { buildPost } from "@/lib/market/posts";
 import { longDate, pctText, tone } from "@/lib/market/format";
 import { fit } from "@/lib/share-card";
-import { OG as C, grandstander, ogFonts } from "@/lib/og";
-import { Lockup } from "../../../../Maggie";
+import { OG as C, OG_FACE, ogFonts } from "@/lib/og";
+import { Lockup } from "../../../../Brand";
 
 /**
  * A market post as a picture: /post/2026-12-26/movers/portrait
@@ -37,27 +37,26 @@ export async function GET(_request, { params }) {
   const [W, H, k] = size;
   const px = (n) => Math.round(n * k);
   const wide = shape === "landscape";
-  const data = await grandstander();
   const side = wide ? 56 : 60;
   try {
     const img = new ImageResponse((
-      <div style={{ width: W, height: H, display: "flex", flexDirection: "column", background: C.ground, color: C.ink, fontFamily: "Grandstander", paddingTop: shape === "story" ? 220 : wide ? 34 : 56 }}>
+      <div style={{ width: W, height: H, display: "flex", flexDirection: "column", background: C.ground, color: C.ink, fontFamily: OG_FACE, fontWeight: 600, paddingTop: shape === "story" ? 220 : wide ? 38 : 60 }}>
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", padding: `0 ${side}px` }}>
-          <Lockup size={px(32)} />
-          <div style={{ ...row, fontSize: px(19) }}>{longDate(post.asOf)}</div>
+          <Lockup size={px(31)} />
+          <div style={{ ...row, fontSize: px(18) }}>{longDate(post.asOf)}</div>
         </div>
-        <div style={{ display: "flex", fontSize: px(post.title.length > 22 ? 41 : 52), lineHeight: 1, padding: `${px(22)}px ${side}px 0` }}>{fit(post.title, 44)}</div>
-        <div style={{ ...row, fontSize: px(20), padding: `${px(6)}px ${side}px ${px(14)}px` }}>{fit(post.eyebrow, 52)}</div>
-        <div style={{ display: "flex", flexDirection: "column", flex: 1, background: C.sheet, borderRadius: `${px(40)}px ${px(40)}px 0 0`, padding: `${px(10)}px ${side}px ${shape === "story" ? 220 : px(16)}px` }}>
-          <div style={{ display: "flex", flexDirection: "column", flex: 1, justifyContent: "center" }}>
+        <div style={{ display: "flex", fontSize: px(post.title.length > 22 ? 41 : 52), fontWeight: 900, letterSpacing: px(-1.6), lineHeight: 1, padding: `${px(28)}px ${side}px 0` }}>{fit(post.title, 44)}</div>
+        <div style={{ ...row, fontSize: px(19), color: C.soft, padding: `${px(8)}px ${side}px ${px(16)}px` }}>{fit(post.eyebrow, 52)}</div>
+        <div style={{ display: "flex", flexDirection: "column", flex: 1, padding: `0 ${side}px ${shape === "story" ? 220 : px(18)}px` }}>
+          <div style={{ display: "flex", flexDirection: "column", flex: 1, justifyContent: "space-between", borderTop: `${px(3.4)}px solid ${C.ink}` }}>
             {post.rows.map((r, i) => (
-              <div key={i} style={{ display: "flex", alignItems: "center", justifyContent: "space-between", borderTop: `${i ? 2 : 0}px solid ${C.line}`, padding: `${px(wide ? 8 : post.rows.length < 5 ? 26 : 17)}px 0` }}>
+              <div key={i} style={{ display: "flex", alignItems: "center", justifyContent: "space-between", flex: 1, borderBottom: `2px solid ${C.line}` }}>
                 <div style={{ display: "flex", flexDirection: "column" }}>
                   <span style={{ ...row, fontSize: px(wide ? 27 : 29) }}>{fit(r.name, wide ? 34 : 22)}</span>
                   <span style={{ ...row, fontSize: px(17), color: C.soft }}>{fit(r.sub, wide ? 78 : 44)}</span>
                 </div>
                 <div style={{ display: "flex", flexDirection: "column", alignItems: "flex-end" }}>
-                  <span style={{ ...row, fontSize: px(34), lineHeight: 1.1, color: r.doubt || tone(r.pct) === "flat" ? C.ink : C[tone(r.pct)] }}>{r.pct == null ? r.left : pctText(r.pct)}</span>
+                  <span style={{ ...row, fontSize: px(34), fontWeight: 900, letterSpacing: px(-.8), lineHeight: 1.1, color: r.doubt || tone(r.pct) === "flat" ? C.ink : C[tone(r.pct)] }}>{r.pct == null ? r.left : pctText(r.pct)}</span>
                   {r.pct != null && <span style={{ ...row, fontSize: px(17), color: C.soft }}>{r.left}</span>}
                 </div>
               </div>
@@ -68,7 +67,7 @@ export async function GET(_request, { params }) {
           </div>
         </div>
       </div>
-    ), { width: W, height: H, ...ogFonts(data) });
+    ), { width: W, height: H, ...(await ogFonts()) });
     // Read to the end here: Satori fails while streaming, past any catch.
     return new Response(Buffer.from(await img.arrayBuffer()), { headers: { "Content-Type": "image/png", "Cache-Control": "public, max-age=3600, s-maxage=86400" } });
   } catch (err) {

@@ -6,7 +6,7 @@ import { useCard } from "@/lib/use-card";
 import { cardHref } from "@/lib/windows";
 import { noteFor } from "@/lib/sale-note";
 import { Crumb, gbp } from "../../../ui";
-import { MaggieSays, PageHead } from "../../../Maggie";
+import { Note, PageHead } from "../../../Brand";
 
 const COUNT_WORDS = ["No", "One", "Two", "Three", "Four", "Five", "Six", "Seven", "Eight", "Nine", "Ten", "Eleven", "Twelve"];
 const spell = (n) => COUNT_WORDS[n] || String(n);
@@ -40,11 +40,11 @@ export default function Workings({ query, days }) {
       <main>
         <Crumb back={backToCard} label={query} />
         <div className="sheet narrow"><div className="screen">
-          <MaggieSays>
+          <Note>
             {state.status === "error"
               ? state.error
               : <><span className="spinner" /> &nbsp;Adding it up…</>}
-          </MaggieSays>
+          </Note>
           {/* Same failures as the answer screen, so the same way out of them. */}
           {state.status === "error" && (
             <p className="keep" style={{ marginTop: 22 }}>
@@ -115,15 +115,15 @@ export default function Workings({ query, days }) {
         )}
 
         {net != null && (
-          <div className="tile tint2" style={{ marginTop: 34 }}>
+          <section className="panel">
             <h2>If you sold it yourself</h2>
-            <span className="figure" style={{ display: "block", margin: "8px 0 2px" }}>{gbp(net)}</span>
-            <p>in your pocket after eBay fees and postage</p>
-            <p style={{ marginTop: 10 }}>
+            <b className="block md">{gbp(net)}</b>
+            <p className="body">in your pocket after eBay fees and postage</p>
+            <p className="micro" style={{ marginTop: 10 }}>
               Based on {gbp(base)} at {feePct} fees, {fixed} fixed, plus {gbp(postage)} postage.
               Private sellers pay no fees, so a table price beats this less often than it looks.
             </p>
-          </div>
+          </section>
         )}
 
         <p className="micro basis">

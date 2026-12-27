@@ -3,7 +3,7 @@ import { unstable_cache } from "next/cache";
 import { notFound } from "next/navigation";
 import { loadSetCards, publishedSets } from "@/lib/card-page";
 import { Crumb, CardArt } from "../../ui";
-import { PageHead } from "../../Maggie";
+import { PageHead } from "../../Brand";
 // gbp from lib/money, NOT from ui: ui.js is "use client", so calling one of
 // its exports on the server throws at request time. This page did exactly
 // that, and only once the cards had prices to format.
@@ -83,18 +83,14 @@ export default async function SetPage({ params }) {
             : ""}
       </PageHead>
       <div className="sheet"><div className="screen">
-        <div className="setgrid">
+        <div className="gallery">
           {set.cards.map((c) => (
-            <a className="setcard" href={`/card/${encodeURIComponent(c.q)}`} key={c.q}>
-              <CardArt src={c.image} alt={c.name} className="xs" />
-              <span className="setmeta">
-                <span className="setname">{c.name}</span>
-                <span className="setnum">{[c.number, c.rarity].filter(Boolean).join(" · ")}</span>
-                <span className="setprice">{c.pence == null ? "—" : gbp(c.pence)}</span>
-                <span className="setnum">
-                  {c.used ? `${c.used} sold ${c.used === 1 ? "listing" : "listings"}` : "not priced yet"}
-                </span>
-              </span>
+            <a className="shelf" href={`/card/${encodeURIComponent(c.q)}`} key={c.q}>
+              <span className="stand"><CardArt src={c.image} alt={c.name} /></span>
+              {c.pence != null && <b className="amount">{gbp(c.pence)}</b>}
+              <b>{c.name}</b>
+              <span>{[c.number, c.rarity].filter(Boolean).join(", ")}</span>
+              <span>{c.used ? `${c.used} ${c.used === 1 ? "sale" : "sales"} counted` : "Not priced yet"}</span>
             </a>
           ))}
         </div>

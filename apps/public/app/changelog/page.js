@@ -1,4 +1,4 @@
-import { PageHead } from "../Maggie";
+import { PageHead } from "../Brand";
 import { CHANGELOG } from "@/lib/changelog";
 
 /**

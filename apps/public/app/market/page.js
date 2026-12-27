@@ -3,7 +3,7 @@ import { snapshot } from "./cached";
 import { Basis, Board, IndexChart, MarketTabs, Mover, NotYet, Pct } from "./parts";
 import { LANES } from "@/lib/market/facts";
 import { longDate, money } from "@/lib/market/format";
-import { PageHead } from "../Maggie";
+import { PageHead } from "../Brand";
 
 export const revalidate = 600;
 
@@ -25,12 +25,12 @@ export default async function MarketPage() {
       <div className="sheet"><div className="screen">
       <MarketTabs on="/market" />
 
-      <div className="tiles">
+      <div className="tiles era">
         {Object.values(LANES).map((l) => {
           const pts = s.index[l.key]?.points;
           const last = pts?.at(-1)?.value, month = pts?.at(-5)?.value;
           return (
-            <Link className="panel tile3" href={`/market/${l.key}`} key={l.key}>
+            <Link className="stat" href={`/market/${l.key}`} key={l.key}>
               <span className="eyebrow">{l.label}, {l.span}</span>
               <span className="figure md">{last && month ? <Pct value={last / month - 1} /> : "—"}</span>
               <span className="micro">over four weeks. {l.blurb}</span>
