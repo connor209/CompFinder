@@ -24,6 +24,10 @@ on:
         description: "Read every post picture again, not just on a Monday"
         type: boolean
         default: false
+      index_check:
+        description: "Only print what is behind each era's line, save nothing"
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -44,7 +48,14 @@ jobs:
           cache: npm
       - name: Install
         run: npm ci --no-audit --no-fund
+      - name: Index check
+        if: ${{ inputs.index_check }}
+        env:
+          NEXT_PUBLIC_SUPABASE_URL: ${{ secrets.NEXT_PUBLIC_SUPABASE_URL }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+        run: node scripts/probe-index.mjs
       - name: Build
+        if: ${{ !inputs.index_check }}
         env:
           NEXT_PUBLIC_SUPABASE_URL: ${{ secrets.NEXT_PUBLIC_SUPABASE_URL }}
           SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
@@ -55,6 +66,7 @@ jobs:
           [ "$DRY_RUN" = "true" ] && args+=(--dry-run)
           node scripts/build-market.mjs "${args[@]}" | tee run.log
       - name: Post items
+        if: ${{ !inputs.index_check }}
         env:
           NEXT_PUBLIC_SUPABASE_URL: ${{ secrets.NEXT_PUBLIC_SUPABASE_URL }}
           SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
