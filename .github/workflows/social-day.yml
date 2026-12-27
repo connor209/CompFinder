@@ -1,0 +1,63 @@
+# Last Comp's posts for the day: looks up tonight's set, picks the cards, draws
+# the pictures and writes the captions. NOTHING IS POSTED from here.
+#
+# Up to 60 SoldComps requests, out of the sold tracker's 260 a day and not on
+# top of them. The pictures are kept a week, under the run's Artifacts, and the
+# run's Summary says what each post is or why it was held.
+#
+# Needs migration 054, and 058 to answer yesterday's question.
+name: Build today's social posts
+
+on:
+  schedule:
+    - cron: '0 2 * * *'
+  workflow_dispatch:
+    inputs:
+      look_up:
+        description: "Look up tonight's set first (up to 60 SoldComps requests)"
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+
+# The tracker's own group: both spend one daily allowance, so never at once.
+concurrency:
+  group: track-sold
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    env:
+      NEXT_PUBLIC_SUPABASE_URL: ${{ secrets.NEXT_PUBLIC_SUPABASE_URL }}
+      SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: '22'
+          cache: npm
+      - name: Install
+        run: |
+          npm ci --no-audit --no-fund
+          npm install --no-save --no-audit --no-fund playwright@1.63.0
+          npx playwright install --with-deps chromium
+      - name: Look up tonight's set
+        if: ${{ github.event_name == 'schedule' || inputs.look_up }}
+        # A few cards that won't look up is ordinary, and what is missing is held.
+        continue-on-error: true
+        env:
+          AUDIT_TOKEN: ${{ secrets.AUDIT_TOKEN }}
+          PUBLIC_SITE_URL: ${{ vars.PUBLIC_SITE_URL }}
+        run: node scripts/track-sold.mjs --social
+      - name: Pick and draw
+        run: node scripts/build-social-day.mjs --out posts
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: posts
+          path: posts
+          retention-days: 7
+          if-no-files-found: ignore

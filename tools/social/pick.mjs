@@ -1,0 +1,161 @@
+/**
+ * Which cards go in today's posts, and why any post is held. No network and no
+ * clock: everything comes in, so a day can be worked out again and checked.
+ *
+ * Prices are UK sellers' counted sales only, medians of real sales. A card with
+ * a reason against it is never quietly dropped from a Top 5 it might belong in.
+ */
+import { CONFIG } from "./config.mjs";
+
+const DAY = 86400000;
+export const addDays = (day, n) => new Date(Date.parse(`${day}T00:00:00Z`) + n * DAY).toISOString().slice(0, 10);
+export const median = (xs) => { const s = [...xs].sort((a, b) => a - b), m = s.length >> 1; return !s.length ? null : s.length % 2 ? s[m] : Math.round((s[m - 1] + s[m]) / 2); };
+const at = (xs, f) => [...xs].sort((a, b) => a - b)[Math.floor((xs.length - 1) * f)];
+/** How far apart the middle of a card's sales is. A card pooled with another printing is the usual cause of a big one. */
+export const spread = (xs) => (xs.length ? at(xs, 0.8) / at(xs, 0.2) : 0);
+
+/** The date in London, and the moment it is `time` there on `day`. */
+export const londonDay = (now) => new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/London", year: "numeric", month: "2-digit", day: "2-digit" }).format(now);
+export function londonTime(day, time) {
+  const guess = Date.parse(`${day}T${time}:00Z`);
+  const shown = new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/London", hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).format(guess);
+  return shown === time ? guess : guess - 3600000;
+}
+
+const digits = (s) => String(s ?? "").replace(/\D+/g, "").replace(/^0+/, "");
+/** Is this the picture of this card? TCGdex addresses end in the card's number, so there it can be checked. */
+export function pictureOk({ image, number }) {
+  if (!image) return false;
+  const m = /assets\.tcgdex\.net\/.+\/([^/]+)\/(?:low|high)\.\w+$/.exec(image);
+  return !m || !digits(number) || digits(m[1]) === digits(String(number).split("/")[0]);
+}
+
+/**
+ * One card with everything a post says about it. `asOf` is the last whole day.
+ * `why` is what is wrong with it, or null; `ceiling` is the most it could
+ * plausibly be worth, for asking whether it belonged in a list it is not in.
+ */
+export function facts(item, look, sales, asOf, { noPicture = new Set(), config: C = CONFIG } = {}) {
+  const uk = sales.filter((s) => s.uk && s.pence > 0 && s.sold_on <= asOf).sort((a, b) => (a.sold_on < b.sold_on ? -1 : a.sold_on > b.sold_on ? 1 : a.pence - b.pence));
+  const between = (from, to) => uk.filter((s) => s.sold_on > addDays(asOf, -from) && s.sold_on <= addDays(asOf, -to));
+  const month = between(30, 0), pence = month.map((s) => s.pence), before = between(37, 7).map((s) => s.pence), now = median(pence), was = median(before);
+  const lastDay = month.at(-1)?.sold_on, tied = month.filter((s) => s.sold_on === lastDay).length > 1;
+  const c = {
+    id: item.id, q: item.q, name: item.name, set: item.set_name, setSlug: item.set_slug, number: item.number, rarity: item.rarity, image: item.image, guidePence: item.pence ?? null,
+    medianPence: now, loPence: pence.length ? Math.min(...pence) : null, hiPence: pence.length ? Math.max(...pence) : null, sales: month.length,
+    // eBay's answer gives the day and not the time, so two sales on the last day have no "last".
+    lastPence: tied || !month.length ? null : month.at(-1).pence, lastDate: lastDay || null, strip: month.map((s) => ({ pence: s.pence })),
+    thisWeek: between(7, 0).map((s) => s.pence), weekBefore: between(14, 7).map((s) => s.pence), lookedAt: look?.looked_at || null
+  };
+  c.why = !look?.looked_at ? "not looked up yet"
+    : month.length < C.minSales ? `only ${month.length} UK sale${month.length === 1 ? "" : "s"} in 30 days`
+      : spread(pence) > C.maxSpread ? `its sales are too far apart to trust (£${(at(pence, 0.2) / 100).toFixed(2)} to £${(at(pence, 0.8) / 100).toFixed(2)})`
+        : before.length >= C.minSales && Math.abs(now / was - 1) > C.maxSwing && month.length < C.minSales * 2 ? `it moved ${Math.round((now / was - 1) * 100)}% in a week on ${month.length} sales`
+          : !pictureOk(item) || noPicture.has(item.id) ? "no picture that is certainly this card" : null;
+  const seen = uk.map((s) => s.pence);
+  c.ceiling = Math.max(month.length >= C.minSales ? at(pence, 0.8) : seen.length ? Math.max(...seen) : 0, month.length >= C.minSales ? 0 : item.pence || 0);
+  return c;
+}
+
+/** Why a card's price is too old for a post going out at `when` (ms), or null. */
+const stale = (c, when, C) => (!c.lookedAt || when - Date.parse(c.lookedAt) > C.staleHours * 3600000 ? `price is over ${C.staleHours} hours old when it goes out` : null);
+
+/** The sets a Top 5 could be about on `day`, in the order they should be tried. `history` is saved days, any order. */
+export function rotation(items, history, day, C = CONFIG) {
+  const sets = new Map();
+  for (const x of items) {
+    if (!x.set_slug || !x.released || x.released > day) continue;
+    const s = sets.get(x.set_slug) || { slug: x.set_slug, name: x.set_name, released: x.released, cards: 0 };
+    s.cards++; sets.set(x.set_slug, s);
+  }
+  const used = new Map();
+  for (const h of history) if (h.day < day && h.payload?.top?.setSlug) used.set(h.payload.top.setSlug, [used.get(h.payload.top.setSlug) || "", h.day].sort().at(-1));
+  const big = [...sets.values()].filter((s) => s.cards >= C.minSetCards && !(used.get(s.slug) > addDays(day, -C.noRepeatDays)));
+  const longest = (a, b) => ((used.get(a.slug) || "") < (used.get(b.slug) || "") ? -1 : (used.get(a.slug) || "") > (used.get(b.slug) || "") ? 1 : a.released < b.released ? 1 : a.released > b.released ? -1 : a.slug < b.slug ? -1 : 1);
+  const since = `${Number(day.slice(0, 4)) - C.years}${day.slice(4)}`;
+  let modern = big.filter((s) => s.released >= since && !C.skipSets.test(s.name)).sort(longest);
+  // Nothing saved to go by (the table isn't there yet): turn the list by the date, so it still changes daily.
+  if (!history.length && modern.length) { const by = Math.floor(Date.parse(`${day}T00:00:00Z`) / DAY) % modern.length; modern = [...modern.slice(by), ...modern.slice(0, by)]; }
+  if (new Date(`${day}T12:00:00Z`).getUTCDay() !== C.vintageOn) return modern;
+  return [...big.filter((s) => C.vintage.includes(s.slug)).sort(longest), ...modern];
+}
+
+/** A set's most expensive cards: the only ones a Top 5 could need. */
+export const chase = (items, slug, C = CONFIG) => items.filter((x) => x.set_slug === slug && x.q).sort((a, b) => b.pence - a.pence || a.id - b.id).slice(0, C.cardsPerSet);
+/** What to look up tonight, first set first, so a run cut short still has a set. Anything still fresh at the end of the day is left alone. */
+export function tonight(items, history, state, day, now, C = CONFIG) {
+  const until = londonTime(day, C.at.video), sets = rotation(items, history, day, C).slice(0, C.setsPerNight);
+  const old = (x) => { const t = state.get(x.id)?.looked_at; return !t || until - Date.parse(t) > C.staleHours * 3600000 - 3600000; };
+  return { sets, today: now > until ? [] : sets.flatMap((s) => chase(items, s.slug, C).filter(old)) };
+}
+
+function topFive(set, cards, when, C) {
+  const all = cards.map((c) => ({ ...c, why: c.why || stale(c, when, C) }));
+  const good = all.filter((c) => !c.why).sort((a, b) => b.medianPence - a.medianPence || b.sales - a.sales || a.id - b.id);
+  if (good.length < 5) return { why: `${set.name}: only ${good.length} of its cards have a price we can stand behind` };
+  const fifth = good[4].medianPence, could = all.filter((c) => c.why && c.ceiling >= fifth).sort((a, b) => b.ceiling - a.ceiling);
+  if (could.length) return { why: `${set.name}: ${could[0].name} ${could[0].number} might belong in it, but ${could[0].why}${could.length > 1 ? ` (and ${could.length - 1} more like it)` : ""}` };
+  return { top: { set: set.name, setSlug: set.slug, cards: good.slice(0, 5) } };
+}
+
+const gbp = (p) => `£${(p / 100).toLocaleString("en-GB", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+const SITE = "lastcomp.co.uk";
+export const CAPTIONS = {
+  comp: (c) => `Comp of the Day. ${c.name} (${c.set} ${c.number}). Last comp ${gbp(c.lastPence)}. ${c.sales} eBay UK sales in 30 days, junk left out. Full comps at ${SITE}`,
+  top: (t) => `Top 5 in ${t.set}, by eBay UK sold median, last 30 days. Number 1 might surprise you.`,
+  movers: () => "Movers. Biggest ▲ and ▼ this week on eBay UK sold.",
+  quiz: (c) => `Higher or lower? ${c.name} last sold for above or below ${gbp(c.linePence)}? Answer tomorrow.`,
+  answer: (c) => `Yesterday's answer: ${c.lastPence > c.linePence ? "higher" : "lower"}. ${c.name} last sold for ${gbp(c.lastPence)}, against ${gbp(c.linePence)}. eBay UK sold.`
+};
+
+/**
+ * The day. `items`, `looks` and `sales` are post_items, sold_cards and
+ * sold_sales rows; `history` is social_days. Each slot is filled, or null with
+ * its reason in `held`.
+ */
+export function pickDay({ day, items, looks, sales, history = [], noPicture, config: C = CONFIG }) {
+  const asOf = addDays(day, -1), look = new Map(looks.map((l) => [l.id, l])), bought = Map.groupBy(sales, (s) => s.card_id), held = {}, tried = [];
+  const past = history.filter((h) => h.day < day).sort((a, b) => (a.day < b.day ? 1 : -1)), when = Object.fromEntries(Object.entries(C.at).map(([k, t]) => [k, londonTime(day, t)]));
+  const made = new Map(), get = (x) => { if (!made.has(x.id)) made.set(x.id, facts(x, look.get(x.id), bought.get(x.id) || [], asOf, { noPicture, config: C })); return made.get(x.id); };
+
+  let top = null;
+  for (const set of rotation(items, history, day, C)) {
+    const mine = chase(items, set.slug, C);
+    // A set nobody looked up last night isn't a set that was turned down.
+    if (mine.filter((x) => !stale(get(x), when.video, C)).length < 5) continue;
+    const r = topFive(set, mine.map(get), when.video, C);
+    if (r.top) { top = { ...r.top, asOf }; break; }
+    tried.push(r.why);
+  }
+  if (!top) held.top = tried.length ? tried.join(". ") : "no set was looked up in time";
+
+  const ready = (slot) => items.filter((x) => look.has(x.id)).map(get).filter((c) => !c.why && !stale(c, when[slot], C));
+  const recent = (slot, days) => new Set(past.filter((h) => h.day >= addDays(day, -days)).map((h) => h.payload?.[slot]?.id));
+  const pair = (c) => ({ ...c, wasPence: median(c.weekBefore), nowPence: median(c.thisWeek) });
+  const moved = ready("movers").filter((c) => c.thisWeek.length >= C.minSales && c.weekBefore.length >= C.minSales && spread(c.thisWeek) <= C.maxSpread && spread(c.weekBefore) <= C.maxSpread)
+    .map(pair).map((c) => ({ ...c, pct: c.nowPence / c.wasPence - 1 })).filter((c) => Math.min(c.wasPence, c.nowPence) >= C.minMoverPence && Math.abs(c.pct) >= C.minMove
+      && (Math.abs(c.pct) <= C.maxSwing || Math.min(c.thisWeek.length, c.weekBefore.length) >= C.minSales * 2)).sort((a, b) => b.pct - a.pct || a.id - b.id);
+  const up = moved.filter((c) => c.pct > 0).slice(0, C.movers), down = moved.filter((c) => c.pct < 0).reverse().slice(0, C.movers);
+  const moves = up.length === C.movers && down.length === C.movers ? { up, down, asOf } : null;
+  if (!moves) held.movers = `only ${up.length} up and ${down.length} down by ${C.minMove * 100}% or more with ${C.minSales} sales in both weeks`;
+
+  const inTop = new Set(top?.cards.map((c) => c.id)), latest = (c) => c.lastPence && c.lastDate >= addDays(asOf, -C.lastWithinDays + 1)
+    // The median shrugs off one wrong sale. A post whose headline IS one sale, over a chart of the rest, doesn't.
+    && c.hiPence <= c.medianPence * C.oddOnes && c.loPence >= c.medianPence / C.oddOnes;
+  const restedCards = new Set([...recent("comp", C.cardRestDays), ...recent("quiz", C.cardRestDays)]), restedSets = new Set(past.filter((h) => h.day >= addDays(day, -C.setRestDays)).map((h) => h.payload?.comp?.setSlug));
+  const comp = ready("comp").filter((c) => latest(c) && !inTop.has(c.id) && !restedCards.has(c.id) && c.medianPence >= C.compMinPence && c.sales >= C.compMinSales && c.setSlug !== top?.setSlug && !restedSets.has(c.setSlug))
+    .sort((a, b) => b.medianPence - a.medianPence || a.id - b.id)[0] || null;
+  if (!comp) held.comp = `no freshly priced card has ${C.compMinSales} steady UK sales and one clear last sale in the past ${C.lastWithinDays} days`;
+
+  const quiz = ready("quiz").filter((c) => latest(c) && !inTop.has(c.id) && c.id !== comp?.id && !restedCards.has(c.id) && c.medianPence >= C.quizMinPence && c.sales > C.minSales)
+    .map((c) => { const rest = c.strip.slice(0, -1).map((s) => s.pence); return { ...c, linePence: median(rest), lineSales: rest.length }; })
+    .filter((c) => { const gap = Math.abs(c.lastPence / c.linePence - 1); return gap >= C.quizGap[0] && gap <= C.quizGap[1]; })
+    .sort((a, b) => b.sales - a.sales || a.id - b.id)[0] || null;
+  if (!quiz) held.quiz = "no freshly priced card's last sale was clearly above or below the ones before it";
+
+  // Yesterday's question, answered with the figures it was asked with. Only if it was yesterday's.
+  const answer = past[0]?.day === addDays(day, -1) ? past[0].payload?.quiz || null : null;
+  if (!answer) held.answer = "there was no question yesterday";
+  const slots = { comp, top, moves, quiz, answer };
+  return { day, asOf, ...slots, held, passedOver: top ? tried : [], captions: Object.fromEntries(Object.entries({ comp, top, movers: moves, quiz, answer }).filter(([, v]) => v).map(([k, v]) => [k, CAPTIONS[k](v)])) };
+}

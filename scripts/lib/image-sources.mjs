@@ -102,6 +102,9 @@ export function tcgdex() {
   };
 }
 
+/** How many cards a set says it has, the 131 in 155/131, or null. */
+export const setSize = (id) => fetch(`${TCGDEX_API}/sets/${id}`, { signal: AbortSignal.timeout(15000) }).then((r) => (r.ok ? r.json() : null)).then((j) => j?.cardCount?.official || null).catch(() => null);
+
 /**
  * pokemontcg.io. Their documented keyless limit is 30 a minute and going over
  * it returns a bare 500 rather than a 429 — which is most of what looked like
