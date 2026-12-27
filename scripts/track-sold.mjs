@@ -61,14 +61,19 @@ try {
   console.log("No price builds yet: they need supabase/migrations/055_sold_builds.sql.");
 }
 
-const items = (await keyset("post_items", "id,q,set_slug,released,pence", "kind=eq.card&lang=eq.en&pence=gte.100&q=not.is.null", "id")).map((r) => ({ ...r, id: Number(r.id) }));
+const items = (await keyset("post_items", "id,q,set_slug,set_name,released,pence", "kind=eq.card&lang=eq.en&pence=gte.100&q=not.is.null", "id")).map((r) => ({ ...r, id: Number(r.id) }));
 const cards = trackedCards(items, builds || []);
 const plan = extra ? (whole ? wholeSets : catchUp)(cards, state, { builds: builds || [], limit: extra }) : dueCards(cards, state, { builds: builds || [], limit: Math.min(limit, leftToday(state)) });
 const { today, due, fast, forBuilds } = plan;
 console.log(`${cards.length} cards tracked from ${new Set(cards.map((c) => c.set_slug)).size} sets · ${fast} of them daily · ${due} due · looking up ${today.length}, ${forBuilds} of them for ${builds?.length || 0} build${builds?.length === 1 ? "" : "s"}`);
 if (whole) {
-  console.log(`${plan.already} of ${plan.all} sets already finished · this finishes ${plan.sets.length} more`);
+  console.log(`${plan.already.length} of ${plan.all} sets already finished · this finishes ${plan.sets.length} more`);
   plan.sets.forEach((s) => console.log(`  ${s.slug.padEnd(44)} ${String(s.left.length).padStart(3)} of ${s.cards} to look up`));
+}
+if (whole && dry) {
+  const about = new Map(items.map((c) => [c.set_slug, c]));
+  console.log("finished so far, oldest first:");
+  plan.already.map((s) => ({ ...s, ...about.get(s.slug), cards: s.cards })).sort((a, b) => ((a.released || "") < (b.released || "") ? -1 : 1)).forEach((s) => console.log(`  done | ${s.released || "no date"} | ${s.set_name} | ${s.cards}`));
 }
 if (dry) {
   today.slice(0, 15).forEach((c) => console.log(`  £${(c.pence / 100).toFixed(2).padStart(8)}  ${c.q}`));

@@ -65,7 +65,7 @@ export function wholeSets(cards, state, { now = Date.now(), limit = 0, builds = 
   let room = limit;
   for (const s of [...sets.values()].filter((x) => x.left.length).sort((a, b) => b.pence / b.left.length - a.pence / a.left.length || (a.slug < b.slug ? -1 : 1))) if (s.left.length <= room) { picked.push(s); room -= s.left.length; }
   const today = picked.flatMap((s) => s.left);
-  return { today, due: due.length, fast: 0, forBuilds: today.length, sets: picked, already: [...sets.values()].filter((x) => !x.left.length).length, all: sets.size };
+  return { today, due: due.length, fast: 0, forBuilds: today.length, sets: picked, already: [...sets.values()].filter((x) => !x.left.length).map((x) => ({ slug: x.slug, cards: x.cards })), all: sets.size };
 }
 
 /**
