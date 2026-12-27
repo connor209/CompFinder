@@ -11,7 +11,7 @@ import { Crumb } from "../../ui";
 import { pokemonLinks } from "../../pokemon/cached";
 import { cardCustomId } from "@/lib/epn-tag";
 import { longDate, money } from "@/lib/market/format";
-import { SEALED_TYPES, itemPath, itemSearch, loadItems, loadItemsById } from "@/lib/market/items";
+import { loadFacets, SEALED_TYPES, itemPath, itemSearch, loadItems, loadItemsById } from "@/lib/market/items";
 import { pokemonOn, pokemonPath } from "@/lib/market/pokemon";
 import { loadHistory } from "@/lib/market/read";
 
@@ -27,7 +27,8 @@ const getItem = cache(async (slug) => {
   const id = Number(/^(\d{1,12})(?:-|$)/.exec(slug)?.[1]);
   if (!id) return undefined;
   const rows = await loadItemsById([id]);
-  return rows && rows[0];
+  // The menus are saved last, so without them the first fill hasn't finished.
+  return rows && (rows[0] || ((await loadFacets()) ? undefined : null));
 });
 
 export async function generateMetadata({ params }) {

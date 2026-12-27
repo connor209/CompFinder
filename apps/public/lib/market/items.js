@@ -7,6 +7,7 @@
  */
 import { createPublicClient } from "../supabase.js";
 import { namePattern, named, pokemonOn } from "./pokemon.js";
+import { pastTheEnd } from "./read.js";
 import { CARD_TYPES, LANGS, SEALED_TYPES, itemPath, itemSearch } from "./items-shared.js";
 
 export { CARD_TYPES, LANGS, SEALED_TYPES, itemPath, itemSearch };
@@ -49,7 +50,10 @@ export async function loadItems({ kind, lang, name, q, set, lane, artist, cardTy
     const [col, ascending] = SORTS[sort] || SORTS.value;
     if (col !== "pence") query = query.not(col, "is", null);
     const { data, error, count } = await query.order(col, { ascending }).order("id").range((page - 1) * size, page * size - 1);
+    if (pastTheEnd(error)) return { rows: [], total: 0 };
     if (error) { console.error("post items:", error.message); return null; }
+    // Empty with nothing asked for is a table that hasn't been filled yet, not "nothing matches".
+    if (!count && ![name, q, set, lane, artist, cardType, sealedType, rarity, min, max].some(Boolean) && sort === "value") return null;
     return { rows: (data || []).map(shapeItem), total: count || 0 };
   } catch (err) {
     console.error("post items:", err?.message);

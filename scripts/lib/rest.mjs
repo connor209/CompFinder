@@ -12,7 +12,7 @@ export function makeRest(url, key) {
         const res = await fetch(`${base}/rest/v1/${path}`, { ...init, headers: { ...head, ...(init.headers || {}) }, signal: AbortSignal.timeout(30000) });
         if (res.ok) return !init.method || init.method === "GET" ? await res.json() : null;
         const body = await res.text();
-        last = Object.assign(new Error(`HTTP ${res.status} ${body.slice(0, 200)}`), { status: res.status, missing: /PGRST205|42P01/.test(body) });
+        last = Object.assign(new Error(`HTTP ${res.status} ${body.slice(0, 200)}`), { status: res.status, missing: /PGRST205|42P01/.test(body) || (res.status === 404 && body.trim() === "{}") });
         if (res.status < 500 && res.status !== 429) break;
       } catch (err) { last = err; }
       await new Promise((r) => setTimeout(r, 700 * (i + 1)));

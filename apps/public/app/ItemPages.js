@@ -1,3 +1,4 @@
+import { cache } from "react";
 import Link from "next/link";
 import { CardArt } from "./ui";
 import { MarketTabs } from "./market/parts";
@@ -41,10 +42,14 @@ const one = (p, k) => String((Array.isArray(p[k]) ? p[k][0] : p[k]) || "").trim(
 const pounds = (v) => { const n = Number(v); return Number.isFinite(n) && n > 0 && n < 1e6 ? Math.round(n * 100) : null; };
 
 /** The plain list is a page for search engines. A filtered one leads to it. */
+/** Read once for the page and its metadata. */
+const facetsOnce = cache(loadFacets);
+
 export async function listMetadata(which, searchParams) {
   const p = (await searchParams) || {};
   const { path, metaTitle: title, description } = LISTS[which];
-  const plain = !FILTERS.some((k) => one(p, k));
+  // A page still waiting for its figures says "not ready", which isn't one for the index.
+  const plain = !FILTERS.some((k) => one(p, k)) && !!(await facetsOnce());
   return {
     title, description, openGraph: { title, description, type: "website", url: `${siteUrl()}${path}` }, twitter: { card: "summary", title, description },
     ...(plain ? { alternates: { canonical: path } } : { robots: { index: false, follow: true } })
@@ -110,7 +115,7 @@ export async function ItemList({ which, searchParams }) {
   const page = Math.min(1000, Math.max(1, parseInt(one(p, "page"), 10) || 1));
   const [res, facets] = await Promise.all([
     loadItems({ ...list.where, ...(f.lang && { lang: f.lang }), q: f.q, set: f.set, sealedType: f.type, min: pounds(f.min), max: pounds(f.max), sort: f.sort, page, size: SIZE }),
-    loadFacets()
+    facetsOnce()
   ]);
   const sets = (facets?.sets || []).filter((s) => s.kind === list.where.kind && (sealed || s.lang === "ja"));
   const href = (n) => {
@@ -143,7 +148,7 @@ export async function ItemList({ which, searchParams }) {
           <button className="btn">Show</button>
         </form>
         {sealed && f.set && <p className="body listcount">Only {setName}. <Link className="link" href={list.path}>Show every set</Link></p>}
-        {!res && page > 1 ? <Note>There&rsquo;s nothing on this page. <Link className="link" href={href(1)}>Go to the first one</Link></Note>
+        {res && !res.rows.length && page > 1 ? <Note>There&rsquo;s nothing on this page. <Link className="link" href={href(1)}>Go to the first one</Link></Note>
           : !res ? <Note>These prices aren&rsquo;t ready yet. They are rebuilt every morning. In the meantime you can <Link className="link" href="/">price any English card</Link>.</Note>
           : !res.rows.length ? <Note>{list.none} <Link className="link" href={list.path}>Show everything</Link></Note> : (
             <>

@@ -31,6 +31,9 @@ export async function loadSnapshot(date = null) {
   }
 }
 
+/** A page number past the last one is an empty page. PostgREST calls it an error. */
+export const pastTheEnd = (error) => error?.code === "PGRST103";
+
 /** Cards for the lists: { rows, total }, or null when the table can't be read. */
 export async function loadCards({ lane, artist, set, min, max, q, sort = "value", page = 1, size = 48 } = {}) {
   try {
@@ -46,7 +49,10 @@ export async function loadCards({ lane, artist, set, min, max, q, sort = "value"
     const [col, ascending] = { value: ["pence", false], cheap: ["pence", true], up: ["month_pct", false], down: ["month_pct", true] }[sort] || ["pence", false];
     if (col === "month_pct") query = query.not("month_pct", "is", null);
     const { data, error, count } = await query.order(col, { ascending }).order("cardmarket_id").range((page - 1) * size, page * size - 1);
+    if (pastTheEnd(error)) return { rows: [], total: 0 };
     if (error) { console.error("market cards:", error.message); return null; }
+    // Empty with nothing asked for is a table that hasn't been filled yet, not "no cards match".
+    if (!count && ![lane, artist, set, min, max, q].some(Boolean) && sort === "value") return null;
     return { rows: (data || []).map(shape), total: count || 0 };
   } catch (err) {
     console.error("market cards:", err?.message);

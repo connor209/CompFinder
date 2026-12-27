@@ -53,6 +53,7 @@ for (const type of Object.keys(SEALED_TYPES)) ok(`${type} has a name for one of 
 
 /* -- the index: a canonical or a noindex, never both ---------------------- */
 ok("the item page is not for the index", /index: false, follow: true/.test(item) && !/canonical/.test(item));
+ok("a list with no figures yet is kept out of the index", /const plain = [^;]*&& !!\(await facetsOnce\(\)\)/.test(shared));
 ok("a list picks one or the other", /plain \? \{ alternates: \{ canonical: path \} \} : \{ robots: \{ index: false, follow: true \} \}/.test(shared));
 const sitemap = read("app/sitemap.js");
 ok("the two lists are in the sitemap, the items aren't", /"\/sealed"/.test(sitemap) && /"\/japanese"/.test(sitemap) && !/\/item\//.test(sitemap));

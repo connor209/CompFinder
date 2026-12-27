@@ -7,7 +7,10 @@ import { PageHead } from "../../Brand";
 
 export const revalidate = 600;
 const title = "Pokémon card artists, by what their cards are worth";
-export const metadata = { title, description: "Every Pokémon card illustrator with cards worth tracking: what their cards add up to, and how they have moved this month.", alternates: { canonical: "/market/artists" } };
+const metadata = { title, description: "Every Pokémon card illustrator with cards worth tracking: what their cards add up to, and how they have moved this month.", alternates: { canonical: "/market/artists" } };
+export async function generateMetadata() {
+  return (await snapshot()) ? metadata : { title, robots: { index: false, follow: true } };
+}
 
 export default async function ArtistsPage() {
   const s = await snapshot();
