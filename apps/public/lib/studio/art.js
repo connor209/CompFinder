@@ -4,17 +4,15 @@
  * picture won't load is drawn as a blank card.
  */
 import { DRAWABLE_TYPES } from "../share-card.js";
+import { allowedPicture } from "./pictures.js";
 
-const HOSTS = new Set(["assets.tcgdex.net", "images.pokemontcg.io", "tcgplayer-cdn.tcgplayer.com"]);
 const KEEP = 160;
 const kept = new Map();
 
 /** The smallest file that will still be sharp at `width` pixels. */
 export function artUrl(url, width) {
-  if (typeof url !== "string") return null;
-  let u;
-  try { u = new URL(url); } catch { return null; }
-  if (u.protocol !== "https:" || !HOSTS.has(u.hostname)) return null;
+  const u = allowedPicture(url);
+  if (!u) return null;
   if (u.hostname === "assets.tcgdex.net") return url.replace(/\/(?:low|high)\.(?:webp|png|jpg)$/i, width > 250 ? "/high.jpg" : "/low.jpg");
   if (u.hostname === "tcgplayer-cdn.tcgplayer.com") return url.replace(/_(?:200w|400w|in_1000x1000)\.jpg$/i, width > 400 ? "_in_1000x1000.jpg" : "_400w.jpg");
   return url;

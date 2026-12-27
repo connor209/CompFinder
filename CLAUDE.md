@@ -1260,6 +1260,18 @@ Japan-only sets read as English (`JP_SETS` in `resolve.js`), "MRayquaza" against
 together (`arrangeGroups()` in `scripts/lib/post-items.mjs`). Read that list
 before adding a source, and look at a sheet of the pictures before saving them.
 
+**What is left is added by hand** (Studio → **Pictures**, migration 057). It
+lists what has no picture, dearest first; paste the card's page from TCGplayer,
+Limitless or pokemon-card.com and see it beside the name before saving.
+`HOSTS` in `apps/public/lib/studio/pictures.js` is every site a picture may
+come from, for this and for drawing posts, and the privacy page names them all.
+`hand_pictures` beats anything the morning job finds. **Never match Japanese
+promos by number**: 153/SV-P is Nemona, and our "Pikachu 153" is not that card.
+
+**The catalogue gets a copy of every picture the morning job finds**
+(`image_small`), because card pages and the search box read it and nothing
+else. One copied from TCGplayer goes again if a full read stops agreeing.
+
 **An auction is labelled, and never the button** (2026-12-27). Its price is the
 bid so far. `/api/price` marks one from SoldComps' `buyingFormat`, and
 `cheapest` in `use-card.js` is the cheapest listing you can buy outright.

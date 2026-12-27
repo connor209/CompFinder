@@ -16,12 +16,14 @@ import Maker from "./Maker";
 import Saved from "./Saved";
 import Builds from "./Builds";
 import { loadBuilds } from "@/lib/studio/builds-store";
+import Pictures from "./Pictures";
+import { loadPictures } from "@/lib/studio/pictures-store";
 
 /** Where posts are made. Ours only, behind a password, and not for the index. */
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Studio", robots: { index: false, follow: false } };
 
-const TABS = [["", "Make a post"], ["saved", "Saved posts"], ["daily", "Daily posts"], ["builds", "Price builds"]];
+const TABS = [["", "Make a post"], ["saved", "Saved posts"], ["daily", "Daily posts"], ["builds", "Price builds"], ["pictures", "Pictures"]];
 
 export default async function Studio({ searchParams }) {
   const ready = studioReady();
@@ -41,6 +43,8 @@ export default async function Studio({ searchParams }) {
     body = <Saved posts={await listPosts(48)} site={siteUrl()} />;
   } else if (view === "builds") {
     body = <Builds first={await loadBuilds()} />;
+  } else if (view === "pictures") {
+    body = <Pictures first={await loadPictures()} />;
   } else if (view === "daily") {
     body = await daily(p.day);
   } else {

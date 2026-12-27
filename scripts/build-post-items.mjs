@@ -72,6 +72,12 @@ try {
   console.log("::warning::post_items doesn't exist yet: run supabase/migrations/053_post_items.sql in Supabase.");
   if (!dry) process.exit(0);
 }
+// Pictures chosen by hand in the Studio beat anything found here.
+const hand = new Map(await keyset("hand_pictures", "id,image", "", "id").then((rows) => rows.map((r) => [Number(r.id), r.image]), (err) => {
+  if (!err.missing) throw err;
+  console.log("No pictures added by hand: that needs supabase/migrations/057_hand_pictures.sql.");
+  return [];
+}));
 const pictures = process.argv.includes("--pictures") || !finished || new Date().getUTCDay() === 1;
 console.log(`${stored.size} items saved already · pictures and set facts: ${pictures ? "read again" : "kept from those"}`);
 
@@ -181,6 +187,12 @@ for (const e of exps.values()) {
   if (e.lang !== "ja") e.lang = found.en >= least && found.en >= found.ja * 4 ? "en" : found.ja >= least && found.ja > found.en ? "ja" : null;
 }
 
+/** A card's picture. One we copied from TCGplayer before is only kept while TCGplayer still agrees, so a wrong match can be put right. */
+const cardPicture = (id, own, found, first) => {
+  const copied = /tcgplayer/.test(own || "");
+  return hand.get(id) || (first && !copied ? own : null) || found || (copied && sure ? null : own) || null;
+};
+
 // -- moves ------------------------------------------------------------------
 const held = (await call("cm_price_history?cardmarket_id=eq.574273&select=as_of&order=as_of.asc")).map((r) => r.as_of);
 const windows = windowDates(held, asOf);
@@ -218,7 +230,7 @@ for (const m of market) {
   const { cardmarket_id: id, ...rest } = m;
   items.push({
     id, kind: "card", lang: "en", ...rest, name: withSex(m.name, r?.name), rarity: rarityOf(m.rarity), sealed_type: null, as_of: asOf,
-    image: m.image || f.product?.image || null, card_type: cardType(f.product?.type || f.type, m.name) || typeOf(m.name)
+    image: cardPicture(id, r?.image_small || m.image, f.product?.image, true), card_type: cardType(f.product?.type || f.type, m.name) || typeOf(m.name)
   });
 }
 
@@ -242,7 +254,7 @@ for (const r of japanese) {
   items.push({
     id: r.cardmarket_id, kind: "card", lang: "ja", q: null, name: withSex(cardFromRow(r).name, r.name), number: r.collector_number, set_name: setName, set_slug: slugify(setName),
     lane: laneForDate(released), released, rarity: rarityOf(r.rarity), card_type: cardType(f.product?.type || f.type, r.name) || typeOf(r.name), sealed_type: null,
-    artist: null, artist_slug: null, image: f.product?.image || r.image_small || null, pence: pence(g.eur), low_pence: pence(row.low), ...moves(row, cardMove), as_of: asOf
+    artist: null, artist_slug: null, image: cardPicture(r.cardmarket_id, r.image_small, f.product?.image, false), pence: pence(g.eur), low_pence: pence(row.low), ...moves(row, cardMove), as_of: asOf
   });
 }
 
@@ -268,7 +280,7 @@ for (const p of boxes) {
   items.push({
     id: p.idProduct, kind: "sealed", lang, q: null, name: lists.non ? sealedName(spellOut(p.name, hit)) : p.name, number: null, set_name: setName, set_slug: setName ? slugify(setName) : null,
     lane: laneForDate(released || (year ? `${year}-08-01` : null)), released, rarity: null, card_type: null, sealed_type: p.type, artist: null, artist_slug: null,
-    image: hit?.image || null, pence: pence(g.eur), low_pence: pence(row.low), ...moves(row, sealedMove), as_of: asOf
+    image: hand.get(p.idProduct) || hit?.image || null, pence: pence(g.eur), low_pence: pence(row.low), ...moves(row, sealedMove), as_of: asOf
   });
 }
 
@@ -321,4 +333,12 @@ if (items.length < 1500 || nSealed < 300 || items.length < stored.size * 0.6) {
 await pool(chunks(items, 500), 4, (c) => upsert("post_items", c, "id"));
 await upsert("post_facets", [{ id: 1, payload: facets, as_of: asOf }, { id: POKEMON_ROW, payload: { asOf, pokemon }, as_of: asOf }], "id");
 await remove("post_items", `as_of=lt.${asOf}`);
+// A second run in a day finds the first one's rows with today's date on.
+const have = new Set(items.map((r) => r.id)), gone = [...stored.keys()].filter((id) => !have.has(id));
+await pool(chunks(gone, 200), 4, (ids) => remove("post_items", `id=in.(${ids})`));
+// A card's own page and the search box read the catalogue, so they get these too.
+const learnt = items.filter((r) => r.kind === "card" && cat.has(r.id) && (cat.get(r.id).image_small || null) !== r.image)
+  .map((r) => ({ cardmarket_id: r.id, name: cat.get(r.id).name, image_small: r.image, image_source: hand.has(r.id) ? "hand" : r.image ? "tcgplayer" : null }));
+await pool(chunks(learnt, 500), 4, (c) => upsert("card_catalog", c, "cardmarket_id"));
+console.log(`${learnt.length} pictures copied to the catalogue, ${gone.length} items no longer listed, ${hand.size} pictures added by hand.`);
 console.log(`\nSaved ${items.length} items as of ${asOf}.`);

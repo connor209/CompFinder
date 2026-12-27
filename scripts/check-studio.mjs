@@ -11,6 +11,7 @@ import { BASES, FORMATS, MAX_ITEMS, SHAPES, basisLine, captions, cleanPost, code
 import { swingOf } from "../apps/public/lib/studio/swings.js";
 import { fillBudget, ideasFor, mixed, wordsFor, wordsForFormat } from "../apps/public/lib/studio/ideas.js";
 import { artUrl } from "../apps/public/lib/studio/art.js";
+import { HOSTS, pictureFrom, pictureOnPage } from "../apps/public/lib/studio/pictures.js";
 import { VIDEO, VIDEO_MAX, endLine, sceneAt, videoPlan } from "../apps/public/lib/studio/video-plan.js";
 import { itemPath, itemSearch } from "../apps/public/lib/market/items-shared.js";
 
@@ -113,6 +114,31 @@ for (const [v, want] of [["gengar", true], ["gengar-2", true], ["a", false], ["G
 eq("tcgdex becomes a JPEG Satori can draw", artUrl("https://assets.tcgdex.net/en/swsh/swsh7/215/low.webp", 160), "https://assets.tcgdex.net/en/swsh/swsh7/215/low.jpg");
 eq("and a big one when it's big", artUrl("https://assets.tcgdex.net/en/swsh/swsh7/215/low.webp", 500), "https://assets.tcgdex.net/en/swsh/swsh7/215/high.jpg");
 for (const bad of ["http://assets.tcgdex.net/a/low.webp", "https://169.254.169.254/latest", "https://assets.tcgdex.net.evil.example/a", "file:///etc/passwd", null, 4]) eq(`never fetched: ${bad}`, artUrl(bad, 100), null);
+
+/* -- pictures added by hand ------------------------------------------------ */
+{
+  const L = "https://limitlesstcg.nyc3.cdn.digitaloceanspaces.com", T = "https://tcgplayer-cdn.tcgplayer.com/product/613669_400w.jpg", P = "https://www.pokemon-card.com/assets/images/card_images/large/M7/050856_P_MADATSUBOMI.jpg";
+  for (const [typed, want] of [
+    ["https://www.tcgplayer.com/product/613669/pokemon-japan-web-gengar?Language=Japanese&page=1", T], ["tcgplayer.com/product/613669", T],
+    ["https://tcgplayer-cdn.tcgplayer.com/product/613669_in_1000x1000.jpg", T],
+    ["https://limitlesstcg.com/cards/jp/SVP/52", `${L}/tpc/SVP/SVP_52_R_JP_LG.png`], ["https://limitlesstcg.com/cards/SVI/1", `${L}/tpci/SVI/SVI_001_R_EN_LG.png`],
+    ["https://limitlesstcg.com/cards/en/MEP/28?translate=en", `${L}/tpci/MEP/MEP_028_R_EN_LG.png`], [`${L}/tpc/SVP/SVP_52_R_JP_SM.png`, `${L}/tpc/SVP/SVP_52_R_JP_LG.png`], [`${L}/tpc/SVP/SVP_52_R_JP.png`, `${L}/tpc/SVP/SVP_52_R_JP_LG.png`],
+    [`http://${P.slice(8)}?v=2`, P], [P.replace("www.", ""), P], ["https://assets.tcgdex.net/en/swsh/swsh7/215/low.webp", "https://assets.tcgdex.net/en/swsh/swsh7/215/low.webp"]
+  ]) eq(`pasted: ${typed}`, pictureFrom(typed).url, want);
+  eq("a card on the Japanese site is read off its page", pictureFrom("https://www.pokemon-card.com/card-search/details.php/card/50856/regu/all").page, "https://www.pokemon-card.com/card-search/details.php/card/50856/");
+  eq("the picture on that page", pictureOnPage('<img class="fit" src="/assets/images/card_images/large/M7/050856_P_MADATSUBOMI.jpg">'), P);
+  eq("a page with none", pictureOnPage("<p>nothing</p>"), null);
+  for (const bad of ["", "gengar", "https://i.ebayimg.com/images/g/a/s-l1600.jpg", "https://www.tcgplayer.com/search/pokemon/product?q=mew", "https://limitlesstcg.com/cards", "https://169.254.169.254/product/1_200w.jpg", "https://tcgplayer-cdn.tcgplayer.com.evil.example/product/1_a.jpg", "https://user@www.pokemon-card.com/assets/images/card_images/a.jpg", "https://www.pokemon-card.com/assets/images/card_images/../../x.jpg", "https://www.pokemon-card.com/", "javascript:alert(1)", `${L}/other/x.png`, "https://__proto__/a.png"])
+    ok(`refused, with a reason: ${bad}`, !!pictureFrom(bad).error && !pictureFrom(bad).url);
+  for (const [typed] of [["https://limitlesstcg.com/cards/jp/SVP/52"], [P], [T]]) ok("what we accept can be drawn", !!artUrl(pictureFrom(typed).url, 600));
+  const privacy = read("apps/public/app/privacy/page.js");
+  eq("the privacy page names every site a picture comes from", Object.keys(HOSTS).length, ["TCGdex", "TCGplayer", "pokemontcg.io", "Limitless", "card site"].filter((n) => privacy.includes(n)).length);
+  const build = read("scripts/build-post-items.mjs"), store = read("apps/public/lib/studio/pictures-store.js"), screen = read("apps/public/app/studio/Pictures.js");
+  ok("the morning job puts a hand-picked one first, cards and sealed", /return hand\.get\(id\) \|\|/.test(build) && /image: hand\.get\(p\.idProduct\) \|\|/.test(build));
+  ok("and stops rather than forget them", /if \(!err\.missing\) throw err;/.test(build.slice(build.indexOf("const hand ="), build.indexOf("const pictures ="))));
+  ok("nothing is saved that didn't load as a picture", store.indexOf("await lookAt(text)") < store.indexOf('upsert({ id, image'));
+  ok("nor without being seen beside the name first", /link: seen/.test(screen) && /seen && \(/.test(screen));
+}
 
 /* -- ideas ---------------------------------------------------------------- */
 {
@@ -267,6 +293,7 @@ ok("a Japanese card is searched for as one", itemSearch(card(1, { lang: "ja" }))
   const store = "apps/public/lib/studio/store.js";
   const named = [...walk("apps/public/app"), ...walk("apps/public/lib")].filter((f) => f.endsWith(".js") && /from\(["']studio_posts/.test(read(f)));
   eq("one file names the table", named, [store]);
+  eq("and one names hand_pictures", [...walk("apps/public/app"), ...walk("apps/public/lib")].filter((f) => f.endsWith(".js") && /from\(["']hand_pictures/.test(read(f))), ["apps/public/lib/studio/pictures-store.js"]);
 }
 
 /* -- the page a post leads to --------------------------------------------- */

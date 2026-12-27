@@ -37,7 +37,7 @@ const escapeRe = (w) => w.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
  * `name` matches WHOLE words, so "Mew" is never Mewtwo. `q` is somebody
  * typing, so it matches parts of words, in the name, the number or the set.
  */
-export async function loadItems({ kind, lang, name, q, set, lane, artist, cardType, sealedType, rarity, min, max, withPicture, sort = "value", page = 1, size = 48 } = {}) {
+export async function loadItems({ kind, lang, name, q, set, lane, artist, cardType, sealedType, rarity, min, max, withPicture, noPicture, sort = "value", page = 1, size = 48 } = {}) {
   try {
     let query = createPublicClient().from("post_items").select(ITEM_COLUMNS, { count: "exact" });
     const eq = { kind, lang, set_slug: set, lane, artist_slug: artist, card_type: cardType, sealed_type: sealedType, rarity };
@@ -45,6 +45,7 @@ export async function loadItems({ kind, lang, name, q, set, lane, artist, cardTy
     if (min) query = query.gte("pence", min);
     if (max) query = query.lte("pence", max);
     if (withPicture) query = query.not("image", "is", null);
+    if (noPicture) query = query.is("image", null);
     for (const w of words(name)) query = query.filter("name", "imatch", `(^|[^[:alnum:]])${escapeRe(w)}($|[^[:alnum:]])`);
     for (const w of words(q)) query = query.or(`name.ilike."%${w}%",number.ilike."${w}%",set_name.ilike."%${w}%"`);
     const [col, ascending] = SORTS[sort] || SORTS.value;
@@ -53,7 +54,7 @@ export async function loadItems({ kind, lang, name, q, set, lane, artist, cardTy
     if (pastTheEnd(error)) return { rows: [], total: 0 };
     if (error) { console.error("post items:", error.message); return null; }
     // Empty with nothing asked for is a table that hasn't been filled yet, not "nothing matches".
-    if (!count && ![name, q, set, lane, artist, cardType, sealedType, rarity, min, max].some(Boolean) && sort === "value") return null;
+    if (!count && ![name, q, set, lane, artist, cardType, sealedType, rarity, min, max, noPicture].some(Boolean) && sort === "value") return null;
     return { rows: (data || []).map(shapeItem), total: count || 0 };
   } catch (err) {
     console.error("post items:", err?.message);

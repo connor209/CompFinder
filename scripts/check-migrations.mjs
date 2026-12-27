@@ -87,7 +87,8 @@ const MIGRATIONS = [
   ["053", "posts, sealed and Japanese items on Last Comp", [["table", "post_items"], ["table", "post_facets"], ["table", "studio_posts"]]],
   ["054", "eBay sold prices kept over time", [["table", "sold_cards"], ["table", "sold_sales"]]],
   ["055", "price builds in the Studio", [["table", "sold_builds"], ["column", "sold_cards", "tried_at"]]],
-  ["056", "price builds of the dearest few of each set", [["column", "sold_builds", "per_set"]]]
+  ["056", "price builds of the dearest few of each set", [["column", "sold_builds", "per_set"]]],
+  ["057", "pictures added by hand in the Studio", [["table", "hand_pictures"]]]
 ];
 
 /**

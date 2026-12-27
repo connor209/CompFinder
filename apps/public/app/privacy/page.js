@@ -99,7 +99,7 @@ export default function PrivacyPage() {
           <li><b>SoldComps</b> is queried for eBay sold-listing data when a search isn&rsquo;t cached.</li>
           <li><b>Cloudflare</b> provides the Turnstile check, where one is shown.</li>
           <li>
-            <b>TCGdex</b> and <b>TCGplayer</b> serve the pictures of cards and boxes straight to your browser, so those
+            <b>TCGdex</b>, <b>TCGplayer</b> and, for a few, <b>pokemontcg.io</b>, <b>Limitless</b> and the <b>Japanese Pok&eacute;mon card site</b> serve the pictures of cards and boxes straight to your browser, so those
             requests reach them with your IP address, as any image on any website does. Typefaces are served from our own domain rather than a font CDN.
           </li>
         </ul>
