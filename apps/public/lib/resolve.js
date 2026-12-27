@@ -1,4 +1,5 @@
 import { detectLanguage } from "@compfinder/core/catalog.js";
+import { rgbNumber } from "./rgb.js";
 import { stripAsk } from "./grade-ask.js";
 
 /**
@@ -168,6 +169,10 @@ export function parseQuery(text) {
     return name ? { name, number, total, setHint } : null;
   };
 
+  const rgb = raw.match(/\b[RGB]\s*\/\s*RGB\b/i);
+  const colour = rgb && cut(rgb.index, rgb[0].length, rgbNumber(rgb[0]), null);
+  if (colour) return colour;
+
   const slash = raw.match(/\b(\d{1,4})\s*\/\s*(\d{1,4})\b/);
   if (slash) {
     const parsed = cut(slash.index, slash[0].length, strip(slash[1]), strip(slash[2]));
@@ -211,7 +216,7 @@ const norm = (s) => String(s || "")
 // space after it — "ASC 022", "PRE 006", "EVS 095" on Prize Pack and promo
 // entries. Nobody types the second form; the number printed on the card is the
 // numeric part, so that is what has to match.
-const bare = (s) => String(s || "")
+const bare = (s) => rgbNumber(s) || String(s || "")
   .split("/")[0]
   .replace(/^[A-Za-z]{2,4}\s+(?=\d)/, "")
   .replace(/^0+(?=\d)/, "")

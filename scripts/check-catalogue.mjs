@@ -45,6 +45,10 @@ eq("a pattern sold apart", numbers(numberCards(ours([1, "Geodude"], [2, "Geodude
 eq("a split-off set comes after the main one", numbers(numberCards(ours([1, "Pikachu"], [2, "Zacian"], [3, "Pikachu"]), theirs(["Pikachu", "058/102", "x", 1], ["Pikachu", "119/128"], ["Zacian", "120/128"]))), { 1: "119", 2: "120", 3: "058" });
 eq("no number, no card", numbers(numberCards(ours([1, "Grass Energy"]), theirs(["Grass Energy", "GRA"]))), {});
 
+const rgb = theirs(["Zoroark ex", "010/128"], ["Mew", "065/128"], ["Gengar", "094/102", "x", 1], ["Mew", "R/RGB", "RGB Rare", 99], ["Mew", "G/RGB", "RGB Rare", 99], ["Mew", "B/RGB", "RGB Rare", 99]);
+eq("the red, green and blue Mews, in Cardmarket's order", numbers(numberCards(ours([1, "Zoroark ex [x | y]"], [907672, "Mew [Psychic | 30C]"], [907953, "Gengar"], [909509, "Mew [Psychic | 30C]"], [909510, "Mew [Psychic | 30C]"], [909511, "Mew [Psychic | 30C]"]), rgb)),
+  { 1: "010", 907672: "065", 907953: "094", 909509: "R/RGB", 909510: "G/RGB", 909511: "B/RGB" });
+
 /* -- rarity --------------------------------------------------------------- */
 const deck = { lang: "ja", expansion: "Some Deck", theirs: theirs(["A", "1", "None"]) }, booster = { lang: "ja", expansion: "30th Celebration JP", theirs: theirs(["A", "1", "None"], ["B", "2", "Art Rare"]) };
 eq("a deck's cards are fixed", rarityOf("None", deck), "Fixed");

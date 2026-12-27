@@ -1,3 +1,5 @@
+import { isColour, rgbNumber } from "./rgb.js";
+import { dropWrongNumerator, dropWrongSetTotal } from "@compfinder/core/cardnumber.js";
 import CompFinderPricing from "@compfinder/core/pricing.js";
 import { bareNumber } from "@compfinder/core/cardnumber.js";
 
@@ -51,4 +53,9 @@ export function buildCompTokens(card, fallbackQuery) {
 // eight callers change their imports for a move that changes no behaviour.
 export { bareNumber, dropWrongNumerator, dropWrongSetTotal } from "@compfinder/core/cardnumber.js";
 
-export default { buildCompTokens, bareNumber };
+/** The sales that could be this card, going by the number in the title. */
+export const sameNumber = (comps, number) => rgbNumber(number)
+  ? comps.filter((c) => isColour(c.title, number))
+  : dropWrongNumerator(dropWrongSetTotal(comps, number), number);
+
+export default { buildCompTokens, bareNumber, sameNumber };

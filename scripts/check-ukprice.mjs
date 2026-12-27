@@ -82,6 +82,12 @@ const sp = derive(syl, syl.q, { comps: two, hasNextPage: false }, { comps: [] },
 ok("and the page says so", sp.caveats.some((x) => /^We left out 5 cheaper sales, £55\.00 or less/.test(x.text)));
 const worn = priceCard(syl, two.filter((x) => !/30th/.test(x.title)));
 eq("the same sales with nothing labelled all count", worn.used, 12);
+/* -- the red, green and blue Mews ------------------------------------------ */
+const red = { name: "Mew", number: "R/RGB", set: "30th Celebration", language: "English", q: "Mew R/RGB 30th Celebration" };
+const mews = [...many(3, "Pokemon Mew R/RGB 30th Celebration", 2000), ...many(2, "Mew Red RGB Rare 30th Celebration", 2000), ...many(6, "Mew B/RGB 30th Celebration", 3000), ...many(9, "Mew 065/128 30th Celebration", 1), ...many(4, "Mew 30th Celebration RGB", 2500), comp("Mew Red Green Blue RGB set 30th Celebration", 7000)];
+eq("a red Mew is priced off red ones alone", ((r) => [r.pence, r.used])(priceCard(red, mews)), [200000, 5]);
+eq("no red sales is no price, never another Mew's", ((r) => [r.pence, r.used])(priceCard(red, mews.slice(5))), [null, 0]);
+eq("the ordinary one never takes theirs", ((r) => [r.pence, r.used])(priceCard({ ...red, number: "065", q: "Mew 065 30th Celebration" }, mews)), [100, 9]);
 
 /* -- the same figure everywhere ------------------------------------------- */
 const p = priceCard(card, [...many(5, Q, 100), ...many(9, Q, 150, US)]);

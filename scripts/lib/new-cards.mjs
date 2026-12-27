@@ -8,6 +8,7 @@
  * would price one Mew as another, so a card we can't place is reported and
  * left out.
  */
+import { rgbNumber } from "../../apps/public/lib/rgb.js";
 import { nameKey } from "./card-images.mjs";
 import { cardBase, matchGroup, numberOf, sealedLang, setFromSealed, setKey, variantOf } from "./post-items.mjs";
 import { languageOf } from "../../apps/public/lib/resolve.js";
@@ -26,7 +27,7 @@ const ENERGY = { G: "grass", R: "fire", W: "water", L: "lightning", P: "psychic"
 export const sameKey = (name) => nameKey(cardBase(catalogueName(name).replace(/^(Nidoran) ?(?:([♂])|♀)$/, (_, n, m) => `${n} ${m ? "M" : "F"}`).replace(/\[?\b([GRWLPFDMYNC])\b\]?(?= Energy)/, (_, l) => ENERGY[l])).replace(/^Basic (?=\w+ Energy$)/i, "")
   .normalize("NFKD").replace(/[\u0300-\u036f]/g, "").replace(/[’‘`]/g, "'"));
 
-const numeric = (n) => { const m = /^(\D*)(\d+)(.*)$/.exec(n); return m ? [m[1], Number(m[2]), m[3]] : [n, 0, ""]; };
+const numeric = (n) => { if (rgbNumber(n)) return ["", "RGB".indexOf(rgbNumber(n)[0]), ""]; const m = /^(\D*)(\d+)(.*)$/.exec(n); return m ? [m[1], Number(m[2]), m[3]] : [n, 0, ""]; };
 const byNumber = (p, q) => { const x = numeric(p.number), y = numeric(q.number); return (p.part || 0) - (q.part || 0) || x[0].localeCompare(y[0]) || x[1] - y[1] || x[2].localeCompare(y[2]); };
 
 /**
@@ -44,7 +45,7 @@ const byNumber = (p, q) => { const x = numeric(p.number), y = numeric(q.number);
 export function numberCards(ours, theirs, held = [], { ordered = true } = {}) {
   const group = (rows, key) => Map.groupBy(rows, key);
   const mine = group(ours, (c) => sameKey(c.name)), had = group(held, (c) => sameKey(c.name));
-  const listed = group(theirs.filter((p) => !p.sealed && /\d/.test(p.number || "") && !notACard(p.name) && !/^code card/i.test(p.name)), (p) => sameKey(p.name));
+  const listed = group(theirs.filter((p) => !p.sealed && (/\d/.test(p.number || "") || rgbNumber(p.number)) && !notACard(p.name) && !/^code card/i.test(p.name)), (p) => sameKey(p.name));
   const found = new Map(), left = [];
   for (const [key, cards] of mine) {
     const all = listed.get(key) || [];
@@ -56,7 +57,7 @@ export function numberCards(ours, theirs, held = [], { ordered = true } = {}) {
     const why = !all.length ? "not in TCGplayer's list of the set" : split && cards.length !== free.length ? "sold in patterns we can't tell apart"
       : !free.length ? "we hold every number that name has" : cards.length !== free.length ? `${cards.length} on Cardmarket, ${free.length} on TCGplayer` : !ordered && cards.length > 1 ? "several with that name" : null;
     if (why) { left.push(...cards.map((c) => ({ ...c, why }))); continue; }
-    [...cards].sort((a, b) => a.id - b.id).forEach((c, i) => found.set(c.id, { number: free[i].number.split("/")[0].trim(), rarity: free[i].rarity, image: free[i].image, part: free[i].part, of: cards.length }));
+    [...cards].sort((a, b) => a.id - b.id).forEach((c, i) => found.set(c.id, { number: rgbNumber(free[i].number) || free[i].number.split("/")[0].trim(), rarity: free[i].rarity, image: free[i].image, part: free[i].part, of: cards.length }));
   }
   // A card numbered by order should rise with its neighbours. One copy out of
   // place is settled by the others; two could be each other, so that name goes.
@@ -96,7 +97,9 @@ export function rarityOf(theirs, { lang, expansion, theirs: list = [] }) {
 export const isPromoSet = (name) => /\bpromos?\b/i.test(name || "");
 
 /** Every card of a set and of the ones split off it, which Cardmarket adds after it. */
-const productsOf = (match) => match.all.flatMap((x, part) => (x.products || []).map((p) => ({ ...p, part })));
+const productsOf = (match) => match.all.flatMap((x, part) => (x.products || []).map((p) => (rgbNumber(p.number)
+  // The red, green and blue Mew: "Mew - R/RGB" there, and added to Cardmarket after everything else.
+  ? { ...p, name: p.name.replace(/ - [RGB]\/RGB$/, ""), part: 99 } : { ...p, part })));
 
 /** Our name for a set of theirs: "ME06: Delta Reign" → "Delta Reign". */
 const bare = (name) => String(name).replace(/^[A-Za-z][\w+-]*:\s*/, "").replace(/^MEGA Expansion\s+/, "").trim();

@@ -1181,6 +1181,11 @@ don't.
   number order. Tested on 235 sets we already held, 0.2% came out different,
   and several of those look like our own rows swapped. `--check` runs that
   test again. It refuses when the counts differ or two copies are out of place.
+- **30th Celebration's red, green and blue Mews are R/RGB, G/RGB and B/RGB**,
+  the only numbers with no digit. `apps/public/lib/rgb.js` reads them for the
+  search, the pricing and this job; a coloured Mew is priced off titles that say
+  its colour, and never off the 14c Mew 065. Cardmarket's V1, V2 and V3 are red,
+  green and blue, in id order, in English and Japanese.
 - **It only adds.** A row we hold is never written to, whatever Cardmarket or
   TCGplayer now say.
 - **A Japanese set that shares an English name gets " JP"**, as they always

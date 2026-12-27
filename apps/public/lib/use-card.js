@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import CompFinderPricing from "@compfinder/core/pricing.js";
-import { buildCompTokens, dropWrongSetTotal, dropWrongNumerator } from "./tokens.js";
+import { buildCompTokens, sameNumber } from "./tokens.js";
 import { UK, splitByMarket } from "./markets.js";
 import { settingsForCard } from "./settings.js";
 import { priceCard } from "./price.js";
@@ -339,9 +339,7 @@ export function derive(card, searchText, soldRes, liveRes, windowDays = DEFAULT_
   // listings up now would clear in about 12 days" and this one said nothing.
   // Counted from the guarded, UK-filtered live set below rather than the raw
   // response, so it's the same population the price used.
-  const liveGuarded = dropWrongNumerator(
-    dropWrongSetTotal(liveRes.comps || [], card.number), card.number
-  );
+  const liveGuarded = sameNumber(liveRes.comps || [], card.number);
   const liveUkCount = splitByMarket(liveGuarded, UK).chosen.length;
 
   // How often the card sells is about every sale on eBay UK, wherever the

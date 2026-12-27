@@ -86,6 +86,13 @@ const UMBREONS = [
 }
 
 {
+  // 30th Celebration's Mews have no digit in the number.
+  const mews = ["065", "R/RGB", "G/RGB", "B/RGB"].map((n, i) => ({ cardmarket_id: i, name: "Mew", collector_number: n, expansion: "30th Celebration", expansion_code: "30C", rarity: null, game: "pokemon" }));
+  const green = rankCards(mews, parseQuery("mew g/rgb 30th Celebration"));
+  if (!green.confident || green.candidates[0].row.collector_number !== "G/RGB") fail("mew g/rgb should be the green Mew");
+}
+
+{
   // A coincidental substring match with a contradicting number priced a
   // Quintessential Quintuplets card, because one candidate meant confident.
   const junk = [row(9, "Unexpected Response, Miku Nakano", "122", "The Quintessential Quintuplets", "QQ", "Rare")];
