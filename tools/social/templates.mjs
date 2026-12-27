@@ -34,8 +34,8 @@ const CSS = `${FONT}
 *{box-sizing:border-box;margin:0}
 body{width:var(--w);height:var(--h)}
 .a{width:var(--w);height:var(--h);position:relative;overflow:hidden;background:var(--paper);color:var(--ink);font:500 26px/1.25 "Schibsted Grotesk";display:flex;flex-direction:column}
-.light{--paper:#FFFFFF;--ink:#14161A;--muted:#5C626C;--soft:#F1F2F4;--hair:#E3E5E8;--bar:#D3D6DB;--junk:#9AA0A8;--up:#0B7A43;--down:#C22B1F}
-.dark{--paper:#14161A;--ink:#FFFFFF;--muted:#A3A9B2;--soft:#23262C;--hair:#33373E;--bar:#3E434B;--junk:#6B717A;--up:#3CCB7F;--down:#FF6B61}
+.light{--paper:#FFFFFF;--ink:#14161A;--muted:#5C626C;--soft:#F1F2F4;--hair:#E3E5E8;--bar:#D3D6DB;--up:#0B7A43;--down:#C22B1F}
+.dark{--paper:#14161A;--ink:#FFFFFF;--muted:#A3A9B2;--soft:#23262C;--hair:#33373E;--bar:#3E434B;--up:#3CCB7F;--down:#FF6B61}
 .post{padding:52px 48px 44px}.tall{padding:270px 80px 270px}
 header{display:flex;justify-content:space-between;align-items:center;flex:none}
 header img{height:55px;width:auto;display:block}.tall header img{height:72px}
@@ -51,8 +51,6 @@ footer{border-top:2px solid var(--hair);padding-top:26px;margin-top:auto;flex:no
 .up{color:var(--up)}.down{color:var(--down)}
 .strip{display:flex;align-items:flex-end;position:relative;border-bottom:3px solid var(--ink)}
 .strip i{display:block;flex:1;background:var(--bar);position:relative}
-.strip i.junk{background:none;border:5px solid var(--junk);border-bottom:0;overflow:hidden}
-.strip i.junk::after{content:"";position:absolute;left:-60%;right:-60%;top:45%;height:5px;background:var(--junk);transform:rotate(-60deg)}
 .strip i.last{background:var(--ink)}
 .strip b{position:absolute;right:0;bottom:calc(100% + 12px);font-weight:800;font-size:34px;line-height:1;letter-spacing:-.02em;font-style:normal;white-space:nowrap}
 .stats{display:flex;border-top:2px solid var(--hair)}.stats>div{flex:1;padding-top:20px}
@@ -72,27 +70,23 @@ const scan = (c, w, style = "") => (c.image
 const fit = (tag, text, size, max, style = "") => `<${tag} data-fit="${max}" style="font-size:${size}px;${style}">${text}</${tag}>`;
 
 /** Placeholder bars, used only when there are no sales to draw. The kit's own. */
-const BLANK = [42, 55, 48, -96, 50, 58, -18, 52, 61, 46, -86, 57, 63, 60].map((v) => ({ pence: Math.abs(v), junk: v < 0 }));
+const BLANK = [42, 55, 48, 50, 58, 52, 61, 46, 57, 63, 60].map((v) => ({ pence: v }));
 
 /**
- * The comp strip. `sales` is oldest first: { pence, junk }. The last counted
- * one is the black bar. A left-out sale can be ten times the card (a slab), so
- * the scale is the counted sales' and anything past it is drawn to the top.
+ * The comp strip: the sales we counted, oldest first, the last one black. A
+ * sale marked `junk` is never drawn (decided 2026-12-27: slashed bars had to
+ * be explained). With nothing counted it is marked blank, which holds the post.
  */
 export function strip(sales, height, { price = true } = {}) {
-  const real = sales?.length ? sales : BLANK;
-  const counted = real.filter((s) => !s.junk);
-  const top = Math.max(...counted.map((s) => s.pence)) * 1.5;
-  const last = real.lastIndexOf(counted.at(-1));
+  const counted = (sales || []).filter((s) => !s.junk && s.pence > 0), blank = !counted.length;
+  const real = blank ? BLANK : counted;
+  const top = Math.max(...real.map((s) => s.pence)) * (price ? 1.5 : 1);
   const bars = real.map((s, i) => {
-    const h = Math.max(4, Math.min(1, s.pence / top) * 100).toFixed(1);
-    return i === last ? `<i class="last" style="height:${h}%">${price ? `<b>${gbp(sales?.length ? s.pence : 0)}</b>` : ""}</i>` : `<i class="${s.junk ? "junk" : ""}" style="height:${h}%"></i>`;
+    const h = Math.max(4, (s.pence / top) * 100).toFixed(1);
+    return i === real.length - 1 ? `<i class="last" style="height:${h}%">${price ? `<b>${gbp(blank ? 0 : s.pence)}</b>` : ""}</i>` : `<i style="height:${h}%"></i>`;
   });
-  return `<div class="strip" style="height:${height}px;gap:${Math.round(984 / real.length / 4)}px">${bars.join("")}</div>`;
+  return `<div class="strip${blank ? " nosales" : ""}" style="height:${height}px;gap:${Math.round(984 / real.length / 4)}px">${bars.join("")}</div>`;
 }
-
-/** Only said when there is some on the picture. */
-const junkNote = (c) => (!c.strip?.length || c.strip.some((s) => s.junk) ? " Crossed through is junk we left out." : "");
 
 /* Slot 1 */
 export function compOfTheDay(c) {
@@ -105,7 +99,7 @@ ${fit("p", gbp(c.lastPence), 136, 1, "font-weight:900;letter-spacing:-.05em;line
 <p class="muted" style="font-size:24px;margin-top:14px">Sold ${day(c.lastDate)} on eBay UK, raw card</p>
 </div></div>
 <div style="margin-top:40px">${strip(c.strip, 270, { price: false })}</div>
-<p class="muted" style="font-size:20px;margin:14px 0 40px">Each bar is a sale. Black is the last comp.${junkNote(c)}</p>
+<p class="muted" style="font-size:20px;margin:14px 0 40px">Each bar is a sale. Black is the last comp.</p>
 <div class="stats"><div><p class="label">30-day median</p><strong>${gbp(c.medianPence)}</strong></div>
 <div><p class="label">30-day range</p><strong>${c.loPence ? `${gbp(c.loPence)} to ${gbp(c.hiPence)}` : "£00.00 to £00.00"}</strong></div>
 <div style="flex:.62"><p class="label">Sales counted</p><strong>${count(c.sales)}</strong></div></div>
@@ -185,7 +179,7 @@ export function higherLowerAnswer(c) {
 <p class="label" style="margin-top:auto;color:var(--ink)">Last comp, ${day(c.lastDate)}</p>${fit("p", gbp(c.lastPence), 150, 1, "font-weight:900;letter-spacing:-.05em;line-height:1;margin-top:8px;white-space:nowrap")}
 <p style="font-size:34px;margin-top:12px"><b class="${up || !known ? "up" : "down"}">${known ? move(c.lastPence / c.linePence - 1) : "▲ +00%"}</b> <span class="muted">on ${gbp(c.linePence)}</span></p></div></div>
 <div style="margin-top:auto">${strip(c.strip, 250, { price: false })}</div>
-<p class="muted" style="font-size:28px;margin-top:22px">eBay UK sold.${junkNote(c)}<br>Check yours at <b style="color:var(--ink)">lastcomp.co.uk</b></p>`);
+<p class="muted" style="font-size:28px;margin-top:22px">eBay UK sold, junk left out.<br>Check yours at <b style="color:var(--ink)">lastcomp.co.uk</b></p>`);
 }
 
 /** Every picture a day needs: [file name, html, size]. */
@@ -210,5 +204,6 @@ export function unfilled(html) {
   const text = html.replace(/<style>.*?<\/style>/gs, " ").replace(/<[^>]*>/g, " ");
   const bad = text.match(/\[[^\]]*\]|£0+\.00|Card scan|\b(?:undefined|NaN|null)\b|[+-]00%/g) || [];
   if (/—/.test(text)) bad.push("em dash");
+  if (/class="strip nosales"/.test(html)) bad.push("no counted sales");
   return [...new Set(bad)];
 }

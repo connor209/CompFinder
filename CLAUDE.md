@@ -499,8 +499,8 @@ stream` (the relay, only while streaming).
 
 - `scripts/check-social.mjs` — the daily posts (`tools/social`): a post with any
   figure, name or picture missing is held rather than drawn, a price always has
-  its pence, the black bar is the last counted sale, and junk is only mentioned
-  when some is drawn.
+  its pence, the black bar is the last counted sale, a sale we left
+  out is never drawn, and no counted sales means the post is held.
 
 Every case in the first two is a real expansion code or a real sold-listing title. The
 false-positive cases matter more than the true ones: each is something a draft

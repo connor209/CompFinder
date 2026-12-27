@@ -26,14 +26,13 @@ assert.equal(day("2026-12-06"), "6 Dec"); assert.equal(day(""), "[date]");
 // The black bar is the last COUNTED sale, even when junk sold after it.
 const s = strip([{ pence: 100 }, { pence: 110 }, { pence: 900, junk: true }], 200);
 assert.equal((s.match(/class="last"/g) || []).length, 1);
-assert.ok(s.indexOf('class="last"') < s.indexOf('class="junk"'));
-assert.ok(s.includes('class="junk" style="height:100.0%"'), "a slab is drawn to the top, not off it");
+assert.equal((s.match(/<i /g) || []).length, 2, "a sale we left out is never drawn");
+assert.ok(s.includes("£1.10"));
 
 assert.ok(higherLowerAnswer(card({ lastPence: 110000 })).includes("Higher."));
 assert.ok(higherLowerAnswer(card({ lastPence: 90000 })).includes("Lower."));
 assert.ok(unfilled(higherLowerAnswer(card({ lastPence: 102000 }))).length, "sold for exactly the line: neither, so held");
 assert.ok(!daySet(full()).some(([, h]) => /circle back|dearest|—|undefined/.test(h.replace(/<style>.*?<\/style>/gs, ""))));
 assert.ok(unfilled("<p>a — b</p>").length);
-assert.ok(compOfTheDay(card()).includes("Crossed through"));
-assert.ok(!compOfTheDay(card({ strip: [{ pence: 100 }] })).includes("Crossed through"), "no junk drawn, none mentioned");
+for (const none of [undefined, [], [{ pence: 900, junk: true }]]) assert.ok(unfilled(compOfTheDay(card({ strip: none }))).length, "no counted sales: held, never drawn with example bars");
 console.log("social: ok");
