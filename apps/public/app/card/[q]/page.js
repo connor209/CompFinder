@@ -1,6 +1,8 @@
 import { unstable_cache } from "next/cache";
 import CardScreen from "./CardScreen";
 import { windowFromParam } from "@/lib/windows";
+import { pokemonLinks } from "../../pokemon/cached";
+import { pokemonInQuery, pokemonOn } from "@/lib/market/pokemon";
 import { serverCard, findPublished, siblingsOf, cardPageDirectives } from "@/lib/card-page";
 
 /**
@@ -89,16 +91,23 @@ export default async function CardPage({ params, searchParams }) {
   const query = decodeURIComponent(q || "");
   const window = windowFromParam(days);
 
+  // Which Pokémon it is, for the way through to all of that Pokémon's cards.
+  // A published card's own name is surer than whatever was typed.
+  const published = findPublished(query);
+
   // For a card we publish, read the price out of the cache here so it is in
   // the HTML. Everything else — and any published card not currently warm —
   // gets null and the browser fetches exactly as it did before. Reading only;
   // a crawler never costs a SoldComps request. See lib/card-page.js.
-  const initial = await cachedServerCard(query, window);
+  const [initial, pokemon] = await Promise.all([
+    cachedServerCard(query, window),
+    pokemonLinks(published ? pokemonOn(published.name) : pokemonInQuery(query))
+  ]);
 
   // Manifest-only, so it costs nothing: the set this card belongs to and six
   // others from it, for the strip at the bottom. Unpublished cards get null
   // and the strip simply doesn't render.
   const { set, siblings } = siblingsOf(query);
 
-  return <CardScreen query={query} days={window} initial={initial} set={set} siblings={siblings} />;
+  return <CardScreen query={query} days={window} initial={initial} set={set} siblings={siblings} pokemon={pokemon} />;
 }

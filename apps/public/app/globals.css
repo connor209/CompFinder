@@ -336,6 +336,21 @@ a.stat:hover .eyebrow { text-decoration:underline; }
 .filters .btn { white-space:nowrap; }
 .listcount { margin:0 0 18px; }
 
+/* --- one Pokémon's cards --- */
+.pk-top { display:grid; grid-template-columns:96px minmax(0,1fr); gap:20px 24px; align-items:center; }
+.pk-pic { padding:4px 0 0 6px; }
+.pk-pic .art { transform:rotate(-4deg); box-shadow:0 16px 26px -9px rgba(5,10,20,.55); }
+.pk-price .block { font-size:clamp(40px,13vw,70px); }
+.pk-facts { grid-column:1 / -1; }
+.pk-facts p { margin:0; }
+.pk-facts p + p { margin-top:4px; }
+.pk-lang { margin-top:44px; }
+.pk-lang h2 { margin-bottom:4px; }
+.pk-lang .boardhead { margin-bottom:18px; }
+.link.next + .link.next { margin-left:18px; }
+.pk-more { margin:28px 0 0; }
+.phead + .sheet .pk-lang:first-child { margin-top:0; }
+
 /* --- the Studio, and where a post leads --- */
 .maker { display:grid; gap:48px; }
 .maker > * { min-width:0; }
@@ -478,7 +493,13 @@ a.stat:hover .eyebrow { text-decoration:underline; }
   .filters { grid-template-columns:2fr 1fr .7fr .7fr 1.3fr auto; }
   .filters label:first-child, .filters .btn { grid-column:auto; }
   .filters.five { grid-template-columns:2fr 1.3fr 1fr 1.3fr auto; }
+  .filters.four { grid-template-columns:2fr 1.3fr 1.3fr auto; }
+  .pk-top { grid-template-columns:170px minmax(0,1fr); gap:0 44px; }
+  .pk-pic { grid-row:1 / 3; }
+  .pk-price { align-self:end; }
+  .pk-facts { grid-column:2; align-self:start; padding-top:16px; }
   .gallery { grid-template-columns:repeat(5,minmax(0,1fr)); gap:38px 26px; }
+  .gallery.six { grid-template-columns:repeat(6,minmax(0,1fr)); }
   .itempage .gallery { grid-template-columns:repeat(3,minmax(0,1fr)); }
 
   .maker { grid-template-columns:minmax(0,1fr) minmax(0,1.05fr); gap:64px; align-items:start; }

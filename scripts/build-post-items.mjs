@@ -20,12 +20,14 @@ import { cardFromRow } from "../apps/public/lib/card-query.js";
 import { slugify } from "../apps/public/lib/slug.js";
 import { windowDates } from "../apps/public/lib/market/build.js";
 import { laneForDate } from "../apps/public/lib/market/facts.js";
+import { pokemonIndex } from "../apps/public/lib/market/pokemon.js";
+import { POKEMON_ROW } from "../apps/public/lib/market/items.js";
 import { judgeMove } from "../apps/public/lib/market/signals.js";
 import { makeRest, pool, chunks } from "./lib/rest.mjs";
 import { tcgcsv } from "./lib/image-sources.mjs";
 import {
   SEALED_CATEGORIES, sealedType, sealedLang, setFromSealed, sealedName, guidePrice, sealedMove, cardType, cardBase,
-  indexProducts, matchProduct, matchGroup, matchSealed, spellOut, SUBSET
+  indexProducts, matchProduct, matchGroup, matchSealed, spellOut, withSex, SUBSET
 } from "./lib/post-items.mjs";
 import { nameKey } from "./lib/card-images.mjs";
 
@@ -216,7 +218,7 @@ for (const m of market) {
   if (pictures && !m.image) count(`English, no art of its own: ${f.product?.image ? "found" : f.why || "no picture"}`);
   const { cardmarket_id: id, ...rest } = m;
   items.push({
-    id, kind: "card", lang: "en", ...rest, rarity: rarityOf(m.rarity), sealed_type: null, as_of: asOf,
+    id, kind: "card", lang: "en", ...rest, name: withSex(m.name, r?.name), rarity: rarityOf(m.rarity), sealed_type: null, as_of: asOf,
     image: m.image || f.product?.image || null, card_type: cardType(f.product?.type || f.type, m.name) || typeOf(m.name)
   });
 }
@@ -238,7 +240,7 @@ for (const r of japanese) {
   const released = set?.match?.group.released || null;
   const setName = r.expansion.replace(/\s*\(Japanese\)$/i, "").replace(/ JP$/, "");
   items.push({
-    id: r.cardmarket_id, kind: "card", lang: "ja", q: null, name: cardFromRow(r).name, number: r.collector_number, set_name: setName, set_slug: slugify(setName),
+    id: r.cardmarket_id, kind: "card", lang: "ja", q: null, name: withSex(cardFromRow(r).name, r.name), number: r.collector_number, set_name: setName, set_slug: slugify(setName),
     lane: laneForDate(released), released, rarity: rarityOf(r.rarity), card_type: cardType(f.product?.type || f.type, r.name) || typeOf(r.name), sealed_type: null,
     artist: null, artist_slug: null, image: f.product?.image || r.image_small || null, pence: pence(g.eur), low_pence: pence(row.low), ...moves(row, cardMove), as_of: asOf
   });
@@ -291,6 +293,7 @@ const facets = {
     .map(({ slug, name, count: n }) => ({ slug, name, count: n })).sort((a, b) => a.name.localeCompare(b.name)),
   rarities: tallyBy(items.filter((r) => r.kind === "card" && r.lang === "en"), (r) => r.rarity, (r) => ({ name: r.rarity })).sort((a, b) => b.count - a.count).slice(0, 24).map((r) => r.name)
 };
+const pokemon = pokemonIndex(items);
 
 // -- report -------------------------------------------------------------------
 const pct = (a, b) => `${a} of ${b} (${b ? Math.round((a / b) * 100) : 0}%)`;
@@ -308,6 +311,7 @@ skipped.sort((a, b) => (b.row.trend || 0) - (a.row.trend || 0)).slice(0, dry ? 6
 const types = tallyBy(items.filter((r) => r.kind === "card"), (r) => r.card_type || "unknown", (r) => ({ name: r.card_type }));
 console.log(`\ncard types: ${types.map((t) => `${t.name} ${t.count}`).join(", ")}`);
 console.log(`facets: ${facets.sets.length} sets, ${facets.artists.length} artists, ${facets.rarities.length} rarities · ${items.length} items`);
+console.log(`Pokémon with a priced card: ${pokemon.length}`);
 
 if (dry) { console.log("\nDry run: nothing written."); process.exit(0); }
 const nSealed = items.filter((r) => r.kind === "sealed").length;
@@ -315,6 +319,6 @@ if (items.length < 1500 || nSealed < 300 || items.length < stored.size * 0.6) {
   console.error(`Only ${items.length} items (${nSealed} sealed, ${stored.size} saved now); refusing to replace them.`); process.exit(1);
 }
 await pool(chunks(items, 500), 4, (c) => upsert("post_items", c, "id"));
-await upsert("post_facets", [{ id: 1, payload: facets, as_of: asOf }], "id");
+await upsert("post_facets", [{ id: 1, payload: facets, as_of: asOf }, { id: POKEMON_ROW, payload: { asOf, pokemon }, as_of: asOf }], "id");
 await remove("post_items", `as_of=lt.${asOf}`);
 console.log(`\nSaved ${items.length} items as of ${asOf}.`);

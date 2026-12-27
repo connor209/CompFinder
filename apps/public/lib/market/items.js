@@ -6,11 +6,15 @@
  * degrades to null before that has run, and none of them can reach SoldComps.
  */
 import { createPublicClient } from "../supabase.js";
+import { namePattern, named, pokemonOn } from "./pokemon.js";
 import { CARD_TYPES, LANGS, SEALED_TYPES, itemPath, itemSearch } from "./items-shared.js";
 
 export { CARD_TYPES, LANGS, SEALED_TYPES, itemPath, itemSearch };
 
 export const ITEM_COLUMNS = "id,kind,lang,q,name,number,set_name,set_slug,lane,released,rarity,card_type,sealed_type,artist,artist_slug,image,pence,low_pence,week_pct,month_pct,quarter_pct,as_of";
+
+/** post_facets holds two rows: 1 is the Studio's menus, 2 is every Pokémon with a priced card. */
+export const POKEMON_ROW = 2;
 
 const num = (v) => (v == null ? null : Number(v));
 export function shapeItem(r) {
@@ -78,4 +82,36 @@ export async function loadFacets() {
   }
 }
 
-export default { loadItems, loadItemsById, loadFacets, itemPath, itemSearch, SEALED_TYPES, LANGS, CARD_TYPES };
+/** Every card of one Pokémon, dearest first, or null when the table can't be read. */
+export async function loadPokemonCards(species) {
+  try {
+    const db = createPublicClient(), rows = [];
+    // A thousand rows is the most one read returns. Mew's net brings in every Mewtwo.
+    for (let from = 0; ; from += 1000) {
+      const { data, error } = await db.from("post_items").select(ITEM_COLUMNS).eq("kind", "card").ilike("name", namePattern(species))
+        .order("pence", { ascending: false }).order("id").range(from, from + 999);
+      if (error) { console.error("pokemon cards:", error.message); return null; }
+      rows.push(...data);
+      if (data.length < 1000) break;
+    }
+    return rows.filter((r) => pokemonOn(r.name, r.card_type).some((s) => s.slug === species.slug)).map(shapeItem);
+  } catch (err) {
+    console.error("pokemon cards:", err?.message);
+    return null;
+  }
+}
+
+/** { asOf, list: [{ no, name, slug, gen, en, ja, pence, image }] } in Pokédex order, or null before the nightly job has written it. */
+export async function loadPokemonIndex() {
+  try {
+    const { data, error } = await createPublicClient().from("post_facets").select("payload").eq("id", POKEMON_ROW).maybeSingle();
+    if (error) { console.error("pokemon index:", error.message); return null; }
+    const list = named(data?.payload?.pokemon);
+    return list.length ? { asOf: data.payload.asOf, list } : null;
+  } catch (err) {
+    console.error("pokemon index:", err?.message);
+    return null;
+  }
+}
+
+export default { loadItems, loadItemsById, loadFacets, loadPokemonCards, loadPokemonIndex, itemPath, itemSearch, SEALED_TYPES, LANGS, CARD_TYPES };

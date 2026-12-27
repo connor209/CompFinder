@@ -27,6 +27,7 @@ export const CHANGELOG = [
   {
     date: "2026-12-27",
     changes: [
+      "Pick a Pokémon and see all of its cards: every Gengar we have a price for, dearest first, with English and Japanese kept apart. There's one for nearly every Pokémon, and card pages link to them. These are European averages too.",
       "Sealed Pokémon now has its own section: booster boxes, Elite Trainer Boxes, tins and packs, with pictures and what they go for.",
       "So do Japanese cards, listed under their English names. Prices for both are European averages, and every page says so. The UK sold prices are still for English cards only.",
       "Seen one of our price lists on social media? The address on the picture brings you to the same list with today's prices on it."

@@ -1,7 +1,8 @@
 import { pricedCards, publishedSets } from "@/lib/card-page";
 import { siteUrl } from "@/lib/indexing";
 import { loadSnapshot } from "@/lib/market/read";
-import { loadItems } from "@/lib/market/items";
+import { loadItems, loadPokemonIndex } from "@/lib/market/items";
+import { pokemonDirectives, pokemonPath } from "@/lib/market/pokemon";
 
 /**
  * Only pages with something on them.
@@ -42,6 +43,19 @@ export default async function sitemap() {
   for (const [path, where] of [["/sealed", { kind: "sealed" }], ["/japanese", { kind: "card", lang: "ja" }]]) {
     const newest = (await loadItems({ ...where, size: 1 }))?.rows[0];
     if (newest) staticPages.push({ url: `${base}${path}`, lastModified: new Date(newest.asOf), changeFrequency: "daily", priority: 0.8 });
+  }
+
+  // The page and this list ask the same function, so a Pokémon too thin to be
+  // indexed is never submitted either.
+  const pokemon = await loadPokemonIndex();
+  if (pokemon) {
+    const lastModified = new Date(pokemon.asOf);
+    staticPages.push({ url: `${base}/pokemon`, lastModified, changeFrequency: "daily", priority: 0.8 });
+    for (const p of pokemon.list) {
+      if (pokemonDirectives(pokemonPath(p.slug), { count: p.en + p.ja, plain: true }).alternates) {
+        staticPages.push({ url: `${base}${pokemonPath(p.slug)}`, lastModified, changeFrequency: "weekly", priority: 0.7 });
+      }
+    }
   }
 
   let queries = [];

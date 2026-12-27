@@ -330,4 +330,14 @@ export function spellOut(name, product) {
   return m && theirs ? name.replace(m[0], `(${theirs[1].split(/\s*\/\s*/).join(", ")})`) : name;
 }
 
-export default { sealedType, sealedLang, setFromSealed, sealedName, guidePrice, cardType, variantOf, matchProduct, indexProducts, matchGroup, matchSealed, spellOut };
+/**
+ * Cardmarket writes a Nidoran's sex as "[M]" or "[F]", and cleaning the name
+ * for a search takes it off with the attacks. They are two Pokémon with two
+ * prices, so it goes back on.
+ */
+export function withSex(name, raw) {
+  const sex = /\bNidoran\s*(?:\[([MF])\]|([♂♀]))/i.exec(String(raw || ""));
+  return !sex || /[♂♀]/.test(name) ? name : name.replace(/\bNidoran\b/i, `$&${sex[2] || (/m/i.test(sex[1]) ? "♂" : "♀")}`);
+}
+
+export default { sealedType, sealedLang, setFromSealed, sealedName, guidePrice, cardType, variantOf, matchProduct, indexProducts, matchGroup, matchSealed, spellOut, withSex };
