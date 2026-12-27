@@ -6,10 +6,10 @@
  *   node scripts/track-sold.mjs                # look them up and keep them
  *   node scripts/track-sold.mjs --limit 20     # a smaller day
  *
- * Top 20 cards of each set at £5 and over: about 1,200. The 100 that sell
- * fastest are looked up daily and the rest weekly, about 255 a day, because the
+ * Top 20 cards of each set at £5 and over: about 3,850. The 100 that sell
+ * fastest are looked up daily and the rest as they fit, 260 a day, because the
  * plan is 10,000 requests a month and visitors, the Studio and the app need
- * the rest. A look returns 90 days of dated sales, so a weekly card still gets
+ * the rest. Price builds, made in the Studio, come before that top 20. A look returns 90 days of dated sales, so a weekly card still gets
  * its daily history.
  *
  * Goes through /api/price like the warmer, so every look also refreshes the
@@ -19,7 +19,7 @@ import { cardFromRow, queryForCard } from "../apps/public/lib/card-query.js";
 import { DEFAULT_SOLD_WINDOW } from "../apps/public/lib/windows.js";
 import { auditHeaders } from "./lib/audit-headers.mjs";
 import { makeRest, chunks } from "./lib/rest.mjs";
-import { DAILY_LIMIT, chooseCards, dueCards, leftToday, readLook } from "./lib/track-sold.mjs";
+import { DAILY_LIMIT, dueCards, leftToday, readLook, trackedCards } from "./lib/track-sold.mjs";
 
 const args = process.argv.slice(2), dry = args.includes("--dry-run");
 const argOf = (name) => { const i = args.indexOf(name); return i >= 0 ? args[i + 1] : null; };
@@ -43,10 +43,21 @@ try {
   if (!dry) process.exit(0);
 }
 
-const items = (await keyset("post_items", "id,q,set_slug,pence", "kind=eq.card&lang=eq.en&pence=gte.500&q=not.is.null", "id")).map((r) => ({ ...r, id: Number(r.id) }));
-const cards = chooseCards(items);
-const { today, due, fast } = dueCards(cards, state, { limit: Math.min(limit, leftToday(state)) });
-console.log(`${cards.length} cards tracked from ${new Set(cards.map((c) => c.set_slug)).size} sets · ${fast} of them daily · ${due} due · looking up ${today.length}`);
+// Builds come from the Studio (migration 055). Without it, the dearest of every set.
+let builds = [];
+try {
+  builds = await call("sold_builds?select=*&order=created_at.asc");
+  state = new Map((await keyset("sold_cards", "id,looked_at,tried_at,sales_week", "", "id")).map((r) => [Number(r.id), r]));
+} catch (err) {
+  if (!err.missing && !/42703/.test(err.message)) throw err;
+  builds = null;
+  console.log("No price builds yet: they need supabase/migrations/055_sold_builds.sql.");
+}
+
+const items = (await keyset("post_items", "id,q,set_slug,released,pence", "kind=eq.card&lang=eq.en&pence=gte.100&q=not.is.null", "id")).map((r) => ({ ...r, id: Number(r.id) }));
+const cards = trackedCards(items, builds || []);
+const { today, due, fast, forBuilds } = dueCards(cards, state, { builds: builds || [], limit: Math.min(limit, leftToday(state)) });
+console.log(`${cards.length} cards tracked from ${new Set(cards.map((c) => c.set_slug)).size} sets · ${fast} of them daily · ${due} due · looking up ${today.length}, ${forBuilds} of them for ${builds?.length || 0} build${builds?.length === 1 ? "" : "s"}`);
 if (dry) {
   today.slice(0, 15).forEach((c) => console.log(`  £${(c.pence / 100).toFixed(2).padStart(8)}  ${c.q}`));
   // What a full pass of the newest sets would cost, at one request a card.
@@ -73,6 +84,7 @@ const ask = async (query) => {
   return json;
 };
 
+const missed = [];
 let done = 0, free = 0, kept = 0, blank = 0, failed = 0, inARow = 0, stopped = false;
 for (const c of today) {
   const card = byId.get(c.id);
@@ -84,6 +96,8 @@ for (const c of today) {
     console.log(`  ✗ ${c.q}: ${err.message}`);
     // Out of requests, or the site is down. Either way the next one fails too.
     if (inARow >= 5) { stopped = true; break; }
+    // Only once the next one has worked do we know it was the card and not the site.
+    missed.push({ id: card.id, q: queryForCard(card), tried_at: new Date().toISOString() });
     await wait(5000);
     continue;
   }
@@ -95,6 +109,7 @@ for (const c of today) {
   if (json.cached) free++;
   if (look.row.pence == null) blank++;
 }
+if (builds && !stopped && missed.length) for (const m of missed) await upsert("sold_cards", [m], "id");
 console.log(`looked up ${done} · ${free} already on hand, so free · ${kept} sales kept · ${blank} with too few sales for a price · ${failed} failed`);
 if (stopped) console.log("::error::Stopped after five failures in a row. If they say 429, this month's SoldComps requests may be used up.");
 if (stopped || failed > Math.max(3, today.length * 0.1)) process.exitCode = 1;

@@ -488,7 +488,8 @@ stream` (the relay, only while streaming).
   and greps that it makes no request, types out no fee and gives no odds.
 
 - `scripts/check-tracksold.mjs` — the sold tracker: which cards are due, that
-  two months of days never pass the daily ceiling, that what it keeps is the
+  two months of days never pass the daily ceiling, that a price build gets
+  round weekly beside everything else, that what it keeps is the
   card page's price and only raw counted sales, and that it spends nothing
   before checking it can save.
 
@@ -1609,13 +1610,25 @@ cards or sealed. It is ours, behind `STUDIO_PASSWORD` on `compfinder-public`
 
 `soldcomps_cache` is overwritten, so nothing remembered what a card sold for.
 `scripts/track-sold.mjs` (Actions → **Track eBay sold prices**, 06:40 UTC) looks
-up the 20 dearest cards of every set at £5 and over, about 1,200, and keeps
-each counted sale by day: migration 054, `sold_cards` and `sold_sales`. No page
-reads them yet.
+up to 260 cards a day and keeps each counted sale by day: migration 054,
+`sold_cards` and `sold_sales`. The Studio uses the kept price; no chart reads the
+history yet.
+
+- **Studio → Price builds decides what the lookups go on** (migration 055,
+  `sold_builds`): eras and sets, a lowest price, once or weekly. Each morning is
+  the 100 fastest sellers, then the builds, then the 20 dearest of every other
+  set (about 3,850 at £5 and over, so those come round slowly). Rules in
+  `apps/public/lib/studio/builds.js`, shared by the screen and the job so the
+  cost it shows is the cost it has. A build follows an ERA, so a new Mega set
+  joins by itself. The site only files a build; the job runs it.
+- **A lookup that fails waits three days** (`tried_at`). 3 of the first 20 did,
+  and retried daily the same dead searches would eat the allowance.
+- **A price under eight days old is used in a post for nothing**
+  (`withEbay()`), with the day it was looked up on it.
 
 - **Cardmarket picks which cards, eBay prices them.** The 100 that sell
-  fastest are looked up daily, the rest weekly. A look returns dated sales, so
-  a weekly card still gets a daily history.
+  fastest are looked up daily. A look returns dated sales, so a card looked up
+  once a week still gets a daily history.
 - **260 a day is the ceiling** (`DAILY_LIMIT`), about 8,000 of the plan's
   10,000. A second run the same day only gets what is left of it.
 - **It asks /api/price with `daily: true`**, which our token alone may use: the

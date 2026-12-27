@@ -4,7 +4,8 @@
  *   node scripts/check-tracksold.mjs      (or: npm run check)
  */
 import { readFileSync } from "node:fs";
-import { BUSY, DAILY_LIMIT, chooseCards, dueCards, leftToday, readLook } from "./lib/track-sold.mjs";
+import { BUSY, DAILY_LIMIT, chooseCards, dueCards, leftToday, readLook, trackedCards } from "./lib/track-sold.mjs";
+import { cleanBuild, costOf, eraOf, hasLook, inBuild, progressOf } from "../apps/public/lib/studio/builds.js";
 import { priceCard } from "../apps/public/lib/price.js";
 
 let failures = 0, ran = 0;
@@ -36,6 +37,43 @@ eq("pressing Run again doesn't spend the day twice", [leftToday(st({ 1: [0.1, 1]
   eq("a 31-day month leaves 1,900 of the 10,000", DAILY_LIMIT * 31 <= 8100, true);
   eq("everything is looked up at least every eight days", worst <= 8, true);
   eq("the busy ones really are daily", many.slice(0, BUSY).every((c) => (+NOW + 61 * DAY - new Date(state.get(c.id).looked_at)) < DAY), true);
+}
+
+/* -- price builds ------------------------------------------------------------ */
+{
+  const build = (over = {}) => ({ id: "b", name: "x", eras: ["sv", "mega"], sets: [], min_pence: 500, repeat: "weekly", paused: false, created_at: ago(0), ...over });
+  const c = (id, released, pence, set_slug = "a") => item(id, set_slug, pence, { released });
+  eq("which era a set is in", ["2025-09-26", "2025-09-24", "2023-03-31", "2023-01-20", "1999-01-09", null].map(eraOf), ["mega", "sv", "sv", "swsh", "wotc", null]);
+  eq("a set released next year joins the Mega build by itself", inBuild(build(), c(1, "2027-02-01", 900)), true);
+  eq("not under the price, not another era, unless its set was picked", [inBuild(build(), c(1, "2024-01-01", 499)), inBuild(build(), c(1, "2021-01-01", 900)), inBuild(build({ sets: ["evs"] }), c(1, "2021-01-01", 900, "evs"))], [false, false, true]);
+
+  const deep = Array.from({ length: 30 }, (_, i) => c(i + 1, "2024-01-01", 2000 - i));
+  eq("a build adds the cards past the top 20", [trackedCards(deep).length, trackedCards(deep, [build()]).length, trackedCards(deep, [build({ paused: true })]).length], [20, 30, 20]);
+  const b = build({ repeat: "once" }), three = [c(1, "2024-01-01", 900), c(2, "2024-01-01", 800), c(3, "2021-01-01", 5000)];
+  eq("a build goes before the dearer card nobody asked for", dueCards(three, new Map(), { now: +NOW, builds: [b] }).today.map((x) => x.id), [1, 2, 3]);
+  eq("a one-off takes last week's look, not last month's", [hasLook(b, ago(6), +NOW), hasLook(b, ago(8), +NOW)], [true, false]);
+  const old = new Map([[1, { looked_at: ago(1) }], [2, { looked_at: null, tried_at: ago(1) }]]);
+  eq("a card that didn't answer yesterday waits", dueCards(three.slice(0, 2), old, { now: +NOW, builds: [b] }).today, []);
+  eq("and is tried again after three days", dueCards(three.slice(0, 2), new Map([[1, { looked_at: ago(1) }], [2, { looked_at: null, tried_at: ago(3) }]]), { now: +NOW, builds: [b] }).today.map((x) => x.id), [2]);
+  eq("how far it has got", progressOf(b, three, new Map([[1, { looked_at: ago(1), pence: 900 }], [2, { looked_at: null, tried_at: ago(1), pence: null }]]), +NOW), { cards: 2, done: 1, priced: 1, failed: 1 });
+  eq("the cost it shows", [costOf(917, "weekly"), costOf(917, "once").month], [{ pass: 917, month: 3930, days: 6 }, null]);
+
+  const sets = [{ slug: "evs", name: "Evolving Skies" }];
+  eq("nothing chosen is no build, and made-up things aren't kept", [cleanBuild({ eras: ["zz"], sets: ["nope"] }, sets), cleanBuild({ eras: ["mega"], sets: ["evs", "nope"], min_pence: 3, repeat: "hourly", paused: true, id: "x" }, sets)], [null, { name: "Mega Evolution and Evolving Skies", eras: ["mega"], sets: ["evs"], min_pence: 500, repeat: "weekly" }]);
+
+  // The first build, among as many other cards as the live site has.
+  const all = [...Array.from({ length: 917 }, (_, i) => c(i + 1, "2024-01-01", 3000 - i, `n${i % 34}`)), ...Array.from({ length: 3400 }, (_, i) => c(i + 5000, "2005-01-01", 90000 - i, `o${i % 170}`))];
+  const cards2 = trackedCards(all, [build()]), state = new Map(); let most = 0, late = 0, first = null;
+  for (let d = 0; d < 62; d++) {
+    const now = +NOW + d * DAY, { today } = dueCards(cards2, state, { now, builds: [build()] });
+    today.forEach((x) => state.set(x.id, { looked_at: new Date(now).toISOString(), sales_week: x.id % 97 }));
+    most = Math.max(most, today.length);
+    const waits = all.slice(0, 917).map((x) => { const s = state.get(x.id); return s ? (now - new Date(s.looked_at)) / DAY : Infinity; });
+    if (first == null && Math.max(...waits) < Infinity) first = d + 1;
+    if (d > 10) late = Math.max(late, ...waits);
+  }
+  eq("the first build gets round in under a week, then stays weekly, inside the allowance", [first <= 6, late <= 8, most <= DAILY_LIMIT], [true, true, true]);
+  eq("and older cards still get what is left", [...state.keys()].filter((id) => id >= 5000).length > 500, true);
 }
 
 /* -- what is kept ------------------------------------------------------------ */

@@ -344,6 +344,22 @@ a.stat:hover .eyebrow { text-decoration:underline; }
 .itempage .cd-head { padding-right:0; }
 .filters label { min-width:0; }
 .filters select { width:100%; }
+.buildrow { padding:18px 0; border-top:1px solid var(--rule); }
+.buildrow h2 { margin:0 0 4px; }
+.buildrow p { margin:0; }
+.buildrow progress { width:100%; height:8px; margin:12px 0 6px; appearance:none; border:0; background:var(--rule); }
+.buildrow progress::-webkit-progress-bar { background:var(--rule); }
+.buildrow progress::-webkit-progress-value { background:var(--ink); }
+.buildrow progress::-moz-progress-bar { background:var(--ink); }
+.builds > .micro { margin:8px 0 22px; }
+.builds > h2 { margin:26px 0 14px; padding-top:22px; border-top:2px solid var(--ink); }
+.builds .filters { grid-template-columns:repeat(2,minmax(0,1fr)); max-width:760px; }
+.builds .filters > .full, .builds .filters > .btn { grid-column:1 / -1; min-width:0; }
+.builds .filters > label { grid-column:auto; }
+.ticks { display:grid; grid-template-columns:repeat(auto-fill,minmax(150px,1fr)); gap:0 14px; margin:0; padding:0; border:0; }
+.ticks legend { padding:0 0 4px; font-size:15px; font-weight:600; }
+.filters .ticks label { flex-direction:row; align-items:center; gap:10px; grid-column:auto; min-height:42px; font-size:16px; }
+.filters .ticks input { width:20px; height:20px; margin:0; padding:0; accent-color:var(--ink); }
 .filters .btn { white-space:nowrap; }
 .listcount { margin:0 0 18px; }
 

@@ -111,8 +111,10 @@ export default function Maker({ facets, eras, ideas, open, fromTray }) {
     ask({ swings: wantOld }).then((r) => { if (r) setPost((p) => ({ ...p, items: p.items.map((x) => (r.swings[x.id] === undefined ? x : { ...x, swings: r.swings[x.id] })) })); });
   }, [wantOld, ask]);
 
-  // One card's UK sold and PSA 10 prices, as the post keeps them.
+  // One card's UK sold and PSA 10 prices, as the post keeps them. One a price
+  // build looked up this week is already here, and free.
   const lookOne = async (x) => {
+    if (x.ebay) return x.ebay;
     const res = await price(x.q, true, DEFAULT_SOLD_WINDOW);
     const r = priceCard({ name: x.name, number: x.number, set: x.set, q: x.q }, res.comps || []);
     const ten = (r.wide.rec?.graded || []).find((g) => g.label === "PSA 10");
@@ -163,6 +165,9 @@ export default function Maker({ facets, eras, ideas, open, fromTray }) {
   const english = post.items.filter((x) => x.kind === "card" && x.lang === "en" && x.q);
   const wantSold = post.basis === "sold" || post.basis === "psa10";
   const unlooked = wantSold ? english.filter((x) => x.looked !== "both" && x.looked !== post.basis) : [];
+  useEffect(() => {
+    if (unlooked.some((x) => x.ebay)) setPost((p) => ({ ...p, items: p.items.map((x) => (x.ebay && x.looked !== "both" && x.looked !== p.basis ? { ...x, ...x.ebay } : x)) }));
+  }, [unlooked]);
   const stop = useRef(false);
   const lookUp = async () => {
     stop.current = false;
@@ -235,7 +240,7 @@ export default function Maker({ facets, eras, ideas, open, fromTray }) {
             <label>To £<input inputMode="decimal" value={f.max} onChange={pick("max")} placeholder="Any" /></label>
             {!needs && <label>How many<select value={count} onChange={(e) => setCount(Number(e.target.value))}>{[1, 2, 4, 6, 8, 9, 10, 12, 15, 30, 45, 60].filter((n) => (n > 2 || n === count) && (n <= holds || n === count)).map((n) => <option key={n}>{n}</option>)}</select></label>}
             <button className="btn" disabled={!!busy}>{busy === "fill" ? "Filling…" : post.items.length ? "Replace the post with this" : "Fill the post"}</button>
-            {byEbay(f, post.format) && <p className="micro full">{busy.startsWith("Looking") ? <>{busy} <button type="button" className="link" onClick={() => { stop.current = true; }}>Stop</button></> : `Cardmarket suggests ${(needs || Math.min(count, holds)) + SPARE} cards and eBay UK sold prices pick the ${needs || Math.min(count, holds)}. Uses up to ${(needs || Math.min(count, holds)) + SPARE} of the month’s eBay lookups; any searched on the site today are free.`}</p>}
+            {byEbay(f, post.format) && <p className="micro full">{busy.startsWith("Looking") ? <>{busy} <button type="button" className="link" onClick={() => { stop.current = true; }}>Stop</button></> : `Cardmarket suggests ${(needs || Math.min(count, holds)) + SPARE} cards and eBay UK sold prices pick the ${needs || Math.min(count, holds)}. Uses up to ${(needs || Math.min(count, holds)) + SPARE} of the month’s eBay lookups; any a price build looked up this week are free.`}</p>}
           </form>
         </section>
 
@@ -274,7 +279,7 @@ export default function Maker({ facets, eras, ideas, open, fromTray }) {
             {wantSold && (
               <div className="notice">
                 {busy.startsWith("Looking") ? <>{busy} <button type="button" className="link" onClick={() => { stop.current = true; }}>Stop</button></>
-                  : unlooked.length ? <><p style={{ margin: "0 0 10px" }}>{unlooked.length} card{unlooked.length === 1 ? "" : "s"} to look up on eBay before you can save. Uses up to {unlooked.length} of the month&rsquo;s eBay lookups; any searched on the site today are free.</p><button type="button" className="btn" onClick={lookUp}>Look up {unlooked.length}</button></>
+                  : unlooked.length ? <><p style={{ margin: "0 0 10px" }}>{unlooked.length} card{unlooked.length === 1 ? "" : "s"} to look up on eBay before you can save. Uses up to {unlooked.length} of the month&rsquo;s eBay lookups; any searched on the site today are free. A price build looks cards up for you.</p><button type="button" className="btn" onClick={lookUp}>Look up {unlooked.length}</button></>
                   : "All looked up."}
                 {post.items.length > english.length && <p className="micro">UK sold prices only work for English cards.</p>}
               </div>
