@@ -123,6 +123,7 @@ for (const bad of ["http://assets.tcgdex.net/a/low.webp", "https://169.254.169.2
   ok("sealed and Japanese are both in there", a.some((x) => x.filter.kind === "sealed") && a.some((x) => x.filter.lang === "ja"));
   ok("an empty database gives no set or artist ideas", ideasFor("2026-12-27", null).every((x) => !x.filter.set && !x.filter.artist));
   eq("words for a filter", wordsFor({ kind: "card", lang: "ja", name: "Gengar", sort: "value" }, facets, 8), { title: "Gengar", subtitle: "The 8 dearest Japanese cards" });
+  eq("words for the eBay ranking name eBay", wordsFor({ kind: "card", lang: "en", name: "Gengar", sort: "ebay" }, facets, 8), { title: "Gengar", subtitle: "The 8 dearest cards on eBay UK" });
 }
 
 /* -- where a tap goes ----------------------------------------------------- */

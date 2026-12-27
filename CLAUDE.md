@@ -1592,6 +1592,11 @@ cards or sealed. It is ours, behind `STUDIO_PASSWORD` on `compfinder-public`
 - **No affiliate link inside the Studio.** They would be ours to click.
 - **The tray** is "Add to a post" on card, item and post pages, kept on the
   device and shown only once signed in.
+- **"Dearest on eBay UK"** is the one list eBay ranks: Cardmarket suggests ten
+  more cards than are wanted, every one is looked up, and the top sold prices
+  make the post. A stopped or failed run changes nothing, because half a list
+  looked up isn't a ranking. The two markets disagree: of 75 live cards on
+  2026-12-27, 44% were over double or under half each other's price.
 - UK sold and PSA 10 lookups go through `/api/price` one card at a time on a
   press, and share its cache. Fifteen cold cards is fifteen of the month's 2,000.
 

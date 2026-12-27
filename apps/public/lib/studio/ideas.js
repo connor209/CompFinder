@@ -44,7 +44,8 @@ export function wordsFor(f, facets, n) {
   const title = f.name || set?.name || artist?.name || (f.lane ? { vintage: "Vintage", "mid-era": "Mid-era", modern: "Modern" }[f.lane] + ` ${what.toLowerCase()}` : what);
   const order = { value: "dearest", cheap: "cheapest", up: "biggest risers", down: "biggest fallers", new: "newest", old: "oldest" }[f.sort] || "dearest";
   const lang = f.lang === "ja" ? " Japanese" : "";
-  return { title, subtitle: `The ${n} ${/risers|fallers/.test(order) ? `${order} in 30 days` : `${order}${lang} ${f.kind === "sealed" ? "sealed products" : "cards"}`}${f.max ? ` under £${f.max}` : f.min ? `, £${f.min} and over` : ""}` };
+  const where = f.sort === "ebay" ? " on eBay UK" : "";
+  return { title, subtitle: `The ${n} ${/risers|fallers/.test(order) ? `${order} in 30 days` : `${order}${lang} ${f.kind === "sealed" ? "sealed products" : "cards"}${where}`}${f.max ? ` under £${f.max}` : f.min ? `, £${f.min} and over` : ""}` };
 }
 
 /** How many an idea puts on each kind of post. */

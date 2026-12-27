@@ -15,6 +15,9 @@ import { Outbox } from "./words";
 const DRAFT = "lc-studio-draft";
 const EMPTY = { format: "grid", from: "high", budget: 5000, title: "", subtitle: "", basis: "guide", source: "", items: [], per: 15, dark: false, rank: true, qr: true, tilt: true, under: "auto", code: "", feedAt: "" };
 const FILTER = { kind: "card", lang: "en", set: "", name: "", lane: "", artist: "", cardType: "", rarity: "", sealedType: "", min: "", max: "", sort: "value" };
+// "Dearest on eBay UK": Cardmarket suggests this many more than are wanted, and eBay's prices pick.
+const SPARE = 10;
+const byEbay = (f, format) => f.sort === "ebay" && f.kind === "card" && f.lang === "en" && !["swing", "budget"].includes(format);
 const priceOf = (x, basis) => (basis === "guide" ? x.pence : x[basis]) || null;
 const forInput = (iso) => { if (!iso) return ""; const d = new Date(iso); return new Date(d - d.getTimezoneOffset() * 60000).toISOString().slice(0, 16); };
 const qs = (o) => new URLSearchParams(Object.entries(o).filter(([, v]) => v !== "" && v != null)).toString();
@@ -100,7 +103,7 @@ export default function Maker({ facets, eras, ideas, open, fromTray }) {
     });
   };
   const { max: holds, needs } = FORMATS[post.format];
-  const swing = post.format === "swing";
+  const swing = post.format === "swing", canEbay = byEbay({ ...f, sort: "ebay" }, post.format);
   // Old prices for "Then and now", asked for once a card.
   const wantOld = swing ? post.items.slice(0, holds).filter((x) => x.swings === undefined).map((x) => x.id).join(",") : "";
   useEffect(() => {
@@ -108,11 +111,35 @@ export default function Maker({ facets, eras, ideas, open, fromTray }) {
     ask({ swings: wantOld }).then((r) => { if (r) setPost((p) => ({ ...p, items: p.items.map((x) => (r.swings[x.id] === undefined ? x : { ...x, swings: r.swings[x.id] })) })); });
   }, [wantOld, ask]);
 
-  const fill = async (filter, want, words, under) => {
-    const n = needs || Math.min(want, holds), spend = post.format === "budget";
+  // One card's UK sold and PSA 10 prices, as the post keeps them.
+  const lookOne = async (x) => {
+    const res = await price(x.q, true, DEFAULT_SOLD_WINDOW);
+    const r = priceCard({ name: x.name, number: x.number, set: x.set, q: x.q }, res.comps || []);
+    const ten = (r.wide.rec?.graded || []).find((g) => g.label === "PSA 10");
+    return { looked: "both", at: new Date().toISOString().slice(0, 10), sold: r.marketPence || null, sales: r.marketUsed || null, psa10: ten?.medianPence || null, salesPsa10: ten?.count || null };
+  };
+
+  const fill = async (wanted, want, words, under) => {
+    const n = needs || Math.min(want, holds), spend = post.format === "budget", ebay = byEbay(wanted, post.format);
+    const filter = wanted.sort === "ebay" ? { ...wanted, sort: "value" } : wanted;
     if (spend && !post.budget) { setSaid("Say how much there is to spend first."); return; }
     setBusy("fill"); setSaid("");
-    let got = spend ? await fillBudget(ask, filter, post.budget, n) : (await ask({ ...filter, size: swing ? holds : n }))?.rows;
+    let got = spend ? await fillBudget(ask, filter, post.budget, n) : (await ask({ ...filter, size: swing ? holds : ebay ? n + SPARE : n }))?.rows;
+    let none = [];
+    if (ebay && got?.length) {
+      // All of them or nothing: half a list looked up is not a ranking. What was looked up is kept for the day, so another go is free.
+      stop.current = false;
+      const all = [], list = got.filter((x) => x.q);
+      for (const x of list) {
+        if (stop.current) { setBusy(""); setSaid("Stopped, and the post is as it was."); return; }
+        setBusy(`Looking up ${all.length + 1} of ${list.length}: ${x.name}`);
+        try { all.push({ ...x, ...(await lookOne(x)) }); }
+        catch (err) { setBusy(""); setSaid(`Stopped at ${x.name}: ${err.message} The post is as it was. Press the button again to carry on.`); return; }
+      }
+      none = all.filter((x) => !x.sold);
+      got = all.filter((x) => x.sold).sort((a, b) => b.sold - a.sold).slice(0, n);
+      if (!got.length) { setBusy(""); setSaid("None of those has enough eBay UK sales for a price."); return; }
+    }
     if (swing && got?.length) {
       // Only cards with an old price to show, and one that has really moved.
       const old = (await ask({ swings: got.map((x) => x.id).join(",") }))?.swings, from = filter.sort === "up" ? "low" : "high";
@@ -123,7 +150,8 @@ export default function Maker({ facets, eras, ideas, open, fromTray }) {
     if (!got.length) { setSaid(spend ? "Nothing matches that for the money. Loosen a filter, or spend more." : "Nothing matches that. Loosen a filter."); return; }
     setReplacing(null);
     about.current = { title: words.title, subtitle: got.length < want ? words.subtitle.replace(String(want), String(got.length)) : words.subtitle };
-    change({ items: post.format === "guess" ? mixed(got) : got, basis: "guide", source: "", feedAt: "", ...wordsForFormat(post.format, about.current, { items: got, budget: post.budget }), code: "", under: under || "auto", from: filter.sort === "up" ? "low" : "high", ...(swing && filter.sort === "up" ? { subtitle: "Lowest price in 120 days against today" } : {}) });
+    change({ items: post.format === "guess" ? mixed(got) : got, basis: ebay ? "sold" : "guide", source: "", feedAt: "", ...wordsForFormat(post.format, about.current, { items: got, budget: post.budget }), code: "", under: under || "auto", from: filter.sort === "up" ? "low" : "high", ...(swing && filter.sort === "up" ? { subtitle: "Lowest price in 120 days against today" } : {}) });
+    if (none.length) setSaid(`Left out, with too few eBay UK sales for a price: ${none.map((x) => `${x.name} ${x.number || ""}`.trim()).join(", ")}.`);
     if (window.matchMedia("(max-width: 899px)").matches) top.current?.scrollIntoView({ behavior: "smooth" });
   };
   const useIdea = (i) => { setF({ ...FILTER, ...i.filter }); setCount(IDEA_COUNTS[post.format]); fill({ ...FILTER, ...i.filter }, IDEA_COUNTS[post.format], { ...i, subtitle: i.subtitle.replace(String(COUNT), String(IDEA_COUNTS[post.format])) }, i.under); };
@@ -142,12 +170,8 @@ export default function Maker({ facets, eras, ideas, open, fromTray }) {
     for (const x of unlooked) {
       if (stop.current) break;
       setBusy(`Looking up ${++done} of ${unlooked.length}: ${x.name}`);
-      try {
-        const res = await price(x.q, true, DEFAULT_SOLD_WINDOW);
-        const r = priceCard({ name: x.name, number: x.number, set: x.set, q: x.q }, res.comps || []);
-        const ten = (r.wide.rec?.graded || []).find((g) => g.label === "PSA 10");
-        edit(x.id, { looked: "both", at: new Date().toISOString().slice(0, 10), sold: r.marketPence || null, sales: r.marketUsed || null, psa10: ten?.medianPence || null, salesPsa10: ten?.count || null });
-      } catch (err) { setSaid(`Stopped at ${x.name}: ${err.message}`); break; }
+      try { edit(x.id, await lookOne(x)); }
+      catch (err) { setSaid(`Stopped at ${x.name}: ${err.message}`); break; }
     }
     setBusy("");
   };
@@ -206,11 +230,12 @@ export default function Maker({ facets, eras, ideas, open, fromTray }) {
               </>
             )}
             <label>Era<select value={f.lane} onChange={pick("lane")}><option value="">Any era</option>{eras.map((l) => <option key={l.key} value={l.key}>{l.label}</option>)}</select></label>
-            <label>Order<select value={f.sort} onChange={pick("sort")}><option value="value">Dearest</option><option value="cheap">Cheapest</option><option value="up">Biggest rises</option><option value="down">Biggest falls</option><option value="new">Newest</option></select></label>
+            <label>Order<select value={f.sort === "ebay" && !canEbay ? "value" : f.sort} onChange={pick("sort")}><option value="value">Dearest on Cardmarket</option>{canEbay && <option value="ebay">Dearest on eBay UK</option>}<option value="cheap">Cheapest</option><option value="up">Biggest rises</option><option value="down">Biggest falls</option><option value="new">Newest</option></select></label>
             <label>From £<input inputMode="decimal" value={f.min} onChange={pick("min")} placeholder="0" /></label>
             <label>To £<input inputMode="decimal" value={f.max} onChange={pick("max")} placeholder="Any" /></label>
             {!needs && <label>How many<select value={count} onChange={(e) => setCount(Number(e.target.value))}>{[1, 2, 4, 6, 8, 9, 10, 12, 15, 30, 45, 60].filter((n) => (n > 2 || n === count) && (n <= holds || n === count)).map((n) => <option key={n}>{n}</option>)}</select></label>}
             <button className="btn" disabled={!!busy}>{busy === "fill" ? "Filling…" : post.items.length ? "Replace the post with this" : "Fill the post"}</button>
+            {byEbay(f, post.format) && <p className="micro full">{busy.startsWith("Looking") ? <>{busy} <button type="button" className="link" onClick={() => { stop.current = true; }}>Stop</button></> : `Cardmarket suggests ${(needs || Math.min(count, holds)) + SPARE} cards and eBay UK sold prices pick the ${needs || Math.min(count, holds)}. Uses up to ${(needs || Math.min(count, holds)) + SPARE} of the month’s eBay lookups; any searched on the site today are free.`}</p>}
           </form>
         </section>
 
