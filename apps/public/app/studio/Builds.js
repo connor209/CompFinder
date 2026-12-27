@@ -1,7 +1,7 @@
 "use client";
 import { useMemo, useState } from "react";
 import { longDate } from "@/lib/market/format";
-import { BUSY, DAILY_LIMIT, ERAS, FLOORS, costOf } from "@/lib/studio/builds";
+import { BUSY, DAILY_LIMIT, ERAS, EVERY, FLOORS, PER_SETS, costOf } from "@/lib/studio/builds";
 
 const n = (v) => v.toLocaleString("en-GB");
 const cards = (v) => `${n(v)} card${v === 1 ? "" : "s"}`;
@@ -12,6 +12,7 @@ export default function Builds({ first }) {
   const [eras, setEras] = useState([]);
   const [sets, setSets] = useState([]);
   const [floor, setFloor] = useState(500);
+  const [per, setPer] = useState(0);
   const [repeat, setRepeat] = useState("weekly");
   const [busy, setBusy] = useState(false);
   const [sure, setSure] = useState(null);
@@ -19,8 +20,8 @@ export default function Builds({ first }) {
 
   const counted = useMemo(() => {
     const i = FLOORS.indexOf(floor);
-    return (data.sets || []).filter((s) => eras.includes(s.era) || sets.includes(s.slug)).reduce((t, s) => t + s.n[i], 0);
-  }, [data, eras, sets, floor]);
+    return (data.sets || []).filter((s) => eras.includes(EVERY) || eras.includes(s.era) || sets.includes(s.slug)).reduce((t, s) => t + (per ? Math.min(per, s.n[i]) : s.n[i]), 0);
+  }, [data, eras, sets, floor, per]);
   if (data.error) return <p className="says">{data.error}</p>;
 
   const send = async (method, query, body) => {
@@ -34,10 +35,10 @@ export default function Builds({ first }) {
   };
   const start = async (e) => {
     e.preventDefault();
-    if (await send("POST", "", { eras, sets, min_pence: floor, repeat })) { setEras([]); setSets([]); }
+    if (await send("POST", "", { eras, sets, min_pence: floor, per_set: per || null, repeat })) { setEras([]); setSets([]); }
   };
   const flip = (list, set, k) => set(list.includes(k) ? list.filter((x) => x !== k) : [...list, k]);
-  const cost = costOf(counted, repeat);
+  const every = eras.includes(EVERY), cost = costOf(counted, repeat);
   // What is left for builds once the fastest sellers have had theirs.
   const room = (DAILY_LIMIT - BUSY) * 7, weekly = data.builds.filter((b) => b.repeat === "weekly" && !b.paused).reduce((t, b) => t + b.cards, 0);
   const load = weekly + (repeat === "weekly" ? counted : 0);
@@ -45,7 +46,7 @@ export default function Builds({ first }) {
   return (
     <div className="builds">
       <p className="says">A build keeps eBay prices for the cards you choose, looked up a few hundred a morning.</p>
-      <p className="micro">Up to {DAILY_LIMIT} lookups a day: the {BUSY} fastest sellers first, then your builds, then the dearest cards of every other set. {n(data.today.used)} used today. {cards(data.kept)} {data.kept === 1 ? "has" : "have"} an eBay price so far.</p>
+      <p className="micro">Up to {DAILY_LIMIT} lookups a day: the {BUSY} fastest sellers first, then your builds in turn, then the dearest cards of every other set. {n(data.today.used)} used today. {cards(data.kept)} {data.kept === 1 ? "has" : "have"} an eBay price so far.</p>
       {said && <p className="caveat" role="alert">{said}</p>}
 
       {data.builds.map((b) => {
@@ -53,10 +54,10 @@ export default function Builds({ first }) {
         return (
           <section key={b.id} className="buildrow">
             <h2>{b.name}</h2>
-            <p className="micro">£{b.min_pence / 100} and over · {b.repeat === "weekly" ? `every week, about ${n(c.month)} lookups a month` : "once"} · started {longDate(b.created_at.slice(0, 10))}</p>
+            <p className="micro">£{b.min_pence / 100} and over{b.per_set ? `, the ${b.per_set} dearest of each set` : ""} · {b.repeat === "weekly" ? `every week, about ${n(c.month)} lookups a month` : "once"} · started {longDate(b.created_at.slice(0, 10))}</p>
             <progress max={b.cards || 1} value={b.done} aria-label={`${b.name}: ${b.done} of ${b.cards} looked up`} />
             <p><b>{b.paused ? "Paused. " : all ? (b.repeat === "weekly" ? "Up to date. " : "Finished. ") : ""}{n(b.done)} of {cards(b.cards)} looked up{b.repeat === "weekly" ? " this week" : ""}</b>{b.done > 0 && `, ${n(b.priced)} with enough sales for a price`}{b.failed > 0 && `. ${n(b.failed)} didn’t answer and will be tried again`}.</p>
-            {b.repeat === "weekly" && <p className="micro">{b.eras.length > 0 && `New ${b.eras.map(eraName).join(" and ")} sets join by themselves.`}</p>}
+            {b.repeat === "weekly" && <p className="micro">{b.eras.length > 0 && `New ${b.eras.includes(EVERY) ? "" : `${b.eras.map(eraName).join(" and ")} `}sets join by themselves.`}</p>}
             <div className="keep">
               <button type="button" className="link" disabled={busy} onClick={() => send("PATCH", `?id=${b.id}&paused=${b.paused ? 0 : 1}`)}>{b.paused ? "Carry on" : "Pause"}</button>
               {sure === b.id ? <><button type="button" className="link" disabled={busy} onClick={() => send("DELETE", `?id=${b.id}`)}>Delete it: the prices it found are kept</button><button type="button" className="link quiet" onClick={() => setSure(null)}>Keep it</button></>
@@ -70,13 +71,15 @@ export default function Builds({ first }) {
       <form className="filters" onSubmit={start}>
         <fieldset className="full ticks">
           <legend>Eras</legend>
-          {ERAS.map(([k, label]) => <label key={k}><input type="checkbox" checked={eras.includes(k)} onChange={() => flip(eras, setEras, k)} />{label}</label>)}
+          <label><input type="checkbox" checked={every} onChange={() => { setEras(every ? [] : [EVERY]); setSets([]); }} />Every set</label>
+          {!every && ERAS.map(([k, label]) => <label key={k}><input type="checkbox" checked={eras.includes(k)} onChange={() => flip(eras, setEras, k)} />{label}</label>)}
         </fieldset>
-        <label className="full">Or single sets
+        {!every && <label className="full">Or single sets
           <select value="" onChange={(e) => e.target.value && flip(sets, setSets, e.target.value)}><option value="">Add a set</option>{data.sets.filter((s) => !sets.includes(s.slug) && !eras.includes(s.era)).map((s) => <option key={s.slug} value={s.slug}>{s.name}</option>)}</select>
-        </label>
+        </label>}
         {sets.length > 0 && <p className="full micro">{sets.map((k) => <button key={k} type="button" className="link" style={{ marginRight: 14 }} onClick={() => flip(sets, setSets, k)}>{data.sets.find((s) => s.slug === k)?.name}, take off</button>)}</p>}
         <label>Cards worth<select value={floor} onChange={(e) => setFloor(Number(e.target.value))}>{FLOORS.map((f) => <option key={f} value={f}>£{f / 100} and over</option>)}</select></label>
+        <label>From each set<select value={per} onChange={(e) => setPer(Number(e.target.value))}><option value={0}>All of them</option>{PER_SETS.map((k) => <option key={k} value={k}>The {k} dearest</option>)}</select></label>
         <label>How often<select value={repeat} onChange={(e) => setRepeat(e.target.value)}><option value="weekly">Every week</option><option value="once">Once</option></select></label>
         {(eras.length > 0 || sets.length > 0) && (
           <div className="notice full" style={{ marginTop: 0 }}>

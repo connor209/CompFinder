@@ -7,7 +7,7 @@ import { buildCompTokens } from "../../apps/public/lib/tokens.js";
 import { queryForCard } from "../../apps/public/lib/card-query.js";
 import { DEFAULT_SOLD_WINDOW } from "../../apps/public/lib/windows.js";
 
-import { BUSY, DAILY_LIMIT, hasLook, inBuild } from "../../apps/public/lib/studio/builds.js";
+import { BUSY, DAILY_LIMIT, hasLook, inBuild, rankCards } from "../../apps/public/lib/studio/builds.js";
 
 export { BUSY, DAILY_LIMIT };
 export const PER_SET = 20, MIN_PENCE = 500;
@@ -32,14 +32,15 @@ export function chooseCards(items, { perSet = PER_SET, min = MIN_PENCE } = {}) {
 
 /** Everything worth tracking: the cards in a build, and the dearest of every set. */
 export function trackedCards(items, builds = []) {
-  const on = builds.filter((b) => !b.paused), by = new Map(chooseCards(items).map((c) => [c.id, c]));
-  for (const c of items) if (!by.has(c.id) && on.some((b) => inBuild(b, c))) by.set(c.id, c);
+  const on = builds.filter((b) => !b.paused), by = new Map(chooseCards(rankCards(items)).map((c) => [c.id, c]));
+  for (const c of rankCards(items)) if (!by.has(c.id) && on.some((b) => inBuild(b, c))) by.set(c.id, c);
   return [...by.values()].sort((a, b) => b.pence - a.pence || a.id - b.id);
 }
 
 /**
  * Today's cards: the fastest sellers every day, then what the builds are
- * waiting for, then the dearest of every other set with what is left.
+ * waiting for, then the dearest of every other set with what is left. Builds
+ * take turns, or a big new one would hold up a weekly one for a month.
  *
  * Due a little early, or a job that starts ten minutes sooner than last time
  * would skip a day. A lookup that failed waits three, or the same dead
@@ -55,13 +56,16 @@ export function dueCards(cards, state, { now = Date.now(), busy = BUSY, limit = 
     const s = get(c), age = since(s.looked_at);
     if (since(s.tried_at) < 2.7 && since(s.tried_at) < age) continue;
     const mine = on.filter((b) => inBuild(b, c)), weekly = age >= 6.7;
-    const wants = mine.some((b) => (b.repeat === "weekly" ? weekly : !hasLook(b, s.looked_at, now)));
+    const waiting = mine.filter((b) => (b.repeat === "weekly" ? weekly : !hasLook(b, s.looked_at, now))), wants = waiting.length > 0;
     // A card only a one-off build asked for is finished with once it has been looked up.
     const wave = fast.has(c.id) && age >= 0.7 ? 0 : wants ? 1 : weekly && (!mine.length || mine.some((b) => b.repeat === "weekly") || c.top) ? 2 : null;
-    if (wave != null) list.push({ c, wave, age });
+    if (wave != null) list.push({ c, wave, age, waiting });
   }
   list.sort((a, b) => a.wave - b.wave || (a.age === b.age ? 0 : b.age - a.age) || b.c.pence - a.c.pence);
-  return { today: list.slice(0, limit).map((x) => x.c), due: list.length, fast: fast.size, forBuilds: list.slice(0, limit).filter((x) => x.wave === 1).length };
+  const mine = list.filter((x) => x.wave === 1), queues = on.map((b) => mine.filter((x) => x.waiting.includes(b))), turn = new Set();
+  while (turn.size < mine.length) for (const q of queues) { while (q.length && turn.has(q[0])) q.shift(); if (q.length) turn.add(q.shift()); }
+  const inTurn = [...list.filter((x) => x.wave === 0), ...turn, ...list.filter((x) => x.wave === 2)].slice(0, limit);
+  return { today: inTurn.map((x) => x.c), due: list.length, fast: fast.size, forBuilds: inTurn.filter((x) => x.wave === 1).length };
 }
 
 /**

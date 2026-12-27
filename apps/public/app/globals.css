@@ -568,3 +568,10 @@ a.stat:hover .eyebrow { text-decoration:underline; }
   .wide .keeprow:not(:first-child) label > span { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); }
   .wide .keeprow:first-child { align-items:end; }
 }
+.seesales { align-self:flex-start; padding:4px 0; font-size:14.5px; }
+.evidence { padding:12px 0 18px; border-bottom:1px solid var(--rule); }
+.evidence p { margin:0 0 8px; }
+.evidence .row.saw { align-items:flex-start; }
+.evidence .saw .note { min-width:0; overflow-wrap:anywhere; text-align:left; }
+.evidence .saw .note .micro { display:block; }
+.evidence summary { padding:12px 0; font-weight:700; cursor:pointer; }

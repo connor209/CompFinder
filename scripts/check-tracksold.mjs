@@ -5,7 +5,7 @@
  */
 import { readFileSync } from "node:fs";
 import { BUSY, DAILY_LIMIT, chooseCards, dueCards, leftToday, readLook, trackedCards } from "./lib/track-sold.mjs";
-import { cleanBuild, costOf, eraOf, hasLook, inBuild, progressOf } from "../apps/public/lib/studio/builds.js";
+import { cleanBuild, costOf, eraOf, hasLook, inBuild, progressOf, rankCards } from "../apps/public/lib/studio/builds.js";
 import { priceCard } from "../apps/public/lib/price.js";
 
 let failures = 0, ran = 0;
@@ -60,6 +60,14 @@ eq("pressing Run again doesn't spend the day twice", [leftToday(st({ 1: [0.1, 1]
 
   const sets = [{ slug: "evs", name: "Evolving Skies" }];
   eq("nothing chosen is no build, and made-up things aren't kept", [cleanBuild({ eras: ["zz"], sets: ["nope"] }, sets), cleanBuild({ eras: ["mega"], sets: ["evs", "nope"], min_pence: 3, repeat: "hourly", paused: true, id: "x" }, sets)], [null, { name: "Mega Evolution and Evolving Skies", eras: ["mega"], sets: ["evs"], min_pence: 500, repeat: "weekly" }]);
+
+  // The dearest few of every set.
+  const top = build({ id: "t", eras: ["all"], per_set: 2, repeat: "once" }), sets2 = rankCards([c(1, "2024-01-01", 900), c(2, "2024-01-01", 800), c(3, "2024-01-01", 700), c(4, null, 600, "old"), c(5, "2021-01-01", 400, "cheap")]);
+  eq("the two dearest of every set, an undated one too, none under the price", sets2.filter((x) => inBuild(top, x)).map((x) => x.id), [1, 2, 4]);
+  eq("every set, the 20 dearest", cleanBuild({ eras: ["all", "sv"], sets: ["evs"], per_set: 20, repeat: "once" }, sets), { name: "Top 20: Every set", eras: ["all"], sets: [], min_pence: 500, repeat: "once", per_set: 20 });
+  eq("a made-up number of cards takes them all", "per_set" in cleanBuild({ eras: ["sv"], per_set: 7 }, sets), false);
+  const pair = rankCards([...Array.from({ length: 9 }, (_, i) => c(i + 1, "2021-01-01", 9000 - i, `o${i}`)), ...Array.from({ length: 9 }, (_, i) => c(i + 11, "2024-01-01", 700 - i, `n${i % 2}`))]);
+  eq("builds take turns, so a big one can't hold up a weekly one", dueCards(pair, new Map(), { now: +NOW, limit: 6, builds: [build(), { ...top, id: "t2" }] }).today.map((x) => x.id), [11, 1, 12, 2, 13, 3]);
 
   // The first build, among as many other cards as the live site has.
   const all = [...Array.from({ length: 917 }, (_, i) => c(i + 1, "2024-01-01", 3000 - i, `n${i % 34}`)), ...Array.from({ length: 3400 }, (_, i) => c(i + 5000, "2005-01-01", 90000 - i, `o${i % 170}`))];

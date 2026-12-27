@@ -3,6 +3,7 @@
  *
  *   node scripts/check-studio.mjs      (or: npm run check)
  */
+import { evidenceCsv, evidenceFor, pricesFrom } from "../apps/public/lib/studio/evidence.js";
 import { readFileSync, readdirSync, statSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -60,7 +61,7 @@ known.set(9, card(9, { kind: "sealed", number: null, name: "Elite Trainer Box" }
   eq("a looked-up price keeps the day it was looked up", cleanPost({ basis: "sold", items: [{ id: 1, sold: 5, at: "2026-11-01" }] }, known).items[0].at, "2026-11-01");
   ok("and the post is dated by its oldest", /post\.items\.map\(\(x\) => \(x\.at/.test(read("apps/public/lib/studio/resolve.js")));
   ok("something that lost its price blocks the save", /if \(lost\) return bad/.test(posts) && problems({ ...cleanPost({ title: "T", items: [{ id: 1 }] }, known), items: [{ ...card(1), gone: true }] }).stop.length === 1);
-  ok("UK sold is the UK figure, not the pooled one", /sold: r\.marketPence/.test(maker) && !/r\.pence/.test(maker));
+  ok("UK sold is the UK figure, not the pooled one", /pricesFrom\(x, res\.comps/.test(read("apps/public/app/studio/Maker.js")) && /sold: r\.marketPence/.test(read("apps/public/lib/studio/evidence.js")));
   ok("a made-up query is redirected, never drawn", /nextUrl\.search !== v/.test(pic) && /nextUrl\.search\)/.test(read("apps/public/app/post/[date]/[kind]/[shape]/route.js")));
   ok("a post waiting for its time isn't on /links", /feedAt/.test(read("apps/public/app/links/page.js")));
   for (const m of ["052_market", "053_post_items"]) ok(`${m} lets the server write`, /to service_role;/.test(read(`supabase/migrations/${m}.sql`)));
@@ -222,6 +223,28 @@ ok("a Japanese card is searched for as one", itemSearch(card(1, { lang: "ja" }))
   ok("no other site's picture on the canvas", (video.match(/fetch\(/g) || []).length === 1 && /fetch\(`\/api\/studio\/art\?/.test(video));
   ok("a missing stand-in font can't stop it", /allSettled\(\[600, 900\]/.test(video));
   ok("the picture route takes a post, never an address to fetch", /readPost\(p\.get\("code"\)\)/.test(art) && /loadArt\(/.test(art) && !/fetch\(|get\("(url|src)"\)/.test(art));
+}
+
+/* -- the sales behind a price ---------------------------------------------- */
+{
+  const x = { id: 1, name: "Moonbreon!!", number: "215/203", set: "Evolving Skies", q: "Umbreon VMAX 215/203 Evolving Skies" };
+  let n = 100;
+  const sale = (days, pounds, o = {}) => ({ title: "Umbreon VMAX 215/203 Evolving Skies Pokemon Card", itemPricePence: pounds * 100, postagePence: 0, condition: "", itemLocation: null, ...o, _source: { itemId: `1234567${++n}`, endedAt: new Date(Date.UTC(2026, 11, 26) - days * 86400000).toISOString() } });
+  const comps = [sale(0, 800), sale(30, 830, { postagePence: 500 }), sale(3, 810), sale(4, 790), sale(5, 805),
+    sale(1, 990, { itemLocation: "from Japan" }), sale(2, 2500, { title: "Umbreon VMAX 215/203 Evolving Skies PSA 10" }), sale(2, 9, { title: "Umbreon VMAX 215/203 Evolving Skies PSA 10 proxy" }), sale(2, 5, { title: "Umbreon VMAX 215/203 proxy" }), sale(2, 60, { title: "Umbreon VMAX 95/203 Evolving Skies" })];
+  const p = pricesFrom(x, comps), sold = evidenceFor(x, comps, "sold"), ten = evidenceFor(x, comps, "psa10");
+  eq("the figure is the one the lookup gave", [sold.pence, sold.used.length, ten.pence, ten.used.length], [p.sold, p.sales, p.psa10, p.salesPsa10]);
+  eq("renaming a card on the picture doesn't change its price", p, pricesFrom({ ...x, name: "Umbreon VMAX" }, comps));
+  eq("every sale is on the list once", [sold.used.length + sold.left.length, ten.used.length + ten.left.length], [10, 10]);
+  const by = sold.used.reduce((t, s) => [t[0] + s.share * s.pence, t[1] + s.share], [0, 0]);
+  eq("and the sum can be done by hand", Math.round(by[0] / by[1]), sold.pence);
+  eq("postage is in it, and a month-old sale counts half", [sold.used.at(-1).pence, sold.used.at(-1).post, Math.round(sold.used.at(-1).share * 100)], [83500, 500, 50]);
+  ok("each one left out says why", sold.left.every((s) => s.why) && sold.left.some((s) => s.why === "Overseas seller") && sold.left.some((s) => /Graded/.test(s.why)));
+  eq("a PSA 10 is counted on its own list, and a fake one isn't", [ten.used.map((s) => s.pence), ten.left.filter((s) => s.pence === 900).map((s) => s.why)], [[250000], ["Not a card: custom, proxy or sealed"]]);
+  const csv = evidenceCsv([{ name: "Umbreon 215/203", posted: p.sold, at: "2026-12-26", evidence: { ...sold, used: [{ ...sold.used[0], title: "=HYPERLINK(1), \"x\"" }], left: [] } }, { name: "Gone 1/1", posted: 500, at: null, evidence: null }]);
+  ok("the spreadsheet can't run a seller's title, and names a card with nothing kept", csv.includes(`"'=HYPERLINK(1), ""x"""`) && /Gone 1\/1,5\.00,.*No kept sales/.test(csv));
+  const route = read("apps/public/app/api/studio/evidence/route.js");
+  ok("looking at the sales never costs a lookup", !/fetch\(|soldcomps/i.test(route) && !/api\/price/.test(read("apps/public/app/studio/Evidence.js")));
 }
 
 /* -- the password, and what's behind it ----------------------------------- */

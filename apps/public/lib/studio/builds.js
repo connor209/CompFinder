@@ -12,6 +12,10 @@ export const ERAS = [
 ];
 export const eraOf = (released) => ERAS.find(([, , from]) => released && released >= from)?.[0] || null;
 
+/** Every set we have, now and later. Kept in a build's `eras`. */
+export const EVERY = "all";
+/** A build can take only the dearest few of each set. */
+export const PER_SETS = [10, 20, 30];
 export const FLOORS = [100, 200, 500, 1000, 2000, 5000];
 /** Requests a day, and how many of those go on the fastest sellers. */
 export const DAILY_LIMIT = 260, BUSY = 100;
@@ -19,7 +23,12 @@ export const DAILY_LIMIT = 260, BUSY = 100;
 export const FRESH_DAYS = 8;
 const DAY = 86400000;
 
-export const inBuild = (b, c) => c.pence >= b.min_pence && !!c.q && (b.sets.includes(c.set_slug) || b.eras.includes(eraOf(c.released)));
+/** Each card with its place in its own set, dearest first: what "the 20 dearest" is counted by. */
+export function rankCards(cards) {
+  const at = new Map();
+  return [...cards].sort((a, b) => b.pence - a.pence || a.id - b.id).map((c) => { const rank = (at.get(c.set_slug) || 0) + 1; at.set(c.set_slug, rank); return { ...c, rank }; });
+}
+export const inBuild = (b, c) => c.pence >= b.min_pence && !!c.q && (!b.per_set || c.rank <= b.per_set) && ((b.eras.includes(EVERY) && !!c.set_slug) || b.sets.includes(c.set_slug) || b.eras.includes(eraOf(c.released)));
 
 /** Has this build got what it wanted from a card? A one-off takes a look from the week before it was started. */
 export function hasLook(b, lookedAt, now = Date.now()) {
@@ -36,15 +45,16 @@ export function costOf(cards, repeat) {
 /** Off the wire, or null with nothing to build. `sets` is the sets we have. */
 export function cleanBuild(raw, sets) {
   const known = new Set(sets.map((s) => s.slug)), list = (v) => (Array.isArray(v) ? [...new Set(v.map(String))] : []);
-  const eras = list(raw?.eras).filter((k) => ERAS.some(([e]) => e === k)), slugs = list(raw?.sets).filter((s) => known.has(s)).slice(0, 60);
+  const every = list(raw?.eras).includes(EVERY), per = PER_SETS.includes(raw?.per_set) ? raw.per_set : null;
+  const eras = every ? [EVERY] : list(raw?.eras).filter((k) => ERAS.some(([e]) => e === k)), slugs = every ? [] : list(raw?.sets).filter((s) => known.has(s)).slice(0, 60);
   if (!eras.length && !slugs.length) return null;
-  const auto = [...ERAS.filter(([k]) => eras.includes(k)).map(([, l]) => l), ...slugs.map((s) => sets.find((x) => x.slug === s).name)];
+  const auto = every ? ["Every set"] : [...ERAS.filter(([k]) => eras.includes(k)).map(([, l]) => l), ...slugs.map((s) => sets.find((x) => x.slug === s).name)];
   const name = String(raw?.name || "").normalize("NFKC").replace(/[\p{C}\s]+/gu, " ").trim().slice(0, 60)
-    || (auto.length > 3 ? `${auto.slice(0, 2).join(", ")} and ${auto.length - 2} more` : auto.length > 1 ? `${auto.slice(0, -1).join(", ")} and ${auto.at(-1)}` : auto[0]);
-  return { name, eras, sets: slugs, min_pence: FLOORS.includes(raw?.min_pence) ? raw.min_pence : 500, repeat: raw?.repeat === "once" ? "once" : "weekly" };
+    || (per ? `Top ${per}: ` : "") + (auto.length > 3 ? `${auto.slice(0, 2).join(", ")} and ${auto.length - 2} more` : auto.length > 1 ? `${auto.slice(0, -1).join(", ")} and ${auto.at(-1)}` : auto[0]);
+  return { name, eras, sets: slugs, min_pence: FLOORS.includes(raw?.min_pence) ? raw.min_pence : 500, repeat: raw?.repeat === "once" ? "once" : "weekly", ...(per ? { per_set: per } : {}) };
 }
 
-/** How far a build has got. `state` is card id to { looked_at, tried_at, pence }. */
+/** How far a build has got. `cards` come from rankCards(), and `state` is card id to { looked_at, tried_at, pence }. */
 export function progressOf(b, cards, state, now = Date.now()) {
   const mine = cards.filter((c) => inBuild(b, c));
   let done = 0, priced = 0, failed = 0;

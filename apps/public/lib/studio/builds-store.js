@@ -1,14 +1,14 @@
 /**
  * Price builds and the eBay prices they bring back: the only file in the site
- * that names sold_builds or sold_cards (migrations 054 and 055). Server only,
+ * that names sold_builds or sold_cards (migrations 054 to 056). Server only,
  * and nothing here can spend a SoldComps request: the morning job does that.
  */
 import { createServiceClient } from "../supabase.js";
-import { DAILY_LIMIT, FLOORS, FRESH_DAYS, cleanBuild, eraOf, progressOf } from "./builds.js";
+import { DAILY_LIMIT, FLOORS, FRESH_DAYS, cleanBuild, eraOf, progressOf, rankCards } from "./builds.js";
 
 const PENDING = "Price builds need migration 055 to be run in Supabase.";
 const missing = (e) => /PGRST20[45]|42P01|42703|does not exist|could not find/i.test(`${e?.code} ${e?.message}`);
-const say = (e) => (missing(e) ? PENDING : "That didn't save. Try again in a moment.");
+const say = (e) => (missing(e) ? (/per_set/.test(e?.message) ? "Taking only the dearest cards of each set needs migration 056 to be run in Supabase." : PENDING) : "That didn't save. Try again in a moment.");
 
 /** Every row, a thousand at a time, in a fixed order so none is missed. */
 async function every(query) {
@@ -42,7 +42,7 @@ export async function loadBuilds() {
       every(() => db.from("sold_builds").select("*", { count: "exact" }).order("created_at", { ascending: false }).order("id"))
     ]);
     const state = new Map(looks.map((r) => [Number(r.id), r])), day = new Date().toISOString().slice(0, 10);
-    const list = cards.map((c) => ({ ...c, id: Number(c.id) }));
+    const list = rankCards(cards.map((c) => ({ ...c, id: Number(c.id) })));
     return {
       builds: builds.map((b) => ({ ...b, ...progressOf(b, list, state) })),
       sets: setsOf(cards),

@@ -1593,6 +1593,12 @@ cards or sealed. It is ours, behind `STUDIO_PASSWORD` on `compfinder-public`
   `draw.js`, so a word or price rule belongs in `post.js`, where both read it.
   Load the font by its own name: the fallback next/font lists beside it is the
   device's Arial, and a phone without it rejects the load.
+- **"See the sales" is the working behind an eBay price**
+  (`lib/studio/evidence.js`): every sale the lookup brought back, once, counted
+  or left out with why, and the whole post as a spreadsheet. It reads the kept
+  answer and never looks anything up. `pricesFrom()` makes the lookup's price
+  and the list alike, so neither can explain the other's figure; PSA 10s go
+  through `slabTiers()` there too. Its eBay links are untagged: ours to click.
 - **An address never changes meaning.** "gengar" taken means "gengar-2"; only
   "Save changes" on that post rewrites it.
 - **No affiliate link inside the Studio.** They would be ours to click.
@@ -1625,6 +1631,9 @@ history yet.
   `apps/public/lib/studio/builds.js`, shared by the screen and the job so the
   cost it shows is the cost it has. A build follows an ERA, so a new Mega set
   joins by itself. The site only files a build; the job runs it.
+- **A build can take the dearest few of each set** (`per_set`, migration 056,
+  counted by `rankCards()`), and `eras: {all}` is every set. Builds take TURNS
+  each morning, or a 3,900-card one would hold up a weekly one for a month.
 - **A lookup that fails waits three days** (`tried_at`). 3 of the first 20 did,
   and retried daily the same dead searches would eat the allowance.
 - **A price under eight days old is used in a post for nothing**
@@ -1662,7 +1671,7 @@ less the visitor's own grading cost and postage. No request of its own, ever.
   of them, and their prices differ.
 - **Slab sales go through `slabTiers()`**, which judges each as if that slab
   were the card. Core's `gradedBreakdown()` only checks the name, so Japanese,
-  proxy and other-number slabs got in. The Studio still reads core's.
+  proxy and other-number slabs got in. The Studio uses it too.
 - **The starting cost is ACE's published £18 (Basic), called an example.**
   PSA's UK price and insured postage could not be confirmed, so postage starts
   blank and the answer says "before any postage". Recheck `EXAMPLE_FEE` now

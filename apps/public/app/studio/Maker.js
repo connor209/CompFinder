@@ -1,5 +1,5 @@
 "use client";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { CARD_TYPES, LANGS, SEALED_TYPES } from "@/lib/market/items-shared";
 import { money, pctText } from "@/lib/market/format";
@@ -8,9 +8,10 @@ import { BASES, FORMATS, FROM, MAX_ITEMS, PER_PAGE, SHAPES, SHAPE_LABELS, UNDER,
 import { byPrice as sorted, dearestFirst, lookAll, namesOf } from "@/lib/studio/lookups";
 import { readTray, switchTray, writeTray } from "@/lib/studio/tray";
 import { price } from "@/lib/use-card";
-import { priceCard } from "@/lib/price";
+import { pricesFrom } from "@/lib/studio/evidence";
 import { DEFAULT_SOLD_WINDOW } from "@/lib/windows";
 import { CardArt } from "../ui";
+import { Evidence, SaveSales } from "./Evidence";
 import { Outbox } from "./words";
 
 const DRAFT = "lc-studio-draft";
@@ -34,6 +35,7 @@ export default function Maker({ facets, eras, ideas, open, fromTray }) {
   const [q, setQ] = useState("");
   const [found, setFound] = useState(null);
   const [busy, setBusy] = useState("");
+  const [checking, setChecking] = useState(null);
   const loaded = useRef(false);
   const top = useRef(null);
 
@@ -117,9 +119,7 @@ export default function Maker({ facets, eras, ideas, open, fromTray }) {
   const lookOne = async (x) => {
     if (x.ebay) return x.ebay;
     const res = await price(x.q, true, DEFAULT_SOLD_WINDOW);
-    const r = priceCard({ name: x.name, number: x.number, set: x.set, q: x.q }, res.comps || []);
-    const ten = (r.wide.rec?.graded || []).find((g) => g.label === "PSA 10");
-    return { looked: "both", at: new Date().toISOString().slice(0, 10), sold: r.marketPence || null, sales: r.marketUsed || null, psa10: ten?.medianPence || null, salesPsa10: ten?.count || null };
+    return { looked: "both", at: new Date().toISOString().slice(0, 10), ...pricesFrom(x, res.comps || []) };
   };
 
   const fill = async (wanted, want, words, under) => {
@@ -317,13 +317,16 @@ export default function Maker({ facets, eras, ideas, open, fromTray }) {
         {post.items.length > 0 && (
           <section className="panel">
             <div className="boardhead"><h2>On it <em>{post.items.length}{post.format === "budget" && `, ${exact(totalOf(shown))} in all`}</em></h2><button type="button" className="link" onClick={byPrice}>Sort by price</button></div>
+            {wantSold && english.some((x) => x[post.basis]) && <SaveSales items={english.filter((x) => x[post.basis])} basis={post.basis} name={post.code || codeFor(post)} />}
             {post.items.map((x, i) => (
-              <div className="mkrow" key={x.id}>
+              <Fragment key={x.id}>
+              <div className="mkrow">
                 <span className="rank">{i + 1}</span>
                 <CardArt src={x.image} alt="" className={`mini${x.kind === "sealed" ? " product" : ""}`} />
                 <span className="who">
                   <input aria-label={`Name on the picture, ${x.name}`} value={x.name} maxLength={48} onChange={(e) => edit(x.id, { name: e.target.value })} />
                   <span>{[x.number, x.set, x.lang !== "en" && LANGS[x.lang], x.month != null && `${pctText(x.month)} in 30 days`, swing && x.swings?.[post.from] && `${money(x.swings[post.from].pence)} at its ${post.from === "low" ? "lowest" : "highest"}`].filter(Boolean).join(", ")}</span>
+                  {wantSold && x.q && (x.looked === "both" || x.looked === post.basis) && <button type="button" className="link seesales" aria-expanded={checking === x.id} onClick={() => setChecking(checking === x.id ? null : x.id)}>{checking === x.id ? "Hide the sales" : "See the sales"}</button>}
                 </span>
                 {post.basis === "typed" ? <label className="askbox sm">£<input inputMode="decimal" aria-label={`Price for ${x.name}`} defaultValue={x.typed ? (x.typed / 100).toFixed(2) : ""} onChange={(e) => { const n = Math.round(parseFloat(e.target.value.replace(/[^0-9.]/g, "")) * 100); edit(x.id, { typed: n > 0 ? n : null, at: new Date().toISOString().slice(0, 10) }); }} /></label>
                   : <b>{money(priceOf(x, post.basis))}</b>}
@@ -333,6 +336,8 @@ export default function Maker({ facets, eras, ideas, open, fromTray }) {
                   <button type="button" aria-label={`Take ${x.name} off`} onClick={() => drop(x.id)}>✕</button>
                 </span>
               </div>
+              {checking === x.id && wantSold && <Evidence x={x} basis={post.basis} posted={x[post.basis] || null} onUse={(e) => edit(x.id, { [post.basis]: e.pence, [post.basis === "psa10" ? "salesPsa10" : "sales"]: e.used.length, at: e.at })} />}
+              </Fragment>
             ))}
           </section>
         )}
