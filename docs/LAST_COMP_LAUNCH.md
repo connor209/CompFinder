@@ -63,15 +63,15 @@ before its data. That is fine: the market pages say they aren't ready.
 
 GitHub → Actions → **Build the market pages** → Run workflow. Leave "dry run" ticked.
 
-- **Look for:** in the run's summary, about 8,000 cards in the market half and about 19,000
-  items in the second, and no line starting "warning" or "error". The second half reads about
-  690 lists of pictures, so allow 10 to 15 minutes. The limit is 45.
+- **Look for:** in the run's summary, about 8,000 cards in the market half , and no line starting
+  "warning" or "error". The first dry run only covers the market half: the second works from the
+  cards the first one saves, so it says there is nothing to try yet.
 - **Undo:** nothing was saved.
 
 Run it again with "dry run" **unticked**.
 
-- **Look for:** "Saved ... cards and the ... snapshot." and "Saved ... items". If it stops half
-  way, run it again. It picks itself up.
+- **Look for:** "Saved ... cards and the ... snapshot." and "Saved ... items" (about 19,000).
+  The second half reads about 690 lists of pictures, so allow 10 to 15 minutes. If it stops half way, run it again. It picks itself up.
 - **Undo:** the site goes back to "not ready" within about 20 minutes. Saved posts stay.
 
   ```sql

@@ -37,7 +37,7 @@ export const EXCLUSION_LABELS = {
   damaged: "Described as damaged or fake"
 };
 
-/** The same reasons in a word or two, for the crosses under the chart. */
+/** The same reasons in a word or two, for a short list. */
 const SHORT = {
   nameMismatch: "Other card", variantMismatch: "Other printing", graded: "Slab", rawCopy: "Raw copy", otherGrade: "Other grade",
   multiCardLot: "Bundle", bundle: "Bundle", pickYourOwn: "Pick-list", notACard: "Not a card", proxy: "Fake", nonUkLocation: "Overseas",

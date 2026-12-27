@@ -276,6 +276,18 @@ async function fetchFromSoldComps(supabase, apiKey, query, sold, soldAfterDays) 
   throw lastError;
 }
 
+/** Which live listings are auctions, and how many bids they have. Kept out of
+ *  packages/core, which has no use for it. */
+function markAuctions(comps, items) {
+  const byId = new Map((items || []).map((i) => [i.itemId, i]));
+  for (const c of comps) {
+    const i = byId.get(c._source.itemId);
+    if (!i || !/^auction/.test(i.buyingFormat || "")) continue;
+    c._source.auction = true;
+    c._source.bids = Number.isFinite(Number(i.bidCount)) && i.bidCount != null ? Number(i.bidCount) : null;
+  }
+}
+
 async function attemptSoldComps(apiKey, query, sold, soldAfterDays) {
   const url = SoldCompsApi.buildRequestUrl({
     keyword: query,
@@ -317,6 +329,7 @@ async function attemptSoldComps(apiKey, query, sold, soldAfterDays) {
   // hasNextPage is the difference between "12 sales in 90 days" and "at least
   // 40" — without it a saturated result set reads as a complete one, and any
   // volume figure built on it silently understates a fast-moving card.
+  if (!sold) markAuctions(parsed.comps, json.items);
   parsed.rawItemCount = Array.isArray(json.items) ? json.items.length : 0;
   return parsed;
 }

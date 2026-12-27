@@ -186,14 +186,17 @@ check("and reports the count it actually has", deriveWindow(WIDE, 30).rawItemCou
 check("a derived set is complete, not capped", deriveWindow(WIDE, 30).hasNextPage, false);
 check("and says where it came from", deriveWindow(WIDE, 30).derivedFrom, 90);
 
-// THE CASE THAT MATTERS. SoldComps returns one page, newest first, so a fast
-// card comes back capped — and a capped ninety-day set is not "the last ninety
-// days", it is "the last forty sales". Filtering that gives a different answer
-// from a real thirty-day search, so it has to be fetched instead.
-check("a capped set is never filtered", deriveWindow({ ...WIDE, hasNextPage: true }, 30), null);
-// An older cache entry predating the field says null. "We don't know" and
-// "there is no next page" lead to opposite conclusions; the safe one is to ask.
-check("an unknown cap is treated as capped", deriveWindow({ ...WIDE, hasNextPage: null }, 30), null);
+// A capped set is one page, newest first. This one reaches back past thirty
+// days, so it holds every sale inside them and needs no second search.
+const CAPPED = deriveWindow({ ...WIDE, hasNextPage: true }, 30);
+check("a capped page that reaches past the window is narrowed", CAPPED.comps.length, 3);
+check("and is complete for that window", CAPPED.hasNextPage, false);
+// This one doesn't reach that far, so a thirty-day search would return the
+// same page. Still capped, and it has to say so or a fast card reads as slow.
+const SHORT = { ...WIDE, comps: CAPPED.comps };
+check("a page that stops inside the window is kept whole", deriveWindow({ ...SHORT, hasNextPage: true }, 30).comps.length, 3);
+check("and is still capped", deriveWindow({ ...SHORT, hasNextPage: true }, 30).hasNextPage, true);
+check("unknown stays unknown", deriveWindow({ ...SHORT, hasNextPage: null }, 30).hasNextPage, null);
 
 // A window nobody offers must not be derivable either, or the allow-list that
 // stops the cache fragmenting is bypassed by the back door.

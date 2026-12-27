@@ -24,6 +24,7 @@ import { pokemonIndex } from "../apps/public/lib/market/pokemon.js";
 import { POKEMON_ROW } from "../apps/public/lib/market/items.js";
 import { judgeMove } from "../apps/public/lib/market/signals.js";
 import { makeRest, pool, chunks } from "./lib/rest.mjs";
+import { euroRate } from "./lib/euro-rate.mjs";
 import { tcgcsv } from "./lib/image-sources.mjs";
 import {
   SEALED_CATEGORIES, sealedType, sealedLang, setFromSealed, sealedName, guidePrice, sealedMove, cardType, cardBase,
@@ -81,11 +82,14 @@ const market = await keyset("market_cards", "*");
 const singles = await keyset("cm_price_latest", COLS, `game=eq.pokemon&id_category=eq.51&${over(MIN_JAPANESE)}`);
 const sealed = await keyset("cm_price_latest", COLS, `game=eq.pokemon&id_category=in.(${Object.keys(SEALED_CATEGORIES)})&${over(MIN_SEALED)}`);
 const asOf = singles.map((r) => r.as_of).sort().at(-1);
+if (dry && !market.length) {
+  // The very first dry run: the half before this one saved nothing either.
+  console.log("::notice::Nothing to try this half on yet. It works from the market half's saved cards, so it runs for the first time on the real run.");
+  process.exit(0);
+}
 if (!asOf || !market.length) { console.error("No prices, or market_cards is empty: build-market.mjs has to run first."); process.exit(1); }
 const latest = new Map([...singles, ...sealed].filter((r) => r.as_of === asOf).map((r) => [r.cardmarket_id, r]));
-const fx = await call("fx_rates?pair=eq.EURGBP&select=rate").catch(() => []);
-const rate = Number(fx[0]?.rate) || 0.85;
-if (!fx[0]) console.log("::warning::No euro rate in fx_rates, so £0.85 to the euro was used.");
+const rate = await euroRate({ call, upsert }, { dry });
 const rarityOf = (r) => (!r || /^none$/i.test(r) ? null : r);
 const pence = (eur) => (Number(eur) > 0 ? Math.round(Number(eur) * rate * 100) : null);
 const round = (v) => (v == null ? null : Math.round(v * 1e4) / 1e4);

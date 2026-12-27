@@ -121,12 +121,11 @@ export async function serverCard(query, windowDays = DEFAULT_SOLD_WINDOW) {
   const wide = await loadCachedSold(card, { windowDays: DEFAULT_SOLD_WINDOW });
   if (!wide || !wide.comps.length) return null;
 
-  // Null when the wide set was capped, and then the client fetches the real
-  // narrow window — see deriveWindow for why a capped set can't be filtered.
-  const sold = deriveWindow(wide, windowDays);
-  if (!sold || !sold.comps.length) return null;
+  if (!deriveWindow(wide, windowDays)?.comps.length) return null;
 
-  return { card: { ...card, q: queryForCard(card) }, sold };
+  // All ninety days go over, whatever window was asked for: the page narrows
+  // them itself, so switching windows needs nothing more.
+  return { card: { ...card, q: queryForCard(card) }, sold: wide };
 }
 
 /**

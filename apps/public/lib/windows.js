@@ -41,28 +41,26 @@ export function cardHref(query, days, suffix = "") {
  * fills the ninety-day entry, the thirty-day view was a guaranteed cache miss
  * on all 455 published cards, every time, forever.
  *
- * WHEN IT IS NOT SAFE, and this is the whole subtlety: SoldComps returns one
- * page, newest first, so a fast-moving card comes back CAPPED. A capped
- * ninety-day response is not the last ninety days, it is the last forty sales
- * — and filtering that to thirty days gives you a different, smaller answer
- * than a real thirty-day search would. So a capped set is refetched, and
- * hasNextPage of null — an older cache entry that predates the field — counts
- * as capped rather than complete. "We don't know" and "there is no next page"
- * lead to opposite conclusions, and the safe one is to ask.
+ * A CAPPED SET IS SAFE TOO, though this file said otherwise until 2026-12-27
+ * and re-ran the search. SoldComps hands back one page, newest first, and
+ * applies the date only after it has read the page (their docs). So either the
+ * page reaches back past the window, and holds every sale inside it, or it
+ * doesn't, and a search for the shorter window returns this same page. The
+ * second is still capped, and says so.
  *
- * @returns the narrowed response, or null when it has to be fetched instead.
+ * @returns the narrowed response, or null when there is nothing to narrow.
  */
 export function deriveWindow(response, windowDays) {
   if (!response || !Array.isArray(response.comps)) return null;
   if (windowDays === DEFAULT_SOLD_WINDOW) return response;
   if (!SOLD_WINDOWS.includes(windowDays)) return null;
-  // Anything other than a definite "not capped" gets asked for properly.
-  if (response.hasNextPage !== false) return null;
 
   const cutoff = Date.now() - windowDays * 86400000;
+  let older = false;
   const comps = response.comps.filter((c) => {
     const at = c && c._source && c._source.endedAt;
     const t = at ? new Date(at).getTime() : NaN;
+    if (t < cutoff) older = true;
     // A comp with no date can't be placed in a window at all. Excluding it is
     // the honest reading — including it would be asserting a date we don't have.
     return Number.isFinite(t) && t >= cutoff;
@@ -72,8 +70,9 @@ export function deriveWindow(response, windowDays) {
     ...response,
     comps,
     rawItemCount: comps.length,
-    // The wider set was complete, so this subset of it is complete too.
-    hasNextPage: false,
+    // Reached past the window: everything in it is here. If not, whatever was
+    // true of the page is still true of this.
+    hasNextPage: older ? false : response.hasNextPage ?? null,
     derivedFrom: DEFAULT_SOLD_WINDOW
   };
 }

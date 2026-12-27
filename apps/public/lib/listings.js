@@ -106,21 +106,25 @@ export function safeListings({ candidates = [], number = null, soldPence = null,
       : null;
 
   if (floorPence == null) {
-    return { listings: [...kept].sort(byPrice), suppressed: 0, floorPence: null };
+    return { listings: [...kept].sort(byPrice), suppressed: 0, hiddenAuctions: 0, floorPence: null };
   }
 
   const believable = kept.filter((c) => priceOf(c) >= floorPence);
+  const low = kept.filter((c) => priceOf(c) < floorPence);
   return {
     // If EVERY listing is under the floor, the floor is likelier wrong than
     // sixteen sellers are — most often a sold figure inflated by graded slabs
     // that shouldn't have counted. Show them rather than an empty module, and
     // let the caveats carry the doubt.
     listings: (believable.length ? believable : [...kept]).sort(byPrice),
-    suppressed: believable.length ? kept.length - believable.length : 0,
+    // A low auction is one with days to run, not a fake, so it is counted apart.
+    suppressed: believable.length ? low.filter((c) => !isAuction(c)).length : 0,
+    hiddenAuctions: believable.length ? low.filter(isAuction).length : 0,
     floorPence
   };
 }
 
+export const isAuction = (c) => !!(c && c._source && c._source.auction);
 const priceOf = (c) => c.totalPence ?? c.itemPricePence ?? 0;
 const byPrice = (a, b) => priceOf(a) - priceOf(b);
 

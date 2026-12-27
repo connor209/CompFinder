@@ -246,6 +246,7 @@ a.ln:hover > :first-child, a.ln:hover .title { text-decoration:underline; }
 .counted section { min-width:0; }
 .ln .when { flex:0 0 58px; color:var(--soft); font-weight:500; }
 .ln .when.wide { flex:none; }
+.ln .tag { flex:none; padding:1px 7px; border:1px solid var(--ink); border-radius:4px; font-size:13px; font-weight:600; }
 .ln .title { flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-weight:500; }
 .askrow { display:flex; align-items:center; gap:14px; margin:12px 0; }
 .askbox { display:flex; align-items:center; flex:none; width:128px; padding:0 13px; border:2px solid var(--ink); border-radius:8px; font-size:21px; font-weight:800; }

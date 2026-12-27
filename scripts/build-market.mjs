@@ -13,6 +13,7 @@ import { readFileSync } from "node:fs";
 import { buildMarket, windowDates, indexDates, isBoardCard } from "../apps/public/lib/market/build.js";
 import { makeFacts } from "../apps/public/lib/market/facts.js";
 import { makeRest, pool, chunks } from "./lib/rest.mjs";
+import { euroRate } from "./lib/euro-rate.mjs";
 
 const dry = process.argv.includes("--dry-run");
 const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
@@ -61,9 +62,7 @@ for (const r of rows) {
   if (points.size) series.set(r.cardmarket_id, points);
 }
 
-const fx = await call("fx_rates?pair=eq.EURGBP&select=rate").catch(() => []);
-const rate = Number(fx[0]?.rate) || 0.85;
-if (!fx[0]) console.log("::warning::No euro rate in fx_rates (migration 043, filled by the app's nightly price job), so £0.85 to the euro was used.");
+const rate = await euroRate({ call, upsert }, { dry });
 const facts = JSON.parse(readFileSync(new URL("../apps/public/data/tcg-facts.json", import.meta.url), "utf8"));
 const past = Object.fromEntries(Object.entries(windows).map(([w, d]) => [w, d ? byDate.get(d) : null]));
 const { snapshot, cards } = buildMarket({ rows, latest, past, series, dates, windows, asOf, rate, factsFor: makeFacts(facts) });
@@ -78,6 +77,16 @@ for (const [lane, b] of Object.entries(snapshot.boards)) for (const win of ["wee
 console.log(`\nsleepers (${snapshot.sleepers.length})`); snapshot.sleepers.slice(0, 12).forEach((r) => console.log(line(r)));
 console.log("\nnot counted"); snapshot.refused.forEach((r) => console.log(line(r)));
 for (const [lane, i] of Object.entries(snapshot.index)) console.log(`index ${lane}: ${i ? `${i.size} cards, ${i.points.map((x) => x.value).join(" ")}` : "none"}`);
+// How the dearest cards in each era really moved, to check an index line that
+// looks too good: the middle card, how many rose, and how many had a price.
+if (dry) for (const lane of Object.keys(snapshot.index)) {
+  const ids = new Set(cards.filter((c) => c.lane === lane).map((c) => c.cardmarket_id));
+  const top = [...series].filter(([id, s]) => ids.has(id) && s.get(dates[0]) >= 20).sort((a, b) => b[1].get(dates[0]) - a[1].get(dates[0])).slice(0, 150);
+  console.log(`check ${lane}: ` + dates.map((d) => {
+    const r = top.map(([, s]) => s.get(d) / s.get(dates[0])).filter(Number.isFinite).sort((a, b) => a - b);
+    return `${d.slice(5)} mid ${(r[r.length >> 1] * 100).toFixed(0)} up ${r.filter((x) => x > 1.02).length}/${r.length}`;
+  }).join(" | "));
+}
 console.log(`no artist: ${cards.filter((c) => !c.artist).length}, no era: ${cards.filter((c) => !c.lane).length} of ${cards.length} · snapshot ${Math.round(JSON.stringify(snapshot).length / 1024)}KB`);
 
 if (dry) { console.log("\nDry run: nothing written."); process.exit(0); }

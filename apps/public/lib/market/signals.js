@@ -73,7 +73,9 @@ export function judgeMove(now, then) {
 
   if (pct > 0) {
     if (trend && thenTrend && trend < thenTrend) return no("trend");
-    if (pct > 0.8 && !(thenLow && low >= thenLow * 1.25)) return no("toobig");
+    // The bigger the jump, the further asking prices have to have followed. A
+    // Bayleef "up 302%" got through while they only had to be up a quarter.
+    if (pct > 0.8 && !(thenLow && low >= thenLow * (1 + pct / 3))) return no("toobig");
   } else {
     if (low > n7 * 1.2) return no("notcheaper");
     if (trend && thenTrend && trend > thenTrend) return no("trend");

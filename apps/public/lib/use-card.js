@@ -12,7 +12,7 @@ import { groupExclusions, shortLabel } from "./exclusions.js";
 import { conditionBands } from "./condition.js";
 import { variantsPresent } from "./variants.js";
 import { caveatsFor } from "./caveats.js";
-import { safeListings } from "./listings.js";
+import { isAuction, safeListings } from "./listings.js";
 import { foreignCount } from "./settings.js";
 import { gradingSides } from "./grading.js";
 import { challengeAvailable, ensurePass, lastChallengeFailure } from "./turnstile-client.js";
@@ -116,14 +116,46 @@ export function seeded(initial, query, windowDays) {
     // Listings are deliberately absent: they are two hours fresh at best, and
     // a server-rendered "buy it today for" would be quoting something that may
     // have sold days ago — with an affiliate tag on it.
-    derived: derive(card, card.q || query, initial.sold, { comps: [] }, windowDays),
+    derived: derive(card, card.q || query, deriveWindow(initial.sold, windowDays), { comps: [] }, windowDays),
     listingsPending: true,
     fromCache: initial.sold.fetchedAt || null
   };
 }
 
+/**
+ * The last card answered, for the life of the page, with its ninety days of
+ * sales. Going from 90 days to 30 used to throw away sales already on screen
+ * and look the card up again. Empty on the server and on a first load, so what
+ * a crawler gets doesn't change.
+ */
+let held = null;
+const HOLD_MS = 10 * 60000;
+
+/** Keep a card as soon as its sales are in; the listings land on it later. */
+function keep(query, card, searchText, sold, pending) {
+  const h = { query, card, searchText, sold, live: null, at: Date.now() };
+  h.pending = pending.then((live) => {
+    h.live = live;
+    // Listings that failed to load aren't "none for sale": ask again next time.
+    if (live.failed && held === h) held = null;
+  });
+  held = h;
+}
+
+const heldFor = (query) => (held && held.query === query && Date.now() - held.at < HOLD_MS ? held : null);
+
+function stateFrom(h, windowDays) {
+  const sold = deriveWindow(h.sold, windowDays);
+  return {
+    status: "ready", query: h.query, card: { ...h.card, q: h.searchText },
+    derived: derive(h.card, h.searchText, sold, h.live || { comps: [] }, windowDays, h.query),
+    listingsPending: !h.live,
+    fromCache: h.sold.fetchedAt || null
+  };
+}
+
 export function useCard(query, windowDays = DEFAULT_SOLD_WINDOW, initial = null) {
-  const [state, setState] = useState(() => seeded(initial, query, windowDays));
+  const [state, setState] = useState(() => (heldFor(query) ? stateFrom(heldFor(query), windowDays) : null) || seeded(initial, query, windowDays));
   // Bumping this re-runs the effect below with everything else unchanged,
   // which is the whole of "try again". A failed search used to have no route
   // out but the home page, and on the failure that prompted this — the human
@@ -136,6 +168,13 @@ export function useCard(query, windowDays = DEFAULT_SOLD_WINDOW, initial = null)
     if (!query) return undefined;
     let alive = true;
 
+    const h = attempt === 0 && heldFor(query);
+    if (h) {
+      setState(stateFrom(h, windowDays));
+      if (!h.live) h.pending.then(() => { if (alive) setState(stateFrom(h, windowDays)); });
+      return () => { alive = false; };
+    }
+
     // Served from cache by the server: the sold half is already on screen and
     // correct, so the only thing still missing is what's listed right now.
     // Skipping the resolve and the sold fetch is what keeps a crawler — and a
@@ -147,15 +186,16 @@ export function useCard(query, windowDays = DEFAULT_SOLD_WINDOW, initial = null)
       // the same listings under two cache entries.
       // Silent or not at all: the sold answer is already on screen, and the
       // listings behind "buy it today for" are not worth a checkbox.
-      price(searchText, false, DEFAULT_SOLD_WINDOW, { interactive: false })
-        .catch(() => ({ comps: [] }))
-        .then((listings) => {
+      const pending = price(searchText, false, DEFAULT_SOLD_WINDOW, { interactive: false })
+        .catch(() => ({ comps: [], failed: true }));
+      keep(query, card, searchText, initial.sold, pending);
+      pending.then((listings) => {
           if (!alive) return;
           setState({
             status: "ready",
             query,
             card,
-            derived: derive(card, searchText, initial.sold, listings, windowDays, query),
+            derived: derive(card, searchText, deriveWindow(initial.sold, windowDays), listings, windowDays, query),
             listingsPending: false,
             fromCache: initial.sold.fetchedAt || null
           });
@@ -218,17 +258,13 @@ export function useCard(query, windowDays = DEFAULT_SOLD_WINDOW, initial = null)
       const soldPromise = price(searchText, true, DEFAULT_SOLD_WINDOW);
       // Live listings ignore the window; passing the default keeps them on one
       // cache entry rather than one per window.
-      const livePromise = price(searchText, false, DEFAULT_SOLD_WINDOW).catch(() => ({ comps: [] }));
+      const livePromise = price(searchText, false, DEFAULT_SOLD_WINDOW).catch(() => ({ comps: [], failed: true }));
 
       let sold;
       try {
-        sold = await soldPromise;
-        if (windowDays !== DEFAULT_SOLD_WINDOW) {
-          // Only a capped set has to be fetched properly. That costs a second
-          // request where the old code cost one — the trade is deliberate,
-          // because the uncapped majority now cost none at all.
-          sold = deriveWindow(sold, windowDays) || (await price(searchText, true, windowDays));
-        }
+        const wide = await soldPromise;
+        keep(query, card, searchText, wide, livePromise);
+        sold = deriveWindow(wide, windowDays);
       } catch (err) {
         // Swallow the live one too, or an unhandled rejection follows the
         // failure out.
@@ -347,8 +383,11 @@ export function derive(card, searchText, soldRes, liveRes, windowDays = DEFAULT_
     totalPence: c.totalPence ?? c.itemPricePence,
     title: c.title,
     url: c._source && c._source.url,
+    auction: isAuction(c),
+    bids: (c._source && c._source.bids) ?? null,
     condition: c.condition && c.condition !== "Unknown" ? c.condition : null
   }));
+  const buyNow = listings.filter((l) => !l.auction);
 
   const sides = gradingSides(priced, card, settings, tokens);
 
@@ -392,7 +431,11 @@ export function derive(card, searchText, soldRes, liveRes, windowDays = DEFAULT_
     usedComps: used,
     sales,
     listings,
-    cheapest: listings[0] || null,
+    // Only something you can pay for now. The price on an auction is the bid so
+    // far, and "buy one today for" a bid is a promise nobody can keep.
+    cheapest: buyNow[0] || null,
+    buyNowCount: buyNow.length,
+    hiddenAuctions: safe.hiddenAuctions,
     // Counted, not hidden. "16 listings" turning into "12" with no explanation
     // reads as the page having found less than it did, and the reason is worth
     // saying: these were too cheap to be this card.
@@ -401,7 +444,7 @@ export function derive(card, searchText, soldRes, liveRes, windowDays = DEFAULT_
     liquidity,
     confidence,
     exclusions: groupExclusions(priced.excludedComps),
-    // The same sales, dated, for the crosses under the chart.
+    // The same sales, dated, for the bars under the chart.
     leftOut: priced.excludedComps.map((c) => ({
       pence: c.totalPence ?? c.itemPricePence,
       t: c._source && c._source.endedAt ? new Date(c._source.endedAt).getTime() : 0,

@@ -1245,6 +1245,10 @@ On the 455 published cards: **423 with tcgdex alone, 438 with both.** The 17
 still without art are World Championship decks, Play! Prize Pack reprints and a
 few one-off promos, which neither index holds.
 
+**An auction is labelled, and never the button** (2026-12-27). Its price is the
+bid so far. `/api/price` marks one from SoldComps' `buyingFormat`, and
+`cheapest` in `use-card.js` is the cheapest listing you can buy outright.
+
 ## Last Comp: the public page's design system
 
 **Black and white, 2026-12-27.** The brief was friendly, analytical, and not
@@ -1265,8 +1269,8 @@ cards sitting at an angle. `apps/public/app/globals.css` holds the tokens.
   place is a fact, so one that would land on another is left off, never nudged.
 - **`app/Brand.js` is server-safe** (no `"use client"`): `Mark`, `Lockup` for
   the PNG routes, `Note`, `PageHead`. So is `app/Pct.js`.
-- **Every sale is a dot** on the card page (`SalesChart.js`), and each one left
-  out is a cross under it with the reason. `lib/sold-stats.js` owns the
+- **Every sale is a dot** on the card page (`SalesChart.js`), with a bar a day
+  under it for how many were left out; the reasons are listed below the chart. `lib/sold-stats.js` owns the
   summaries: "most people paid" is the range less the top and bottom fifth, and
   says nothing under five sales; the 30-day move needs four sales each side.
 - **The headline is what a card USUALLY SELLS FOR**, not the cheapest listing,
@@ -1410,6 +1414,9 @@ previous screen.
 reason. `lib/windows.js` owns the list (30 and 90), and `/api/price` validates
 against that same list rather than its own copy — an arbitrary number would
 fragment the cache into near-duplicate entries that each cost a fresh API call.
+Switching never searches again: `use-card.js` keeps the ninety days and
+`deriveWindow()` narrows them, capped or not, since SoldComps applies the date
+only after reading its page. The address changes in place.
 Ninety is the default and is left out of the URL, so the ordinary link stays
 the shareable one it has always been. A `days` state on the answer screen
 renders identically and quietly leaves the workings explaining the 90-day

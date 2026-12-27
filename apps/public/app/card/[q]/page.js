@@ -109,5 +109,5 @@ export default async function CardPage({ params, searchParams }) {
   // and the strip simply doesn't render.
   const { set, siblings } = siblingsOf(query);
 
-  return <CardScreen query={query} days={window} initial={initial} set={set} siblings={siblings} pokemon={pokemon} />;
+  return <CardScreen query={query} initial={initial} set={set} siblings={siblings} pokemon={pokemon} />;
 }

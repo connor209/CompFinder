@@ -130,6 +130,16 @@ const bargain = safeListings({ candidates: BARGAIN, number: "215", soldPence: 84
 eq("a keen seller at 62% of market survives", bargain.listings.length, 2);
 eq("cheapest-first is still the order", bargain.listings[0].totalPence, 52000);
 
+// --- 5. an auction's price is only the bid so far --------------------------
+const auction = (p, t) => ({ ...listing(p, t), _source: { auction: true, bids: 3 } });
+const LIVE = [auction(31190, "Mega Gengar ex 284/217"), auction(900, "Mega Gengar ex 284/217 NM"), listing(60000, "Mega Gengar ex 284/217")];
+const live = safeListings({ candidates: LIVE, number: "284", soldPence: 56205, soldUsed: 18 });
+eq("a low auction isn't counted as a suspect listing", live.suppressed, 0);
+eq("it is counted as an auction", live.hiddenAuctions, 1);
+eq("the others are listed", live.listings.length, 2);
+const HOOK = readFileSync(new URL("../apps/public/lib/use-card.js", import.meta.url), "utf8");
+eq("the button never points at an auction", /cheapest: buyNow\[0\]/.test(HOOK) && /buyNow = listings\.filter\(\(l\) => !l\.auction\)/.test(HOOK), true);
+
 if (failures) {
   console.error(`\nlistings: ${failures} case(s) failed.`);
   process.exit(1);

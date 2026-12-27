@@ -4,6 +4,7 @@
  * out from the same sales the price is (derive() in use-card.js).
  */
 const DAY = 86400000;
+export const dayOf = (t) => Math.floor(t / DAY);
 
 const middle = (nums) => {
   const s = [...nums].sort((a, b) => a - b), m = Math.floor(s.length / 2);
@@ -32,14 +33,21 @@ export function soldMove(sales, now = Date.now()) {
 }
 
 /**
- * The line on the chart: at each sale, the middle of that sale and the two
- * either side. Null under five sales, where a line would be drawing a trend
+ * The line on the chart, one point a day: the middle of every sale within four
+ * days, or the five nearest where a card sells more slowly than that. eBay only
+ * gives the day a card sold, so a point for every sale drew straight up and
+ * down wherever a day had several, and the middle of five swung about on a card
+ * selling daily. Null under five sales, where a line would be drawing a trend
  * through three buyers.
  */
 export function middleLine(sales) {
   const s = sales.filter((x) => x.t && x.pence > 0).sort((a, b) => a.t - b.t);
   if (s.length < 5) return null;
-  return s.map((x, i) => ({ t: x.t, pence: middle(s.slice(Math.max(0, i - 2), i + 3).map((y) => y.pence)) }));
+  return [...new Map(s.map((x) => [dayOf(x.t), x.t])).values()].map((t) => {
+    const near = [...s].sort((a, b) => Math.abs(a.t - t) - Math.abs(b.t - t));
+    const n = Math.max(5, near.filter((x) => Math.abs(x.t - t) <= 4 * DAY).length);
+    return { t, pence: middle(near.slice(0, n).map((x) => x.pence)) };
+  });
 }
 
 export default { mostPaid, soldMove, middleLine };

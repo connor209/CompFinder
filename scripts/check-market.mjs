@@ -200,5 +200,12 @@ for (const f of ["read.js", "items.js"]) {
 }
 ok("a hook that asks a question doesn't get a full stop as well", ["index", "movers", "month-down"].some((k) => buildPost(s, k)) && !["index", "movers", "month-down"].map((k) => ({ post: buildPost(s, k) })).some(({ post }) => post && /[?!]\./.test(post.captions.long.split("\n")[0])));
 
+{
+  const d = (n) => Date.UTC(2026, 11, n);
+  const line = middleLine([[8, 500], [8, 900], [8, 200], [9, 510], [12, 520], [12, 530]].map(([n, pence]) => ({ t: d(n), pence })));
+  ok("the chart line has one point a day, so it never goes straight up", line.length === 3 && new Set(line.map((p) => p.t)).size === 3);
+  ok("up 300% needs asking prices up 100%, not a quarter", judgeMove({ avg1: 402, avg7: 402, avg30: 300, trend: 380, low: 160 }, { avg7: 100, trend: 100, low: 100 }).why === "toobig");
+}
+
 if (failed) { console.error(`\nmarket: ${failed} of ${ran} failed`); process.exit(1); }
 console.log(`market: ${ran} cases hold.`);

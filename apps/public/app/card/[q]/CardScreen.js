@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
 import CompFinderPricing from "@compfinder/core/pricing.js";
 import { epnLink, relFor } from "@compfinder/core/epn.js";
@@ -12,7 +12,7 @@ import { useCard, queryForCard } from "@/lib/use-card";
 import { rememberSearch } from "@/lib/recent-searches";
 import { carryGrade } from "@/lib/grade-ask";
 import { remember as rememberHandoff } from "@/lib/card-handoff";
-import { SOLD_WINDOWS, cardHref } from "@/lib/windows";
+import { SOLD_WINDOWS, cardHref, windowFromParam } from "@/lib/windows";
 import { VARIANTS, variantQueryTerms } from "@/lib/variants";
 import { CardArt, Crumb, SearchProgress, gbp } from "../../ui";
 import ShareButton from "../../ShareButton";
@@ -33,12 +33,13 @@ function when(iso) {
     : d.toLocaleDateString("en-GB", { day: "numeric", month: "short" });
 }
 
-export default function CardScreen({ query, days, initial = null, set = null, siblings = [], pokemon = [] }) {
-  const router = useRouter();
-  // The window comes from the URL, the same way a variant does: changing it is
-  // a different search, not a filter over what we already hold, and the
-  // workings link has to carry it or it would explain a different number.
-  const setDays = (w) => router.replace(cardHref(query, w), { scroll: false });
+export default function CardScreen({ query, initial = null, set = null, siblings = [], pokemon = [] }) {
+  // The window comes from the URL, and the workings link has to carry it or it
+  // would explain a different number. Changing it narrows the sales already
+  // here (use-card.js), so the address is changed in place without asking the
+  // server for the page again.
+  const days = windowFromParam(useSearchParams().get("days"));
+  const setDays = (w) => window.history.replaceState(null, "", cardHref(query, w));
   // `initial` is a cached price the server already read, so the first paint
   // (and the HTML a crawler gets) carries the answer rather than a spinner.
   const state = useCard(query, days, initial);
@@ -231,11 +232,11 @@ function Answer({ query, card, d, set = null, siblings = [], pokemon = [], pendi
             // standing eBay search rather than a dead button.
             <a className="cta" href={searchUrl} target="_blank"
                rel={relFor("https://www.ebay.co.uk/", "noopener noreferrer")}>
-              None for sale. Watch for one on eBay
+              {d.listings.length > 0 ? "Only auctions right now. See them on eBay" : "None for sale. Watch for one on eBay"}
             </a>
           )}
           <p className="disclosure">
-            {cheapest && <>The cheapest of {d.listings.length} UK listing{d.listings.length === 1 ? "" : "s"},{" "}
+            {cheapest && <>The cheapest of {d.buyNowCount} UK listing{d.buyNowCount === 1 ? "" : "s"} you can buy now,{" "}
               {cheapest.postagePence ? <>with {gbp(cheapest.postagePence)} postage in the price</> : "with free postage"}. </>}
             Affiliate link: we get a small cut if you buy. It never changes the price or which listing we show first.
           </p>
@@ -370,14 +371,17 @@ function Answer({ query, card, d, set = null, siblings = [], pokemon = [], pendi
                   card sells for to be the same card. Fakes and wrong printings collect at the bottom of the list.
                 </p>
               )}
+              {d.hiddenAuctions > 0 && <p className="body" style={{ marginTop: 8 }}>{d.hiddenAuctions === 1 ? "One auction isn’t" : `${d.hiddenAuctions} auctions aren’t`} here because the bids are still low.</p>}
               {d.listings.slice(0, 4).map((l, i) => (
                 <a key={l.url || i} className="ln" href={epnLink(l.url, { customId: tag("buy-row") })}
                    target="_blank" rel={relFor(l.url, "noopener noreferrer")}>
                   <span className="title">{l.title}</span>
+                  {l.auction && <span className="tag">Auction{l.bids != null && `, ${l.bids} bid${l.bids === 1 ? "" : "s"}`}</span>}
                   {l.condition && <span className="when wide">{l.condition}</span>}
                   <b>{gbp(l.totalPence)}</b>
                 </a>
               ))}
+              {d.listings.slice(0, 4).some((l) => l.auction) && <p className="micro" style={{ marginTop: 10 }}>An auction&rsquo;s price is the bid when we last looked, up to two hours ago. It will probably end higher.</p>}
               <p style={{ marginTop: 14 }}><a className="link" href={searchUrl} target="_blank"
                  rel={relFor("https://www.ebay.co.uk/", "noopener noreferrer")}>
                 {d.listings.length === 1 ? "See it on eBay" : `See all ${d.listings.length} on eBay`}

@@ -27,6 +27,8 @@ export const CHANGELOG = [
   {
     date: "2026-12-27",
     changes: [
+      "\"Buy one today for\" could point at an auction, where the price was only the bid so far. It now only shows something you can buy straight away, and auctions are labelled in the list with their bids.",
+      "Going from 90 days to 30 on a card no longer runs the search again.",
       "The price on a card is now what UK sellers get for it, as long as at least five sold. Before, it mixed in overseas sellers, and that could push it up by a third or more. The figure with everyone in it is still there beside it. With fewer than five UK sales we go on counting everyone, and say so.",
       "Card pages now answer \"is it worth grading?\". It takes what raw copies and slabs have really sold for, takes off eBay's cut and what grading costs you, and tells you the lowest grade where you'd come out ahead. If a grade has fewer than three sales we say we can't tell. There's a list of the biggest gaps under Market.",
       "Slab prices on card pages are stricter. Japanese copies, proxies and other printings in a graded case used to slip in, and now they're left out like they are for raw cards.",
