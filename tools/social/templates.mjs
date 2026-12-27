@@ -124,7 +124,7 @@ export function topCard(c, rank, { asOf } = {}) {
 <div style="margin-top:36px;display:flex;justify-content:space-between;align-items:flex-end;gap:36px">
 <div style="flex:1;min-width:0">${fit("h2", name(c), 58, 2)}<p class="muted" style="margin-top:12px">${num(c)}${c.rarity ? ` · ${esc(c.rarity)}` : ""}</p></div>
 <div style="text-align:right;flex:none"><p class="label">30-day median</p><p class="big" style="font-size:112px;margin-top:4px">${gbp(c.medianPence)}</p></div></div>
-<footer><p>${count(c.sales)} sales counted. Last comp <b>${gbp(c.lastPence)}</b></p><p class="muted">eBay UK sold, 30 days to ${day(asOf)}</p></footer>`);
+<footer><p>${count(c.sales)} sales counted</p><p class="muted">eBay UK sold, 30 days to ${day(asOf)}</p></footer>`);
 }
 
 /* Slot 3 */
@@ -182,22 +182,19 @@ export function higherLowerAnswer(c) {
 <p class="muted" style="font-size:28px;margin-top:22px">eBay UK sold, junk left out.<br>Check yours at <b style="color:var(--ink)">lastcomp.co.uk</b></p>`);
 }
 
-/** Every picture a day needs: [file name, html, size]. */
-export function daySet({ comp, top, moves, quiz }) {
+/** Every picture a day needs: [file name, html, size]. A slot that is held (null) has none. */
+export function daySet({ comp, top, moves, quiz, answer }) {
   return [
-    ["1-comp-of-the-day", compOfTheDay(comp), POST],
-    ["2-top5-1-cover", topCover(top), POST],
-    ...top.cards.map((c, i) => [`2-top5-${6 - i}-number-${i + 1}`, topCard(c, i + 1, top), POST]).reverse(),
-    ["3-movers", movers(moves), POST],
-    ["4-video-1-intro", videoIntro(top), TALL],
-    ...top.cards.map((c, i) => [`4-video-${6 - i}-number-${i + 1}`, videoCard(c, i + 1), TALL]).reverse(),
-    ["4-video-7-outro", videoOutro(top), TALL],
-    ["5-higher-or-lower", higherLower(quiz), TALL],
-    ["5-higher-or-lower-answer", higherLowerAnswer(quiz), TALL]
+    ...(comp ? [["1-comp-of-the-day", compOfTheDay(comp), POST]] : []),
+    ...(top ? [["2-top5-1-cover", topCover(top), POST], ...top.cards.map((c, i) => [`2-top5-${6 - i}-number-${i + 1}`, topCard(c, i + 1, top), POST]).reverse()] : []),
+    ...(moves ? [["3-movers", movers(moves), POST]] : []),
+    ...(top ? [["4-video-1-intro", videoIntro(top), TALL], ...top.cards.map((c, i) => [`4-video-${6 - i}-number-${i + 1}`, videoCard(c, i + 1), TALL]).reverse(), ["4-video-7-outro", videoOutro(top), TALL]] : []),
+    ...(quiz ? [["5-higher-or-lower", higherLower(quiz), TALL]] : []),
+    ...(answer ? [["5-higher-or-lower-answer", higherLowerAnswer(answer), TALL]] : [])
   ];
 }
 /** The same set with nothing filled in. */
-export const PLACEHOLDER = { comp: {}, top: { cards: [{}, {}, {}, {}, {}] }, moves: { up: [{}, {}, {}], down: [{}, {}, {}] }, quiz: {} };
+export const PLACEHOLDER = { comp: {}, top: { cards: [{}, {}, {}, {}, {}] }, moves: { up: [{}, {}, {}], down: [{}, {}, {}] }, quiz: {}, answer: {} };
 
 /** What is still a placeholder in a page, or was never a value at all. Empty means it may go out. */
 export function unfilled(html) {

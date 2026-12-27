@@ -9,7 +9,7 @@ import { PLACEHOLDER, compOfTheDay, daySet, day, gbp, higherLowerAnswer, move, s
 const pic = "data:image/png;base64,AAAA";
 const card = (o = {}) => ({ name: "Umbreon VMAX", set: "Evolving Skies", number: "215/203", image: pic, medianPence: 102519, loPence: 90000, hiPence: 114065, sales: 9, lastPence: 100000, lastDate: "2026-12-06",
   linePence: 102000, lineSales: 8, wasPence: 100, nowPence: 120, pct: 0.2, strip: [{ pence: 90000 }, { pence: 900000, junk: true }, { pence: 100000 }], ...o });
-const full = () => ({ comp: card(), top: { set: "Evolving Skies", cards: [1, 2, 3, 4, 5].map(() => card()), asOf: "2026-12-07" }, moves: { up: [card()], down: [card({ pct: -0.2 })], asOf: "2026-12-07" }, quiz: card() });
+const full = () => ({ comp: card(), top: { set: "Evolving Skies", cards: [1, 2, 3, 4, 5].map(() => card()), asOf: "2026-12-07" }, moves: { up: [card()], down: [card({ pct: -0.2 })], asOf: "2026-12-07" }, quiz: card(), answer: card() });
 
 for (const [name, html] of daySet(PLACEHOLDER)) if (name !== "4-video-7-outro") assert.ok(unfilled(html).length, `${name} with nothing filled in must be held`);
 assert.ok(unfilled(daySet(PLACEHOLDER).find(([n]) => n === "4-video-7-outro")[1]).length);
