@@ -6,18 +6,17 @@
  * paths only in Mark and Lockup, because Satori (which draws the PNGs) knows
  * no CSS classes.
  */
-export const INK = "#14161A";
+import { INK, MARK_CARD, POUND, POUND_AT } from "@/lib/mark";
 
-// The pound sign from the typeface, as a path, so the icon needs no font.
-const POUND = "M53 0V315Q105 321 156 340Q207 358 249 388Q291 417 316 456Q341 496 341 545Q341 573 332 603Q323 633 303 666L243 765Q197 841 176 912Q154 983 154 1048Q154 1171 225 1264Q296 1358 422 1410Q549 1463 717 1463Q953 1463 1100 1346Q1246 1229 1282 1037L875 931Q871 1045 834 1098Q797 1150 720 1150Q647 1150 612 1108Q578 1065 578 999Q578 946 598 882Q619 819 657 754L691 697Q711 665 720 629Q729 593 729 557Q729 481 691 412Q653 344 583 309L482 259L453 316H1269V0ZM54 653V763H1078V653Z";
+export { INK };
 
 /** A card at an angle with a price on it: the app icon, and the back of a card we have no picture of. */
 export function Mark({ width = 64, card = "#FFFFFF", ink = INK }) {
   return (
     <svg width={width} height={width} viewBox="0 0 64 64" aria-hidden="true">
       <g transform="rotate(-8 32 32)">
-        <rect x="16" y="9.5" width="32" height="45" rx="3.4" fill={card} />
-        <path transform="translate(23.4 41) scale(.0129 -.0129)" d={POUND} fill={ink} />
+        <rect x={MARK_CARD[0]} y={MARK_CARD[1]} width={MARK_CARD[2]} height={MARK_CARD[3]} rx={MARK_CARD[4]} fill={card} />
+        <path transform={`translate(${POUND_AT[0]} ${POUND_AT[1]}) scale(${POUND_AT[2]} -${POUND_AT[2]})`} d={POUND} fill={ink} />
       </g>
     </svg>
   );

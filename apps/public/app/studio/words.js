@@ -1,6 +1,7 @@
 "use client";
 import { useState } from "react";
 import { SHAPES, SHAPE_LABELS, captions, pagesOf, picturePath } from "@/lib/studio/post";
+import VideoMaker from "./VideoMaker";
 
 /** Copy to the clipboard, and say whether it worked. */
 export function useCopy() {
@@ -51,7 +52,8 @@ export function Outbox({ post, site }) {
         <button type="button" className="btn ghost" onClick={() => copy("Link", `${site}/p/${post.code}`)}>Copy link</button>
       </div>
       <p className="micro" role="status">{said || `Leads to lastcomp.co.uk/p/${post.code}. Use the link as a story sticker.`}</p>
-      <details className="post"><summary>Read the words</summary><pre>{c.instagram}</pre><pre>{c.x}</pre><pre>{c.reply}</pre><pre>{`Picture description: ${c.alt}`}</pre></details>
+      <VideoMaker post={post} />
+      <details className="post"><summary>Read the words</summary><pre>{c.instagram}</pre><pre>{c.x}</pre><pre>{c.reply}</pre><pre>{`Picture description: ${c.alt}`}</pre>{c.answers && <pre>{`Description of the picture with the answers: ${c.answers}`}</pre>}</details>
     </div>
   );
 }

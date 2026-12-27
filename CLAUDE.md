@@ -463,7 +463,8 @@ stream` (the relay, only while streaming).
   link is tagged.
 
 - `scripts/check-studio.mjs` — Last Comp's Studio: the browser's prices and
-  pictures are never believed, one kind of price per post, every grid fits,
+  pictures are never believed, what each kind of post may hold, that a guess
+  isn't given away, that a video runs 8 to 15 seconds and only a press loads it, one kind of price per post, every grid fits,
   captions dated and inside X's and Instagram's limits, addresses, every
   Studio route asks for the password and an unset one lets nobody in, and the
   page a post leads to says its eBay links are affiliate links.
@@ -1496,6 +1497,22 @@ cards or sealed. It is ours, behind `STUDIO_PASSWORD` on `compfinder-public`
   is the same list, tappable, with today's prices, a card page behind each and
   a "Find on eBay" link tagged `post-card-<code>-<number>`, so the EPN report
   says which post earned. `/links` is the one for a bio. Both are noindex.
+- **Five kinds of post** (`FORMATS` in `lib/studio/post.js`): list, Spotlight,
+  This or that, Guess the price, What £X buys. The kind is in the saved JSON
+  (`format`); a post without one is a list and draws byte for byte as it did.
+  `pagesOf()` returns `{ items, from, hide }`: a guess draws each picture twice,
+  and no caption but the second picture's description has its answers in. The
+  page behind it shows them, and the caption says so. A budget post is refused
+  over its budget, and prices on it always show pence so they add up.
+- **"Save video" is made in the browser, never on a server.**
+  `lib/studio/video-plan.js` is the timing (8 to 15 seconds, last to first,
+  ending on the address), `video.js` draws and encodes H.264 through WebCodecs
+  and `mediabunny` (MPL-2.0, used as published), and only a press imports it.
+  A canvas needs pictures from our own address: `/api/studio/art` takes a saved
+  post's code and a place in it, never a URL. Video frames are a canvas, not
+  `draw.js`, so a word or price rule belongs in `post.js`, where both read it.
+  Load the font by its own name: the fallback next/font lists beside it is the
+  device's Arial, and a phone without it rejects the load.
 - **An address never changes meaning.** "gengar" taken means "gengar-2"; only
   "Save changes" on that post rewrites it.
 - **No affiliate link inside the Studio.** They would be ours to click.

@@ -4,6 +4,7 @@
  * sets and artists the database has enough of.
  */
 import { SEALED_TYPES } from "../market/items-shared.js";
+import { budgetTitle } from "./post.js";
 
 const FAVOURITES = ["Charizard", "Pikachu", "Umbreon", "Gengar", "Rayquaza", "Mewtwo", "Eevee", "Lugia", "Sylveon", "Blastoise", "Mew", "Espeon", "Greninja", "Snorlax", "Dragonite",
   "Gardevoir", "Vaporeon", "Giratina", "Lucario", "Leafeon", "Venusaur", "Arceus", "Jolteon", "Tyranitar", "Magikarp", "Glaceon", "Suicune", "Bulbasaur", "Flareon", "Gyarados", "Celebi", "Squirtle",
@@ -44,4 +45,46 @@ export function wordsFor(f, facets, n) {
   const lang = f.lang === "ja" ? " Japanese" : "";
   return { title, subtitle: `The ${n} ${/risers|fallers/.test(order) ? `${order} in 30 days` : `${order}${lang} ${f.kind === "sealed" ? "sealed products" : "cards"}`}${f.max ? ` under £${f.max}` : f.min ? `, £${f.min} and over` : ""}` };
 }
-export default { ideasFor, wordsFor };
+
+/** How many an idea puts on each kind of post. */
+export const IDEA_COUNTS = { grid: COUNT, spotlight: 1, versus: 2, guess: 6, budget: 6 };
+
+/** The words a kind of post starts with. `words` are the list's own. */
+export function wordsForFormat(format, words, { items = [], budget } = {}) {
+  // "Cards" is a fair name for a list and says nothing under a title.
+  const about = /^(Cards|Sealed products)$/.test(words.title) ? "" : words.title;
+  if (format === "spotlight") return { title: items[0]?.name || words.title, subtitle: "" };
+  if (format === "versus") return { title: "Which would you rather have?", subtitle: "" };
+  if (format === "guess") return { title: "Guess the price", subtitle: about };
+  if (format === "budget") return { title: budget ? budgetTitle(budget) : "", subtitle: about };
+  return { title: words.title, subtitle: words.subtitle };
+}
+
+/** Dearest first gives a guess away. The same list always mixes the same way. */
+export function mixed(items) {
+  const at = (x) => (Math.imul(x.id, 2654435761) >>> 0) / 4294967296;
+  const out = [...items].sort((a, b) => at(a) - at(b));
+  return out.length > 1 && out.every((x, i) => x === items[i]) ? [...out.slice(1), out[0]] : out;
+}
+
+/**
+ * Up to `n` things that come to no more than `budget`: one good one, then
+ * smaller, each the dearest its share allows and the last whatever is left.
+ * `ask` is the Studio's own list search. Null when that fails.
+ */
+export async function fillBudget(ask, filter, budget, n) {
+  const got = [], same = (x) => `${x.kind}|${x.lang}|${x.set}|${x.number || x.name}`;
+  let left = budget;
+  for (let k = n; k > 0 && left > 0; k--) {
+    const most = Math.min(Math.floor((left * 2) / (k + 1)), filter.max ? Math.round(filter.max * 100) : Infinity);
+    if (most < 1) break;
+    const r = await ask({ ...filter, sort: "value", max: (most / 100).toFixed(2), size: 24 });
+    if (!r) return null;
+    const x = r.rows.find((y) => y.pence <= most && !got.some((g) => same(g) === same(y)));
+    if (!x) continue;
+    got.push(x);
+    left -= x.pence;
+  }
+  return got.sort((a, b) => b.pence - a.pence);
+}
+export default { ideasFor, wordsFor, wordsForFormat, mixed, fillBudget };
