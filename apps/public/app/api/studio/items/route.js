@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { studioRefusal } from "@/lib/studio/gate";
 import { MAX_ITEMS } from "@/lib/studio/post";
 import { loadItems, loadItemsById } from "@/lib/market/items";
+import { loadSwings } from "@/lib/studio/swings";
 import { parseIds } from "@/lib/market/read";
 
 /** Cards and sealed for the Studio's lists: a search, a filter, or a list of ids. */
@@ -9,6 +10,7 @@ export async function GET(request) {
   const no = await studioRefusal();
   if (no) return no;
   const p = Object.fromEntries(request.nextUrl.searchParams);
+  if (p.swings) return NextResponse.json({ ok: true, swings: Object.fromEntries(await loadSwings(parseIds(p.swings, MAX_ITEMS))) });
   if (p.ids) {
     const rows = await loadItemsById(parseIds(p.ids, MAX_ITEMS));
     return rows ? NextResponse.json({ ok: true, rows, total: rows.length }) : notReady();

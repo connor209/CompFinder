@@ -33,11 +33,23 @@ export const FORMATS = {
   spotlight: { label: "Spotlight", hint: "One card, big, with its price and facts.", max: 1, needs: 1 },
   versus: { label: "This or that", hint: "Two side by side: which would you rather have?", max: 2, needs: 2 },
   guess: { label: "Guess the price", hint: "The first picture hides the prices, the next one shows them. The order is mixed, so it gives nothing away.", max: MAX_ITEMS },
+  swing: { label: "Then and now", hint: "A swipe set: a cover, one card a picture with its old price and today's, and your address to finish.", max: 8 },
   budget: { label: "What £X buys", hint: "A list that fits a budget, with the total on it.", max: 15 }
 };
 export const formatOf = (post) => (Object.hasOwn(FORMATS, post?.format) ? post.format : "grid");
 /** Numbers help on a list, and give people something to answer with when they guess. */
 export const numbered = (post) => !!post.rank && post.items.length > 1 && ["grid", "guess"].includes(formatOf(post));
+/** What "then" is: the highest or the lowest price in the last 120 days. */
+export const FROM = { high: "Highest price", low: "Lowest price" };
+/** How far a card has come since then, or null. */
+export const swingPct = (x) => (x.then?.pence && x.pence ? x.pence / x.then.pence - 1 : null);
+/** "Down as much as 41%", off whichever moved most. */
+export function swingLine(post) {
+  const all = post.items.map(swingPct).filter((v) => v != null), up = post.from === "low";
+  if (!all.length) return "";
+  const most = Math.abs(Math.round((up ? Math.max(...all) : Math.min(...all)) * 100));
+  return `${up ? "Up" : "Down"} ${all.length > 1 ? "as much as " : ""}${most}%`;
+}
 export const totalOf = (post) => post.items.reduce((n, x) => n + (x.pence || 0), 0);
 /** To the penny. For a post with a total on it, where rounded prices wouldn't add up. */
 export const exact = (p) => `£${(p / 100).toLocaleString("en-GB", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
@@ -74,7 +86,7 @@ export const isCode = (v) => typeof v === "string" && /^[a-z0-9]+(-[a-z0-9]+)*$/
  */
 export function cleanPost(raw, known) {
   const r = raw && typeof raw === "object" ? raw : {};
-  const basis = oneOf(r.basis, BASES, "guide"), format = formatOf(r);
+  const format = formatOf(r), basis = format === "swing" ? "guide" : oneOf(r.basis, BASES, "guide"), from = oneOf(r.from, FROM, "high");
   const seen = new Set();
   const items = (Array.isArray(r.items) ? r.items : []).slice(0, MAX_ITEMS * 2).flatMap((x) => {
     const it = known.get(Number(x?.id));
@@ -84,11 +96,12 @@ export function cleanPost(raw, known) {
     return [{
       id: it.id, kind: it.kind, sealedType: it.sealedType || null, lang: it.lang, q: it.q, number: it.number, set: it.set, setSlug: it.setSlug, image: it.image, month: it.month, listed: it.lowPence != null,
       name: text(x.name, 48) || it.name, pence: prices[basis], sales: basis === "psa10" || basis === "sold" ? pence(x.sales) : null, at: basis === "guide" ? it.asOf : day(x.at),
+      ...(format === "swing" ? { then: it.swings === undefined ? undefined : it.swings?.[from] || null } : {}),
       ...(format === "spotlight" ? { artist: it.artist || null, rarity: it.rarity || null, released: it.released || null } : {})
     }];
   }).slice(0, MAX_ITEMS);
   return {
-    format, ...(format === "budget" ? { budget: pence(r.budget) } : {}),
+    format, ...(format === "budget" ? { budget: pence(r.budget) } : {}), ...(format === "swing" ? { from } : {}),
     title: text(r.title, 60), subtitle: text(r.subtitle, 90), basis, source: text(r.source, 60), items,
     per: PER_PAGE.includes(r.per) ? r.per : 15, dark: r.dark === true, rank: r.rank !== false, qr: r.qr !== false, tilt: r.tilt !== false,
     under: oneOf(r.under, UNDER, "auto"), asOf: /^\d{4}-\d{2}-\d{2}$/.test(r.asOf || "") ? r.asOf : null,
@@ -111,6 +124,14 @@ export function problems(post) {
     else if (n && total < post.budget * 0.7) look.push(`It only comes to ${exact(total)} of the ${pounds(post.budget)}. There is room for more.`);
     const said = /£([\d,]+(?:\.\d\d)?)/.exec(post.title)?.[1];
     if (post.budget && said && Math.round(parseFloat(said.replace(/,/g, "")) * 100) !== post.budget) look.push(`The title says £${said} but the budget is ${pounds(post.budget)}.`);
+  }
+  if (format === "swing") {
+    const none = post.items.filter((x) => x.then === null);
+    if (none.length) stop.push(`Not enough price history for ${names(none)}.`);
+    const flat = post.items.filter((x) => { const p = swingPct(x); return p != null && (post.from === "low" ? p : -p) < 0.05; });
+    if (flat.length) stop.push(`${names(flat)} ${flat.length === 1 ? "is" : "are"} within 5% of the ${post.from === "low" ? "lowest" : "highest"} price, so there is nothing to show.`);
+    if (/all[- ]time|record|ever\b/i.test(`${post.title} ${post.subtitle}`)) stop.push("We only keep 120 days of prices, so it can't say all time, ever or record.");
+    if (post.feedAt) look.push("A scheduler only takes the first picture, which is just the cover. Post it by hand.");
   }
   if (format === "guess" && post.feedAt) look.push("A scheduler only takes the first picture, so this would go out without its answers. Post it by hand.");
   const bare = post.items.filter((x) => !x.pence);
@@ -141,6 +162,10 @@ function names(items) {
 /** What is on each picture: { items, from, hide }. Guess the price draws every one twice, prices hidden and then shown. */
 export function pagesOf(post) {
   const format = formatOf(post), { needs } = FORMATS[format];
+  if (format === "swing") {
+    const cover = { items: post.items.slice(0, 3), from: 0, hide: false };
+    return post.items.length ? [{ ...cover, kind: "cover" }, ...post.items.map((x, i) => ({ items: [x], from: i, hide: false, kind: "one" })), { ...cover, kind: "end" }] : [{ ...cover, kind: "cover" }];
+  }
   if (needs) return [{ items: post.items.slice(0, needs), from: 0, hide: false }];
   return Array.from({ length: Math.max(1, Math.ceil(post.items.length / post.per)) }, (_, i) => ({ items: post.items.slice(i * post.per, (i + 1) * post.per), from: i * post.per, hide: false }))
     .flatMap((p) => (format === "guess" ? [{ ...p, hide: true }, p] : [p]));
@@ -176,6 +201,7 @@ export function layout(n, w, h, { ratio = 63 / 88, words = 70, gap = 18, max = 6
 
 /** The line under a card's name. */
 export function underLine(item, post) {
+  if (formatOf(post) === "swing") return item.then ? `${money(item.then.pence)} on ${longDate(item.then.at)}, ${pctText(swingPct(item))}` : "";
   if (post.under === "none") return "";
   if (post.under === "month") return item.month == null ? "" : `${pctText(item.month)} in 30 days`;
   if (post.under === "set") return item.set || "";
@@ -213,7 +239,7 @@ export function captions(post) {
   // "Today's" is only true of the guide; a looked-up price stays as it was.
   const daily = post.basis === "guide", ranked = format === "grid" ? post.rank : numbered(post);
   const what = (x, i) => `${ranked ? `${i + 1}. ` : ""}${x.name}${x.number && x.kind === "card" ? ` ${x.number}` : ""}${x.lang !== "en" ? ` (${LANGS[x.lang] || x.lang})` : ""}`;
-  const priced = post.items.map((x, i) => `${what(x, i)}: ${priceText(x.pence, post)}`);
+  const priced = post.items.map((x, i) => `${what(x, i)}: ${x.then ? `${money(x.then.pence)} on ${longDate(x.then.at)}, now ` : ""}${priceText(x.pence, post)}${x.then ? ` (${pctText(swingPct(x))})` : ""}`);
   const lines = hidden ? post.items.map(what) : priced;
   const basis = `${basisLine(post)}, ${longDate(post.asOf)}.`;
   const sentences = (parts) => parts.filter(Boolean).join(". ").replace(/([?!])\./g, "$1");
@@ -222,19 +248,21 @@ export function captions(post) {
   const total = format === "budget" ? `${n === 1 ? "It comes" : `All ${n} come`} to ${exact(totalOf(post))}.` : "";
   const facts = format === "spotlight" && n ? factsOf(post.items[0], post).map(([k, v]) => `${k}: ${v}`) : [];
   // What to say under the list, and what is waiting at the address.
-  const ask = { versus: "Left or right? Say which in the comments.", guess: "Put your guesses in the comments, then swipe for the answers." }[format] || total;
+  const ask = { versus: "Left or right? Say which in the comments.", guess: "Put your guesses in the comments, then swipe for the answers.", swing: "Holding, buying or selling? Say which in the comments." }[format] || total;
   const there = {
     grid: daily ? "See the full list with today's prices at" : "See the full list, and look up any card, at",
     spotlight: daily ? "See today's price, and look up any card, at" : "See more on it, and look up any card, at",
     versus: daily ? "See both with today's prices at" : "See both, and look up any card, at",
     guess: "The prices are all showing on this page, so guess first:",
+    swing: "See them all with today's prices at",
     budget: daily ? "See the full list with today's prices at" : "See the full list, and look up any card, at"
   }[format];
   const reply = {
     grid: daily ? "Every one on the list, with today's prices" : "Every one on the list, and what it sells for",
     spotlight: daily ? "Today's price" : "More on this one",
     versus: daily ? "Both of them, with today's prices" : "Both of them, and what they sell for",
-    guess: "The answers"
+    guess: "The answers",
+    swing: "All of them, with today's prices"
   };
   const xAsk = format === "guess" ? "Answers in the next picture." : format === "versus" ? "Left or right?" : ask;
   let some = Math.min(n, 10);

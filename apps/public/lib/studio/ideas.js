@@ -31,7 +31,8 @@ export function ideasFor(date, facets) {
     { key: `sealed-${sealed}`, label: SEALED_TYPES[sealed], title: SEALED_TYPES[sealed], subtitle: `The ${COUNT} dearest, sealed`, filter: { kind: "sealed", lang: "en", sealedType: sealed } },
     { key: "supporters", label: "Supporters", title: "Supporter cards", subtitle: `The ${COUNT} dearest in English`, filter: { kind: "card", lang: "en", cardType: "supporter" } },
     artist && { key: `artist-${artist.slug}`, label: artist.name, title: artist.name, subtitle: `The ${COUNT} dearest cards by this artist`, filter: { kind: "card", lang: "en", artist: artist.slug } },
-    { key: "risers", label: "Risers", title: "On the way up", subtitle: "The biggest 30-day rises, £20 and over", filter: { kind: "card", lang: "en", sort: "up", min: 20 }, under: "month" }
+    { key: "risers", label: "Risers", title: "On the way up", subtitle: "The biggest 30-day rises, £20 and over", filter: { kind: "card", lang: "en", sort: "up", min: 20 }, under: "month" },
+    { key: "fallers", label: "Fallers", title: "On the way down", subtitle: "The biggest 30-day falls, £20 and over", filter: { kind: "card", lang: "en", sort: "down", min: 20 }, under: "month" }
   ].filter(Boolean);
   return out.filter((x, i) => out.findIndex((y) => y.key === x.key) === i);
 }
@@ -47,7 +48,7 @@ export function wordsFor(f, facets, n) {
 }
 
 /** How many an idea puts on each kind of post. */
-export const IDEA_COUNTS = { grid: COUNT, spotlight: 1, versus: 2, guess: 6, budget: 6 };
+export const IDEA_COUNTS = { grid: COUNT, spotlight: 1, versus: 2, guess: 6, swing: 6, budget: 6 };
 
 /** The words a kind of post starts with. `words` are the list's own. */
 export function wordsForFormat(format, words, { items = [], budget } = {}) {
@@ -56,6 +57,7 @@ export function wordsForFormat(format, words, { items = [], budget } = {}) {
   if (format === "spotlight") return { title: items[0]?.name || words.title, subtitle: "" };
   if (format === "versus") return { title: "Which would you rather have?", subtitle: "" };
   if (format === "guess") return { title: "Guess the price", subtitle: about };
+  if (format === "swing") return { title: about || "Then and now", subtitle: "Highest price in 120 days against today" };
   if (format === "budget") return { title: budget ? budgetTitle(budget) : "", subtitle: about };
   return { title: words.title, subtitle: words.subtitle };
 }

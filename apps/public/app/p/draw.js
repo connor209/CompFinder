@@ -1,8 +1,8 @@
 import { ImageResponse } from "next/og";
 import { OG, OG_FACE, ogFonts } from "@/lib/og";
 import { fit } from "@/lib/share-card";
-import { longDate } from "@/lib/market/format";
-import { LEAN, SHAPES, basisLine, exact, factsOf, formatOf, layout, linkFor, numbered, pagesOf, pictureName, priceText, totalOf, underLine } from "@/lib/studio/post";
+import { longDate, money } from "@/lib/market/format";
+import { LEAN, SHAPES, basisLine, exact, factsOf, formatOf, layout, linkFor, numbered, pagesOf, pictureName, priceText, swingLine, swingPct, totalOf, underLine } from "@/lib/studio/post";
 import { loadArt } from "@/lib/studio/art";
 import { qrPath } from "@/lib/qr";
 import { Lockup, Mark } from "../Brand";
@@ -21,20 +21,22 @@ export async function drawPost(post, shape = "portrait", page = 1) {
   const [W, H] = SHAPES[shape];
   const pages = pagesOf(post);
   const at = Math.min(Math.max(1, page), pages.length) - 1;
-  const { items, from, hide } = pages[at];
+  const { items, from, hide, kind } = pages[at];
   const format = formatOf(post);
   const C = post.dark ? { ground: OG.ink, ink: "#FFFFFF", soft: "#B4BAC4", line: "#3A3F48", block: "#FFFFFF", onBlock: OG.ink } : { ...OG, block: OG.ink, onBlock: "#FFFFFF" };
-  const subtitle = [post.subtitle, format === "guess" && (hide ? "Answers in the next picture" : "The answers")].filter(Boolean).join(". ");
+  // A swipe set changes its heading as it goes: the post's, each card's, then ours.
+  const only = items[0], title = kind === "one" ? pictureName(only, post) : kind === "end" ? "What are yours worth?" : post.title;
+  const subtitle = kind === "one" ? [only.set, only.kind === "card" && only.number].filter(Boolean).join(", ") : kind === "end" ? "Type any card, see what it sells for in the UK. Free." : [post.subtitle, format === "guess" && (hide ? "Answers in the next picture" : "The answers")].filter(Boolean).join(". ");
   const wide = shape === "landscape", story = shape === "story";
   const side = wide ? 40 : 46;
   // Instagram covers the top and bottom of a story with its own buttons.
   const top = story ? 200 : wide ? 26 : 42, bottom = story ? 250 : wide ? 22 : 36;
   const inner = W - side * 2;
 
-  const long = post.title.length;
-  const titleSize = wide ? (long > 34 ? 38 : 46) : long > 40 ? 50 : long > 26 ? 60 : 74;
+  const long = title.length;
+  const titleSize = kind === "cover" && !wide ? (long > 40 ? 76 : long > 22 || shape === "square" ? 92 : 128) : wide ? (long > 34 ? 38 : 46) : long > 40 ? 50 : long > 26 ? 60 : 74;
   const titleLines = Math.ceil(long / room(inner, titleSize));
-  const headH = (wide ? 0 : 52) + 20 + titleSize * 1.04 * (wide ? 1 : Math.min(2, titleLines)) + (subtitle ? (wide ? 26 : 38) : 0) + 16;
+  const headH = (wide ? 0 : 52) + 20 + titleSize * 1.04 * (wide ? 1 : Math.min(kind === "cover" ? 3 : 2, titleLines)) + (subtitle ? (wide ? 26 : 38) : 0) + 16;
   const footH = wide ? 74 : 118;
   const sumH = format !== "budget" ? 0 : wide ? 48 : 92;
   const gridH = H - top - bottom - headH - footH - (wide ? 20 : 52) - sumH;
@@ -59,6 +61,12 @@ export async function drawPost(post, shape = "portrait", page = 1) {
     const w = Math.floor(Math.min(story ? inner * 0.72 : inner * 0.56, (gridH * (story ? 0.7 : 1) - (wide ? 14 : 30)) * ratio));
     box = { cols: 1, rows: 1, w, h: Math.floor(w / ratio) };
   }
+  if (kind) {
+    const n = items.length, h = gridH - (wide ? 20 : 40) - (kind === "end" ? 0 : wide ? (kind === "one" ? 0 : 74) : kind === "one" ? 190 : 120);
+    // Fanned cards lie over each other, so three of them take about twice one's width.
+    const w = Math.floor(Math.min(h * ratio, kind === "one" ? (wide ? inner * 0.4 : inner) : inner / (1 + (n - 1) * 0.55) - 24));
+    box = { cols: 1, rows: 1, w, h: Math.floor(w / ratio) };
+  }
   const cell = Math.floor(inner / box.cols);
 
   const art = await Promise.all(items.map((x) => loadArt(x.image, box.w)));
@@ -67,8 +75,8 @@ export async function drawPost(post, shape = "portrait", page = 1) {
   const qrSize = wide ? 74 : 108;
   const linkSize = wide ? 24 : Math.min(38, Math.floor((inner - (qr ? qrSize + 30 : 0)) / (link.length * 0.56)));
 
-  const picture = (x, i) => {
-    const turn = post.tilt ? `rotate(${LEAN[i % LEAN.length] * (sealed ? 0.6 : 1)}deg)` : "rotate(0deg)";
+  const picture = (x, i, lean = LEAN[i % LEAN.length]) => {
+    const turn = post.tilt ? `rotate(${lean * (sealed ? 0.6 : 1)}deg)` : "rotate(0deg)";
     // A sealed product is a photo on white, so it gets no card corners.
     const round = x.kind === "sealed" ? 6 : Math.round(box.w * 0.046);
     const shadow = `0 ${Math.round(box.w * 0.075)}px ${Math.round(box.w * 0.12)}px ${-Math.round(box.w * 0.045)}px rgba(10,15,25,${post.dark ? 0.9 : 0.5})`;
@@ -165,8 +173,50 @@ export async function drawPost(post, shape = "portrait", page = 1) {
     );
   };
 
+  /** Up to three cards spread like a hand, the first on top. */
+  const fan = () => {
+    const step = Math.round(box.w * 0.55), n = items.length, spots = n === 3 ? [1, 0, 2] : n === 2 ? [0, 1] : [0];
+    return (
+      <div style={{ display: "flex", position: "relative", width: box.w + step * (n - 1), height: box.h }}>
+        {items.map((x, i) => i).reverse().map((i) => <div key={i} style={{ display: "flex", position: "absolute", top: i || n < 3 ? Math.round(box.h * 0.03) : 0, left: spots[i] * step }}>{picture(items[i], i, n === 1 ? -3 : spots[i] === 0 ? -5 : spots[i] === n - 1 ? 5 : -1)}</div>)}
+      </div>
+    );
+  };
+  const arrow = (w, colour) => <svg width={w} height={w * 0.5} viewBox="0 0 40 20"><path d="M1 10H37M28 1.5L37.5 10L28 18.5" fill="none" stroke={colour} strokeWidth="3.4" /></svg>;
+  const cover = () => (
+    <div style={{ display: "flex", flexDirection: "column", alignItems: "center" }}>
+      {fan()}
+      <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", width: inner, marginTop: wide ? 8 : 34 }}>
+        <div style={{ ...line, padding: wide ? "0 12px 5px" : "0 22px 10px", background: C.block, color: C.onBlock, fontSize: wide ? 34 : 62, fontWeight: 900, letterSpacing: wide ? -1 : -2, lineHeight: 1.12 }}>{swingLine(post)}</div>
+        <div style={{ display: "flex", alignItems: "center", fontSize: wide ? 24 : 36, fontWeight: 900 }}><span style={{ marginRight: 16 }}>Swipe</span>{arrow(wide ? 40 : 64, C.ink)}</div>
+      </div>
+    </div>
+  );
+  const one = () => {
+    const x = items[0], p = swingPct(x), pct = p == null ? "" : `${Math.abs(Math.round(p * 100))}%`, down = p < 0;
+    const size = wide ? 62 : 100, small = wide ? 20 : 28, tint = post.dark ? (down ? "#FF8A80" : "#5FD69A") : down ? OG.down : OG.up;
+    const old = <div style={{ display: "flex", flexDirection: "column", alignItems: "flex-start" }}>
+      <div style={{ ...line, fontSize: small, color: C.soft }}>{x.then ? `${post.from === "low" ? "Low" : "High"}, ${longDate(x.then.at)}` : ""}</div>
+      <div style={{ ...line, fontSize: size, fontWeight: 900, letterSpacing: -size * 0.03, lineHeight: 1.12, color: C.soft }}>{x.then ? money(x.then.pence) : ""}</div>
+    </div>;
+    const moved = <div style={{ display: "flex", flexDirection: "column", alignItems: "center", margin: wide ? "14px 0" : 0 }}>
+      <div style={{ display: "flex", alignItems: "center", fontSize: wide ? 34 : 46, fontWeight: 900, letterSpacing: -1, color: tint }}>
+        {pct && <svg width={wide ? 20 : 28} height={wide ? 17 : 24} viewBox="0 0 20 17" style={{ marginRight: 10 }}><path d={down ? "M0 0H20L10 17Z" : "M0 17H20L10 0Z"} fill={tint} /></svg>}{pct}
+      </div>
+      {!wide && arrow(74, C.ink)}
+    </div>;
+    const now = <div style={{ display: "flex", flexDirection: "column", alignItems: wide ? "flex-start" : "flex-end" }}>
+      <div style={{ ...line, fontSize: small, color: C.soft }}>{`Now, ${longDate(x.at || post.asOf)}`}</div>
+      {priceBlock(x, size, { marginTop: 4 })}
+    </div>;
+    return wide
+      ? <div style={{ display: "flex", alignItems: "center", justifyContent: "center" }}>{picture(x, 0, LEAN[from % LEAN.length])}<div style={{ display: "flex", flexDirection: "column", alignItems: "flex-start", marginLeft: 90 }}>{old}{moved}{now}</div></div>
+      : <div style={{ display: "flex", flexDirection: "column", alignItems: "center" }}>{picture(x, 0, LEAN[from % LEAN.length])}<div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", width: inner, marginTop: 40 }}>{old}{moved}{now}</div></div>;
+  };
+  const end = () => <div style={{ display: "flex", justifyContent: "center" }}>{fan()}</div>;
+
   const total = totalOf(post), left = (post.budget || 0) - total, sum = wide ? 34 : 58;
-  const body = { versus, spotlight }[format] || grid;
+  const body = { cover, one, end }[kind] || { versus, spotlight }[format] || grid;
 
   const img = new ImageResponse((
     <div style={{ width: W, height: H, display: "flex", flexDirection: "column", background: C.ground, color: C.ink, fontFamily: OG_FACE, fontWeight: 600, padding: `${top}px ${side}px ${bottom}px` }}>
@@ -178,7 +228,7 @@ export async function drawPost(post, shape = "portrait", page = 1) {
       )}
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-end", marginTop: wide ? 0 : 20 }}>
         <div style={{ display: "flex", flexDirection: "column", flex: 1 }}>
-          <div style={{ display: "flex", fontSize: titleSize, fontWeight: 900, letterSpacing: -titleSize * 0.04, lineHeight: 1.02 }}>{wide ? fit(post.title, room(inner - 250, titleSize)) : post.title}</div>
+          <div style={{ display: "flex", fontSize: titleSize, fontWeight: 900, letterSpacing: -titleSize * 0.04, lineHeight: 1.02 }}>{wide ? fit(title, room(inner - 250, titleSize)) : title}</div>
           {subtitle && <div style={{ ...line, fontSize: wide ? 20 : 25, color: C.soft, marginTop: wide ? 4 : 8 }}>{fit(subtitle, room(wide ? inner - 250 : inner, wide ? 20 : 25))}</div>}
         </div>
         {wide && <div style={{ display: "flex", flexDirection: "column", alignItems: "flex-end" }}><Lockup size={29} dark={post.dark} /><div style={{ ...line, fontSize: 17, marginTop: 8 }}>{longDate(post.asOf)}{pages.length > 1 ? `  ·  ${at + 1} of ${pages.length}` : ""}</div></div>}

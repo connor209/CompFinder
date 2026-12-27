@@ -4,7 +4,7 @@ import { ebaySearchUrl } from "@compfinder/core/marketplace.js";
 import { relFor } from "@compfinder/core/epn.js";
 import { cardCustomId } from "@/lib/epn-tag";
 import { readPost } from "@/lib/studio/store";
-import { basisLine, exact, formatOf, numbered, picturePath, priceText, totalOf } from "@/lib/studio/post";
+import { basisLine, exact, formatOf, numbered, picturePath, priceText, totalOf, underLine } from "@/lib/studio/post";
 import { itemPath, itemSearch, loadItemsById } from "@/lib/market/items";
 import { longDate } from "@/lib/market/format";
 import { siteUrl } from "@/lib/indexing";
@@ -61,6 +61,7 @@ export default async function PostPage({ params }) {
                   <span className="stand"><CardArt src={it.image} alt={it.name} className={it.kind === "sealed" ? "product" : ""} /></span>
                   <b className="amount">{priceText(it.pence, post)}</b>
                   <b>{ranks ? `${i + 1}. ` : ""}{it.name}</b>
+                  {format === "swing" && it.then && <span>{underLine(it, post)}</span>}
                   <span>{[it.kind === "card" && it.number, it.set, it.lang === "ja" && "Japanese"].filter(Boolean).join(", ")}</span>
                 </Link>
                 <a className="link" href={url} target="_blank" rel={relFor(url, "noopener noreferrer")}>Find on eBay</a>

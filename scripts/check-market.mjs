@@ -204,7 +204,8 @@ ok("a hook that asks a question doesn't get a full stop as well", ["index", "mov
   const d = (n) => Date.UTC(2026, 11, n);
   const line = middleLine([[8, 500], [8, 900], [8, 200], [9, 510], [12, 520], [12, 530]].map(([n, pence]) => ({ t: d(n), pence })));
   ok("the chart line has one point a day, so it never goes straight up", line.length === 3 && new Set(line.map((p) => p.t)).size === 3);
-  ok("up 300% needs asking prices up 100%, not a quarter", judgeMove({ avg1: 402, avg7: 402, avg30: 300, trend: 380, low: 160 }, { avg7: 100, trend: 100, low: 100 }).why === "toobig");
+  ok("up 300% is refused even with asking prices up", judgeMove({ avg1: 402, avg7: 402, avg30: 300, trend: 380, low: 260 }, { avg7: 100, trend: 100, low: 100 }).why === "huge");
+  ok("up 120% needs asking prices up 40%, not a quarter", judgeMove({ avg1: 220, avg7: 220, avg30: 190, trend: 210, low: 130 }, { avg7: 100, trend: 100, low: 100 }).why === "toobig");
 }
 
 if (failed) { console.error(`\nmarket: ${failed} of ${ran} failed`); process.exit(1); }

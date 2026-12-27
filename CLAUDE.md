@@ -1482,6 +1482,8 @@ or with no snapshot, each says the figures aren't ready; none errors.
   condition sold. The refused ones are published with their reasons: that is
   the feature nobody else has. Tuned on one real file and a simulated past, so
   **look at the first real boards before posting from them.**
+- **A rise over 150% is never counted** (`huge`): the first real run led with a
+  Bayleef "up 302%" to £160 that sells for £45 at most.
 - **Eras are by release date**: vintage to June 2003, mid-era to January 2017,
   modern after. An index's basket is fixed by the FIRST date's prices; picking
   it by today's would choose the winners and report that they won.
@@ -1564,8 +1566,11 @@ cards or sealed. It is ours, behind `STUDIO_PASSWORD` on `compfinder-public`
   is the same list, tappable, with today's prices, a card page behind each and
   a "Find on eBay" link tagged `post-card-<code>-<number>`, so the EPN report
   says which post earned. `/links` is the one for a bio. Both are noindex.
-- **Five kinds of post** (`FORMATS` in `lib/studio/post.js`): list, Spotlight,
-  This or that, Guess the price, What £X buys. The kind is in the saved JSON
+- **Then and now** is a swipe set: cover, one card a picture (its highest or
+  lowest price in 120 days against today), our address. `swings.js` reads the
+  history, which is pruned at 120 days, so it may never say all time.
+- **Six kinds of post** (`FORMATS` in `lib/studio/post.js`): list, Spotlight,
+  This or that, Guess the price, Then and now, What £X buys. The kind is in the saved JSON
   (`format`); a post without one is a list and draws byte for byte as it did.
   `pagesOf()` returns `{ items, from, hide }`: a guess draws each picture twice,
   and no caption but the second picture's description has its answers in. The

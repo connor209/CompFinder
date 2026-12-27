@@ -28,6 +28,7 @@ export const WHY = {
   trend: "The longer trend doesn't agree",
   latest: "The most recent sales don't agree",
   oddbase: "The earlier price was the odd one out",
+  huge: "Nearly always a mistake: more than two and a half times the old price",
   toobig: "Too big a jump, with asking prices that haven't followed"
 };
 
@@ -73,8 +74,10 @@ export function judgeMove(now, then) {
 
   if (pct > 0) {
     if (trend && thenTrend && trend < thenTrend) return no("trend");
-    // The bigger the jump, the further asking prices have to have followed. A
-    // Bayleef "up 302%" got through while they only had to be up a quarter.
+    // The bigger the jump, the further asking prices have to have followed.
+    // Asking prices can follow a mistake too: that Bayleef is a £45 prerelease
+    // at best, and Cardmarket had it at £160 with the cheapest copy doubled.
+    if (pct > 1.5) return no("huge");
     if (pct > 0.8 && !(thenLow && low >= thenLow * (1 + pct / 3))) return no("toobig");
   } else {
     if (low > n7 * 1.2) return no("notcheaper");

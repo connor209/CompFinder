@@ -6,7 +6,8 @@
 import { readFileSync, readdirSync, statSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { BASES, FORMATS, MAX_ITEMS, SHAPES, basisLine, captions, cleanPost, codeFor, codeFrom, factsOf, formatOf, isCode, layout, linkFor, numbered, pagesOf, pictureName, priceText, problems, totalOf, underLine } from "../apps/public/lib/studio/post.js";
+import { BASES, FORMATS, MAX_ITEMS, SHAPES, basisLine, captions, cleanPost, codeFor, codeFrom, factsOf, formatOf, isCode, layout, linkFor, numbered, pagesOf, pictureName, priceText, problems, swingLine, swingPct, totalOf, underLine } from "../apps/public/lib/studio/post.js";
+import { swingOf } from "../apps/public/lib/studio/swings.js";
 import { fillBudget, ideasFor, mixed, wordsFor, wordsForFormat } from "../apps/public/lib/studio/ideas.js";
 import { artUrl } from "../apps/public/lib/studio/art.js";
 import { VIDEO, VIDEO_MAX, endLine, sceneAt, videoPlan } from "../apps/public/lib/studio/video-plan.js";
@@ -177,6 +178,25 @@ ok("a Japanese card is searched for as one", itemSearch(card(1, { lang: "ja" }))
     ok(`${k}: dated, sourced, addressed, no eBay link`, ["instagram", "x", "alt"].every((n) => c[n].includes("27 Dec 2026") && c[n].includes(basisLine(p))) && c.instagram.includes("lastcomp.co.uk/p/x-y") && [...c.x].length <= 280 && !/ebay\.co/i.test(Object.values(c).join()));
     ok(`${k}: no em dashes`, !/\u2014/.test([f.label, f.hint, w.title, w.subtitle, endLine(p), ...Object.values(c)].join()));
   }
+}
+
+/* -- then and now --------------------------------------------------------- */
+{
+  const day = (i, avg7, trend = avg7) => ({ as_of: `2026-11-${String(i).padStart(2, "0")}`, avg7, trend });
+  const rows = Array.from({ length: 20 }, (_, i) => day(i + 1, 100 - i));
+  const sw = swingOf([...rows, day(25, 400, 90)], 0.8);
+  eq("the high and the low, dated, in pounds", sw, { high: { pence: 8000, at: "2026-11-01" }, low: { pence: 6480, at: "2026-11-20" } });
+  eq("a fortnight at least", swingOf(rows.slice(0, 10), 0.8), null);
+  const ids = (...n) => n.map((id) => ({ id }));
+  const known = new Map([1, 2, 3].map((i) => [i, { ...card(i), pence: 5000, swings: i === 3 ? null : { high: { pence: 8000, at: "2026-11-01" }, low: { pence: 5000, at: "2026-11-20" } } }]));
+  const p = { ...cleanPost({ format: "swing", basis: "sold", title: "Falling", items: ids(1, 2) }, known), asOf: "2026-12-27" };
+  eq("always the guide, so then and now are the same kind of price", [p.basis, p.items[0].then.pence, swingPct(p.items[0]), swingLine(p)], ["guide", 8000, -0.375, "Down as much as 37%"]);
+  eq("a cover, one each, and the address", pagesOf(p).map((x) => x.kind), ["cover", "one", "one", "end"]);
+  eq("nothing stops it", problems(p).stop, []);
+  ok("both prices in the words", captions(p).instagram.includes("£80.00 on 1 Nov 2026, now £50.00 (−37%)"));
+  ok("no history is said, not drawn", /Not enough price history/.test(problems(cleanPost({ format: "swing", title: "x", items: ids(3) }, known)).stop.join()));
+  ok("nor is a card at its low said to have climbed", /within 5% of the lowest/.test(problems(cleanPost({ format: "swing", from: "low", title: "x", items: ids(1) }, known)).stop.join()));
+  ok("120 days is never all time", /can't say all time/.test(problems({ ...p, title: "All time lows" }).stop.join()));
 }
 
 /* -- the video ------------------------------------------------------------ */

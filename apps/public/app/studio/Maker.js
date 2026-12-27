@@ -4,7 +4,7 @@ import Link from "next/link";
 import { CARD_TYPES, LANGS, SEALED_TYPES } from "@/lib/market/items-shared";
 import { money, pctText } from "@/lib/market/format";
 import { COUNT, IDEA_COUNTS, fillBudget, mixed, wordsFor, wordsForFormat } from "@/lib/studio/ideas";
-import { BASES, FORMATS, MAX_ITEMS, PER_PAGE, SHAPES, SHAPE_LABELS, UNDER, codeFor, exact, pagesOf, problems, totalOf } from "@/lib/studio/post";
+import { BASES, FORMATS, FROM, MAX_ITEMS, PER_PAGE, SHAPES, SHAPE_LABELS, UNDER, codeFor, exact, pagesOf, problems, totalOf } from "@/lib/studio/post";
 import { readTray, switchTray, writeTray } from "@/lib/studio/tray";
 import { price } from "@/lib/use-card";
 import { priceCard } from "@/lib/price";
@@ -13,7 +13,7 @@ import { CardArt } from "../ui";
 import { Outbox } from "./words";
 
 const DRAFT = "lc-studio-draft";
-const EMPTY = { format: "grid", budget: 5000, title: "", subtitle: "", basis: "guide", source: "", items: [], per: 15, dark: false, rank: true, qr: true, tilt: true, under: "auto", code: "", feedAt: "" };
+const EMPTY = { format: "grid", from: "high", budget: 5000, title: "", subtitle: "", basis: "guide", source: "", items: [], per: 15, dark: false, rank: true, qr: true, tilt: true, under: "auto", code: "", feedAt: "" };
 const FILTER = { kind: "card", lang: "en", set: "", name: "", lane: "", artist: "", cardType: "", rarity: "", sealedType: "", min: "", max: "", sort: "value" };
 const priceOf = (x, basis) => (basis === "guide" ? x.pence : x[basis]) || null;
 const forInput = (iso) => { if (!iso) return ""; const d = new Date(iso); return new Date(d - d.getTimezoneOffset() * 60000).toISOString().slice(0, 16); };
@@ -96,22 +96,34 @@ export default function Maker({ facets, eras, ideas, open, fromTray }) {
       if (format === "guess" && p.format !== "guess") items = mixed(p.items);
       else if (format !== "guess" && p.format === "guess" && key(mixed(before)) === key(p.items)) items = before.map((x) => p.items.find((y) => y.id === x.id));
       // Only words nobody has touched are changed for you.
-      return { format, budget, items, ...(!p.title || p.title === was.title ? { title: now.title } : {}), ...(!p.subtitle || p.subtitle === was.subtitle ? { subtitle: now.subtitle } : {}) };
+      return { format, budget, items, ...(format === "swing" ? { basis: "guide" } : {}), ...(!p.title || p.title === was.title ? { title: now.title } : {}), ...(!p.subtitle || p.subtitle === was.subtitle ? { subtitle: now.subtitle } : {}) };
     });
   };
   const { max: holds, needs } = FORMATS[post.format];
+  const swing = post.format === "swing";
+  // Old prices for "Then and now", asked for once a card.
+  const wantOld = swing ? post.items.slice(0, holds).filter((x) => x.swings === undefined).map((x) => x.id).join(",") : "";
+  useEffect(() => {
+    if (!wantOld) return;
+    ask({ swings: wantOld }).then((r) => { if (r) setPost((p) => ({ ...p, items: p.items.map((x) => (r.swings[x.id] === undefined ? x : { ...x, swings: r.swings[x.id] })) })); });
+  }, [wantOld, ask]);
 
   const fill = async (filter, want, words, under) => {
     const n = needs || Math.min(want, holds), spend = post.format === "budget";
     if (spend && !post.budget) { setSaid("Say how much there is to spend first."); return; }
     setBusy("fill"); setSaid("");
-    const got = spend ? await fillBudget(ask, filter, post.budget, n) : (await ask({ ...filter, size: n }))?.rows;
+    let got = spend ? await fillBudget(ask, filter, post.budget, n) : (await ask({ ...filter, size: swing ? holds : n }))?.rows;
+    if (swing && got?.length) {
+      // Only cards with an old price to show, and one that has really moved.
+      const old = (await ask({ swings: got.map((x) => x.id).join(",") }))?.swings, from = filter.sort === "up" ? "low" : "high";
+      got = old && got.map((x) => ({ ...x, swings: old[x.id] })).filter((x) => x.swings && Math.abs(x.pence / x.swings[from].pence - 1) >= 0.05).slice(0, n);
+    }
     setBusy("");
     if (!got) return;
     if (!got.length) { setSaid(spend ? "Nothing matches that for the money. Loosen a filter, or spend more." : "Nothing matches that. Loosen a filter."); return; }
     setReplacing(null);
     about.current = { title: words.title, subtitle: got.length < want ? words.subtitle.replace(String(want), String(got.length)) : words.subtitle };
-    change({ items: post.format === "guess" ? mixed(got) : got, basis: "guide", source: "", feedAt: "", ...wordsForFormat(post.format, about.current, { items: got, budget: post.budget }), code: "", under: under || "auto" });
+    change({ items: post.format === "guess" ? mixed(got) : got, basis: "guide", source: "", feedAt: "", ...wordsForFormat(post.format, about.current, { items: got, budget: post.budget }), code: "", under: under || "auto", from: filter.sort === "up" ? "low" : "high", ...(swing && filter.sort === "up" ? { subtitle: "Lowest price in 120 days against today" } : {}) });
     if (window.matchMedia("(max-width: 899px)").matches) top.current?.scrollIntoView({ behavior: "smooth" });
   };
   const useIdea = (i) => { setF({ ...FILTER, ...i.filter }); setCount(IDEA_COUNTS[post.format]); fill({ ...FILTER, ...i.filter }, IDEA_COUNTS[post.format], { ...i, subtitle: i.subtitle.replace(String(COUNT), String(IDEA_COUNTS[post.format])) }, i.under); };
@@ -145,7 +157,7 @@ export default function Maker({ facets, eras, ideas, open, fromTray }) {
     ...post, code: post.code || codeFor(post), feedAt: post.feedAt || null,
     items: post.items.map((x) => ({ id: x.id, name: x.name, sold: x.sold, psa10: x.psa10, typed: x.typed, at: x.at, sales: post.basis === "psa10" ? x.salesPsa10 : x.sales }))
   }), [post]);
-  const shown = useMemo(() => ({ ...post, items: post.items.map((x) => ({ ...x, listed: x.listed ?? x.lowPence != null, pence: priceOf(x, post.basis), sales: post.basis === "psa10" ? x.salesPsa10 : post.basis === "sold" ? x.sales : null })) }), [post]);
+  const shown = useMemo(() => ({ ...post, items: post.items.map((x) => ({ ...x, listed: x.listed ?? x.lowPence != null, pence: priceOf(x, post.basis), ...(post.format === "swing" ? { then: x.swings === undefined ? undefined : x.swings?.[post.from] || null } : {}), sales: post.basis === "psa10" ? x.salesPsa10 : post.basis === "sold" ? x.sales : null })) }), [post]);
   const { stop: blockers, look } = problems(shown);
 
   const save = async (replace) => {
@@ -246,9 +258,10 @@ export default function Maker({ facets, eras, ideas, open, fromTray }) {
             <label className="full">Title<input value={post.title} maxLength={60} onChange={(e) => change({ title: e.target.value })} /></label>
             <label className="full">Line under it<input value={post.subtitle} maxLength={90} onChange={(e) => change({ subtitle: e.target.value })} /></label>
             <label className="full">Web address: lastcomp.co.uk/p/<input value={post.code || ""} placeholder={codeFor(post) || "gengar"} disabled={!!replacing} onChange={(e) => change({ code: e.target.value.toLowerCase().replace(/[^a-z0-9-]/g, "").slice(0, 32) })} /></label>
-            <label>Prices<select value={post.basis} onChange={(e) => change({ basis: e.target.value })}>{Object.entries(BASES).map(([k, b]) => <option key={k} value={k}>{b.label}</option>)}</select></label>
-            <label>Under the name<select value={post.under} onChange={(e) => change({ under: e.target.value })}>{Object.entries(UNDER).map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select></label>
-            {!needs && <label>On each picture<select value={post.per} onChange={(e) => change({ per: Number(e.target.value) })}>{PER_PAGE.map((n) => <option key={n} value={n}>Up to {n}</option>)}</select></label>}
+            {!swing && <label>Prices<select value={post.basis} onChange={(e) => change({ basis: e.target.value })}>{Object.entries(BASES).map(([k, b]) => <option key={k} value={k}>{b.label}</option>)}</select></label>}
+            {swing && <label>Compare today with<select value={post.from} onChange={(e) => change((p) => ({ from: e.target.value, subtitle: p.subtitle.replace(/^(Highest|Lowest)(?= price in 120 days)/, e.target.value === "low" ? "Lowest" : "Highest") }))}>{Object.entries(FROM).map(([k, l]) => <option key={k} value={k}>{l} in 120 days</option>)}</select></label>}
+            {!swing && <label>Under the name<select value={post.under} onChange={(e) => change({ under: e.target.value })}>{Object.entries(UNDER).map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select></label>}
+            {!needs && !swing && <label>On each picture<select value={post.per} onChange={(e) => change({ per: Number(e.target.value) })}>{PER_PAGE.map((n) => <option key={n} value={n}>Up to {n}</option>)}</select></label>}
             <label>Colour<select value={post.dark ? "dark" : "light"} onChange={(e) => change({ dark: e.target.value === "dark" })}><option value="light">White</option><option value="dark">Black</option></select></label>
             {post.basis === "typed" && <label className="full">Where the prices came from<input value={post.source} maxLength={60} placeholder="PSA 10 auction results, December 2026" onChange={(e) => change({ source: e.target.value })} /></label>}
             <label className="full">Give it to your scheduler at<input type="datetime-local" value={forInput(post.feedAt)} onChange={(e) => change({ feedAt: e.target.value ? new Date(e.target.value).toISOString() : "" })} /></label>
@@ -275,7 +288,7 @@ export default function Maker({ facets, eras, ideas, open, fromTray }) {
                 <CardArt src={x.image} alt="" className={`mini${x.kind === "sealed" ? " product" : ""}`} />
                 <span className="who">
                   <input aria-label={`Name on the picture, ${x.name}`} value={x.name} maxLength={48} onChange={(e) => edit(x.id, { name: e.target.value })} />
-                  <span>{[x.number, x.set, x.lang !== "en" && LANGS[x.lang], x.month != null && `${pctText(x.month)} in 30 days`].filter(Boolean).join(", ")}</span>
+                  <span>{[x.number, x.set, x.lang !== "en" && LANGS[x.lang], x.month != null && `${pctText(x.month)} in 30 days`, swing && x.swings?.[post.from] && `${money(x.swings[post.from].pence)} at its ${post.from === "low" ? "lowest" : "highest"}`].filter(Boolean).join(", ")}</span>
                 </span>
                 {post.basis === "typed" ? <label className="askbox sm">£<input inputMode="decimal" aria-label={`Price for ${x.name}`} defaultValue={x.typed ? (x.typed / 100).toFixed(2) : ""} onChange={(e) => { const n = Math.round(parseFloat(e.target.value.replace(/[^0-9.]/g, "")) * 100); edit(x.id, { typed: n > 0 ? n : null, at: new Date().toISOString().slice(0, 10) }); }} /></label>
                   : <b>{money(priceOf(x, post.basis))}</b>}
@@ -309,7 +322,7 @@ function Preview({ wire, ready, pages }) {
   const [src, setSrc] = useState(null);
   const [state, setState] = useState("");
   const at = Math.min(page, pages);
-  const key = JSON.stringify([wire.title, wire.subtitle, wire.basis, wire.source, wire.per, wire.dark, wire.rank, wire.qr, wire.tilt, wire.under, wire.code, wire.format, wire.budget, wire.format === "budget" ? wire.items : pagesOf(wire)[at - 1], at, pages, shape]);
+  const key = JSON.stringify([wire.title, wire.subtitle, wire.basis, wire.source, wire.per, wire.dark, wire.rank, wire.qr, wire.tilt, wire.under, wire.code, wire.format, wire.budget, wire.from, wire.format === "budget" ? wire.items : pagesOf(wire)[at - 1], at, pages, shape]);
   const live = useRef(wire);
   live.current = wire;
   useEffect(() => {
