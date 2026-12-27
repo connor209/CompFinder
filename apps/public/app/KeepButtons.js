@@ -25,7 +25,7 @@ export default function KeepButtons({ card }) {
     <div className="keep">
       <button type="button" className="btn ghost" aria-pressed={watching}
         onClick={() => save(writeWatch(watching ? readWatch().filter((w) => w.id !== card.id) : [row, ...readWatch()]))}>
-        {watching ? "★ On your watchlist" : "☆ Add to watchlist"}
+        {watching ? "On your wishlist" : "Add to wishlist"}
       </button>
       <button type="button" className="btn ghost"
         onClick={() => {
@@ -33,9 +33,9 @@ export default function KeepButtons({ card }) {
           const same = list.find((h) => h.id === card.id && h.condition === "NM" && h.costPence == null && !h.ownPence);
           save(writeHoldings(same ? list.map((h) => (h === same ? { ...h, qty: h.qty + 1 } : h)) : [{ ...row, key: `${card.id}-${Date.now()}`, qty: 1, condition: "NM" }, ...list]));
         }}>
-        {owned ? `＋ Add another (${owned})` : "＋ I own this"}
+        {owned ? `I own ${owned}, add another` : "I own this"}
       </button>
-      {(watching || owned > 0) && <Link className="link" href={owned ? "/portfolio" : "/watchlist"}>{owned ? "Portfolio" : "Watchlist"} →</Link>}
+      {(watching || owned > 0) && <Link className="link" href={owned ? "/collection" : "/wishlist"}>{owned ? "See your collection" : "See your wishlist"}</Link>}
       {full && <p className="micro">This browser wouldn&rsquo;t save that. Private browsing usually blocks it.</p>}
     </div>
   );

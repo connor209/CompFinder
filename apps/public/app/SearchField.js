@@ -115,17 +115,17 @@ export default function SearchField({ seeds = [] }) {
     <>
       <div className="searchwrap" ref={box}>
         <div className="searchfield">
-          <span className="glyph" aria-hidden="true">⌕</span>
           <input
             value={q}
             onChange={(e) => onType(e.target.value)}
             onKeyDown={onKeyDown}
             onFocus={() => sugs.length && setOpen(true)}
-            placeholder="e.g. Charizard ex 223"
+            placeholder="Umbreon 215"
             aria-label="Search for a card by name and number"
             autoComplete="off"
             enterKeyHint="search"
           />
+          <button type="button" className="go" onClick={() => go(q)}>Check it</button>
         </div>
         {open && sugs.length > 0 && (
           <div className="sugs" role="listbox">
@@ -180,16 +180,9 @@ export default function SearchField({ seeds = [] }) {
       )}
 
       {chips.length > 0 && (
-        <div style={{ marginTop: 14, display: "flex", flexDirection: "column", gap: 9 }}>
-          <span className="eyebrow">Try one</span>
-          <div className="pills">
-            {chips.map((c) => (
-              <button key={c.q || c.name} type="button" className="pill" onClick={() => go(c.q || c.name)}>
-                <b>{c.name}</b>
-                {typeof c.pence === "number" && <span>{gbp(c.pence)}</span>}
-              </button>
-            ))}
-          </div>
+        <div className="tries">
+          <span>Or try</span>
+          {chips.map((c) => <button key={c.q} type="button" className="pill" onClick={() => go(c.q)}><b>{c.name}</b></button>)}
         </div>
       )}
     </>

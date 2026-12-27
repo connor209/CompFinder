@@ -3,6 +3,7 @@ import { snapshot } from "../cached";
 import { Basis, Board, MarketTabs, Mover, NotYet } from "../parts";
 import { LANES } from "@/lib/market/facts";
 import { longDate, money } from "@/lib/market/format";
+import { PageHead } from "../../Maggie";
 
 export const revalidate = 600;
 
@@ -34,9 +35,9 @@ export default async function BoardPage({ params }) {
   if (!s) return <NotYet title={page.h} />;
   const b = page.lane && s.boards[page.lane];
   return (
-    <main className="wide"><div className="screen">
-      <h1 className="hero-h" style={{ margin: 0 }}>{page.h}</h1>
-      <p className="body" style={{ marginTop: 8 }}>{page.p} Data to {longDate(s.asOf)}.</p>
+    <main>
+      <PageHead title={page.h}>{page.p} Data to {longDate(s.asOf)}.</PageHead>
+      <div className="sheet"><div className="screen">
       <MarketTabs on={`/market/${board}`} />
       {b ? (
         <>
@@ -56,6 +57,7 @@ export default async function BoardPage({ params }) {
         </section>
       )}
       <Basis s={s} />
-    </div></main>
+    </div></div>
+    </main>
   );
 }

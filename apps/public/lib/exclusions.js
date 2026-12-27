@@ -17,12 +17,12 @@ export const EXCLUSION_LABELS = {
   graded: "Graded slabs (PSA, ACE, CGC)",
   // The mirror image, for a search that named a grade: there the slabs are the
   // evidence and the raw copies are the contamination.
-  rawCopy: "Raw copies — you searched for a graded card",
+  rawCopy: "Raw copies (you searched for a graded card)",
   otherGrade: "A slab, but a different grade",
   multiCardLot: "Sold as part of a bundle or lot",
   bundle: "Sold as part of a bundle or lot",
   pickYourOwn: "“Choose your card” pick-list",
-  notACard: "Not a card — custom, proxy or sealed",
+  notACard: "Not a card: custom, proxy or sealed",
   proxy: "Proxy or custom-made",
   nonUkLocation: "Seller outside the UK",
   foreignPrint: "Japanese or other non-English print",
@@ -30,7 +30,7 @@ export const EXCLUSION_LABELS = {
   catalogMismatch: "Different product",
   catalogSignal: "Different product",
   promoVariant: "A promo printing, not this one",
-  plainPrinting: "An ordinary copy — you asked about a stamped one",
+  plainPrinting: "Ordinary copies (you asked about a stamped one)",
   priceOutlier: "Price far above the rest",
   priceOutlierLow: "Price far below the rest",
   postageOutlier: "Postage out of line with the item",

@@ -452,7 +452,7 @@ stream` (the relay, only while streaming).
 - `scripts/check-market.mjs` — Last Comp's market section
   (`apps/public/lib/market`): which price moves count and why the rest don't,
   the eras and their index, the boards, sleepers, that a post is dated, fits
-  and carries no eBay link, the watchlist and portfolio (`lib/collection.js`:
+  and carries no eBay link, the wishlist and collection (`lib/collection.js`:
   sold beats guide, a slab never takes a raw price, gain only over costed
   cards, a saved file loads back), and greps that none of these pages can
   spend a SoldComps request or send what somebody owns off their device.
@@ -1214,40 +1214,47 @@ few one-off promos, which neither index holds.
 
 ## Last Comp: the public page's design system
 
-Dark only, three fonts, four screens. `apps/public/app/globals.css` holds the
-tokens; there is no light palette to fall back to, so nothing is behind a
-`prefers-color-scheme` query.
+**Restyled 2026-12-27: a magpie called Maggie, and a till receipt.** The brief
+was "very friendly", and specifically NOT the dark, tracked-capitals,
+glowing-panel look a machine reaches for. It replaced a dark three-font design.
+`apps/public/app/globals.css` holds the tokens.
 
-- **Archivo at width 125%** for anything that shouts — headings, brand, labels,
-  buttons, verdicts — always uppercase. The width axis is the identity, which
-  is why `layout.js` asks next/font for `weight: "variable"` and `axes:
-  ["wdth"]`: request fixed weights instead and next/font refuses the axis, the
-  build still passes, and every heading quietly renders at normal width.
-- **Martian Mono** for exactly two figures a screen (the buy-it-today price and
-  the sells-for figure) and nothing else.
-- **IBM Plex Mono** for rows, dates and inputs; **IBM Plex Sans** for prose.
-
-Fonts are self-hosted through `next/font`, not linked to Google.
+- **Light only.** Pink ground, one white sheet with a big rounded top, ink
+  `#1E1B3A`, red for the one thing to press, blue for links and lines, four
+  pastel tiles. The page title sits on the pink (`PageHead`), everything else
+  on the sheet: `<PageHead title/>` then `.sheet > .screen`.
+- **Two fonts, self-hosted through `next/font`**: Grandstander for headings and
+  figures, Figtree for everything else. **No uppercase tracked labels, no
+  gradients, no hairline boxes round every block.** A section is a heading and
+  some space. If a change adds one of those, it is drifting back.
+- **`app/Maggie.js` is server-safe** (no `"use client"`): the mark, the big
+  drawing, `MaggieSays` (the speech bubble), `PageHead`, and `Lockup` for the
+  PNG routes. She speaks where there is something worth saying: the range
+  people paid, a wait, an empty list, an error. Every figure she says is
+  counted off the sales.
+- **The receipt** (`lib/receipt.js`, drawn in `CardScreen.js`) is the working,
+  on the answer screen: the latest sales, the rest as a range, what was left
+  out and why, the typical price. It must add up to every sale counted and
+  every one excluded, which `check-market.mjs` pins. "Most people paid" is the
+  range less the top and bottom fifth, and says nothing under five sales; the
+  "up 8% lately" line needs four sales each side of 30 days.
+- **The headline is what a card USUALLY SELLS FOR**, not the cheapest listing,
+  which is now the red button. The section above on the hero being a minimum
+  still governs that button: it is the cheapest live listing, in the loudest
+  colour, with an affiliate link on it.
+- **Every generated picture shares `lib/og.js`** (palette and the one TTF,
+  `assets/Grandstander-800.ttf`, read off disk and force-traced in
+  `next.config.js`). `fetch(new URL(…, import.meta.url))` can't be fetched at
+  build time. A missing font draws in the fallback rather than failing.
+- **Era chart colours were run through a colour-blind check** on white:
+  `#C98500`, `#B8327F`, `#2E62C9`. Up and down never rely on colour alone.
 
 **The splash and the iOS launch image are one picture.** iOS draws a static PNG
-before any of our code runs, and the splash animation continues from exactly
-that state — so `lib/splash-frame.js` holds the geometry as numbers and both
-`app/Splash.js` and `app/launch-image/route.js` are generated from it. Hand-
-matching them is how the handoff becomes a visible jump. Frame one is
-deliberately complete-looking on its own (wordmark all white, flat grey rule,
-no holo, no tagline), because a slow network leaves the visitor sitting on it.
-
-Two things learned building it. The launch image needs a real Archivo file —
-`apps/public/assets/Archivo-Expanded-800.ttf`, read off disk and force-traced
-via `outputFileTracingIncludes`, because `fetch(new URL(…, import.meta.url))`
-resolves to a static asset path the bundler can't fetch at build time. And the
-mock's teal bloom is absent from BOTH sides: Satori renders no radial gradient
-at any syntax tried, and a bloom in the DOM against a flat PNG is exactly the
-jump this file exists to prevent.
-
-Startup images go through `metadata.appleWebApp.startupImage`, not a
-hand-written `<head>` — the App Router hoists metadata and a `<head>` in the
-root layout renders nothing.
+before any of our code runs, and the splash continues from exactly that state,
+so `lib/splash-frame.js` holds the geometry and `app/Splash.js` and
+`app/launch-image/route.js` are both generated from it. Startup images go
+through `metadata.appleWebApp.startupImage`: a `<head>` in the root layout
+renders nothing.
 
 ```
 /                        search
@@ -1259,15 +1266,9 @@ root layout renders nothing.
 /card/[q]/share.png      the answer as a 1200x630 PNG — POST any card, GET published
 ```
 
-**The answer screen carries the mark, because it is the screen people
-screenshot.** Price guidance gets given by snipping a rectangle of this site
-into a thread, and the one screen most likely to be passed around was the one
-screen with no brand on it. `Crumb` now ends with a horizontal `<Wordmark
-inline />` — the same two-tone, on one line, because the stacked lockup would
-double the height of a single-row bar. In that row the card NAME is the only
-thing allowed to shrink: it is already on screen in larger type just below,
-and a narrow phone pushing the mark off would undo the point of putting it
-there.
+**The mark is on every screen, because people screenshot the answer.** Price
+guidance gets given by snipping a rectangle of this site into a thread. The
+magpie and the name sit in the top bar on every page, right above the card.
 
 **`share.png` answers to both methods, and the split is the point.** POST is
 the Save-image button: the figures arrive in the body from the client that
@@ -1327,8 +1328,8 @@ Copy button where the clipboard takes images. The clipboard is handed a
 PROMISE inside the click, not an awaited blob, because Safari requires the
 `ClipboardItem` be constructed within the gesture.
 
-**Nothing on that image is an asking price.** "Buy it today for" is the
-headline everywhere else and is forbidden here for the same reason it is never
+**Nothing on that image is an asking price.** The asking price is
+the button on the card page and is forbidden here for the same reason it is never
 server-rendered — except worse, because a PNG pasted into a Facebook group is
 still being quoted in March while the listing sold in August. Sold figures are
 facts about things that already happened. The image is also always DATED, for
@@ -1422,7 +1423,7 @@ condition field out of the listing. The mock also shows "sold at auction",
 "14 bids" and "private seller"; SoldComps returns none of those, so they are
 absent rather than guessed.
 
-## Last Comp's market section, watchlist, portfolio and posts (2026-12-26)
+## Last Comp's market section, wishlist, collection and posts (2026-12-26)
 
 `scripts/build-market.mjs` runs daily (Actions → **Build the market pages**,
 after the nightly Cardmarket pull), reads `cm_price_latest` and
@@ -1448,7 +1449,7 @@ or with no snapshot, each says the figures aren't ready; none errors.
   it by today's would choose the winners and report that they won.
 - **Artists and release dates** come from `apps/public/data/tcg-facts.json`,
   built from TCGdex by `scripts/build-tcg-facts.mjs`. Rerun it for a new set.
-- **The watchlist and portfolio live in localStorage** and nowhere else. The
+- **The wishlist and collection live in localStorage** (`/wishlist`, `/collection`) and nowhere else. The
   pages ask for prices by card id and send no quantity, cost or target; the
   privacy page promises exactly that. A CSV import adds only confident matches
   and names the rest.

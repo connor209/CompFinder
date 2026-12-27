@@ -178,8 +178,8 @@ function mount() {
     margin: "0",
     maxWidth: "18em",
     textAlign: "center",
-    font: "500 13.5px/1.55 var(--font-sans, system-ui, sans-serif)",
-    color: "var(--ink, #E9F1EF)"
+    font: "600 18px/1.5 var(--font-sans, system-ui, sans-serif)",
+    color: "var(--ink, #1E1B3A)"
   });
 
   slot = document.createElement("div");
@@ -197,7 +197,7 @@ function setInteractive(on) {
   if (!root) return;
   root.style.visibility = on ? "visible" : "hidden";
   root.style.pointerEvents = on ? "auto" : "none";
-  root.style.background = on ? "rgba(6, 12, 13, .88)" : "transparent";
+  root.style.background = on ? "rgba(255, 185, 207, .97)" : "transparent";
 }
 
 /**

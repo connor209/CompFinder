@@ -1,6 +1,7 @@
 import { cachedAllSets } from "./cached-sets";
 import { hubView } from "@/lib/card-page";
-import { Crumb, CardArt } from "../ui";
+import { CardArt } from "../ui";
+import { PageHead } from "../Maggie";
 // gbp from lib/money, NOT from ui: ui.js is "use client", so calling one of
 // its exports on the server throws at request time. This page did exactly
 // that, and only once the cards had prices to format.
@@ -87,24 +88,19 @@ export default async function SetsPage() {
 
   return (
     <main>
-      <Crumb label="All sets" scope={`${sets.length} sets`} />
-
-      <div className="screen tight">
-        <h1 className="hero-h" style={{ fontSize: 30, margin: "6px 0 8px" }}>
-          Pok&eacute;mon set values
-        </h1>
-        <p className="body" style={{ margin: "0 0 4px", maxWidth: "46ch" }}>
-          The chase cards from {sets.length} sets — {cards} of them — priced from real eBay UK sold
+      <PageHead title="Pokémon set values">
+          {cards} chase cards from {sets.length} sets, priced from real eBay UK sold
           listings, {hasPrices ? "dearest set first" : "with prices refreshing right now"}. Tap a
           set for every card in it.
-        </p>
+      </PageHead>
+      <div className="sheet"><div className="screen">
 
         <div className="setgrid">
           {sets.map((s) => (
             <a className="setcard" href={`/set/${s.slug}`} key={s.slug}>
               {/* The set's dearest card stands for it. Free: the image URL is
                   already on the catalogue row loadAllSets read. */}
-              <CardArt src={s.top ? s.top.image : null} alt={s.top ? s.top.name : s.name} className="setart" />
+              <CardArt src={s.top ? s.top.image : null} alt={s.top ? s.top.name : s.name} className="xs" />
               <span className="setmeta">
                 <span className="setname">{s.name}</span>
                 <span className="setnum">
@@ -125,14 +121,14 @@ export default async function SetsPage() {
 
         <p className="body soft" style={{ marginTop: 22 }}>
           Each figure is what that set&rsquo;s cards come to together, added up from what each one
-          actually sold for on eBay UK — not a catalogue value, and not what a sealed box costs.
+          actually sold for on eBay UK. That isn&rsquo;t a catalogue value, or what a sealed box costs.
           Bundles, &ldquo;choose your card&rdquo; pick-lists, proxies, damaged copies and graded slabs are
           taken out before anything is counted. {priced.length < sets.length
-            ? `${sets.length - priced.length} ${sets.length - priced.length === 1 ? "set is" : "sets are"} waiting on their next refresh${complete ? "" : " — check back shortly"}.`
+            ? `${sets.length - priced.length} ${sets.length - priced.length === 1 ? "set is" : "sets are"} waiting on their next refresh${complete ? "" : ", so check back shortly"}.`
             : ""}
         </p>
-        <p className="body"><a className="link" href="/">Price a single card &rarr;</a></p>
-      </div>
+        <p className="body"><a className="link" href="/">Price a single card</a></p>
+      </div></div>
     </main>
   );
 }

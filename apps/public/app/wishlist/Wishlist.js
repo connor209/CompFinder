@@ -9,8 +9,9 @@ import { useLive } from "@/lib/use-live";
 import { cardPath, money, pctText, tone } from "@/lib/market/format";
 import AddCard from "../AddCard";
 import { CardArt } from "../ui";
+import { MaggieSays, PageHead } from "../Maggie";
 
-export default function Watchlist() {
+export default function Wishlist() {
   const [list, setList] = useState(null);
   const [sort, setSort] = useState("added");
   useEffect(() => { setList(readWatch()); }, []);
@@ -24,20 +25,20 @@ export default function Watchlist() {
   const hits = rows.filter(hit).length;
 
   return (
-    <main className="wide"><div className="screen">
-      <h1 className="hero-h" style={{ margin: 0 }}>Watchlist</h1>
-      <p className="body" style={{ marginTop: 8 }}>The cards you want, and what you&rsquo;d pay. Kept on this device only.</p>
-      <AddCard onPick={(c) => save([c, ...list.filter((w) => w.id !== c.id)])} label="Add a card to watch" />
+    <main>
+      <PageHead title="Wishlist">The cards you want, and what you&rsquo;d pay. Kept on this device only.</PageHead>
+      <div className="sheet"><div className="screen">
+      <AddCard onPick={(c) => save([c, ...list.filter((w) => w.id !== c.id)])} label="Add a card you want" />
       {hits > 0 && <p className="notice">{hits === 1 ? "One card is" : `${hits} cards are`} at or under your price.</p>}
       {state === "error" && <p className="caveat" style={{ marginTop: 10 }}>Some prices couldn&rsquo;t be read just now. Reload to try again.</p>}
-      {list && !list.length && <p className="panel pad13 body">Nothing here yet. Search above, or press ☆ Add to watchlist on any card.</p>}
+      {list && !list.length && <div className="empty"><MaggieSays>Nothing here yet. Search above, or press Add to wishlist on any card.</MaggieSays></div>}
       {rows.length > 1 && (
-        <div className="boardhead" style={{ margin: "14px 0 8px" }}>
+        <div className="boardhead" style={{ margin: "26px 0 6px" }}>
           <span className="micro">{rows.length} cards</span>
           <span className="seg">{[["added", "Newest"], ["price", "Dearest"], ["move", "Rising"]].map(([k, l]) => <button key={k} type="button" aria-pressed={sort === k} onClick={() => setSort(k)}>{l}</button>)}</span>
         </div>
       )}
-      {rows.length > 0 && <div className="panel board">
+      {rows.length > 0 && <div className="board">
         {rows.map((w) => {
           const c = live.get(w.id);
           const p = priceOf(w);
@@ -48,12 +49,12 @@ export default function Watchlist() {
                 <span className="who"><b>{w.name}</b><span>{[w.number, w.set].filter(Boolean).join(" · ")}</span></span>
               </Link>
               <span className="fig"><b className="big">{p == null ? (state === "loading" ? "…" : "—") : money(p)}</b>
-                <span>{c?.soldPence ? `UK, ${c.soldUsed} sales` : c?.guidePence ? "guide price" : "no price yet"}{c?.month != null && <> · <span className="pct" data-tone={tone(c.month)}>{pctText(c.month)}</span> 30d</>}</span></span>
+                <span>{c?.soldPence ? `UK, ${c.soldUsed} sales` : c?.guidePence ? "guide price" : "no price yet"}{c?.month != null && <> · <span className="pct" data-tone={tone(c.month)}>{pctText(c.month)}</span> in 30 days</>}</span></span>
               <span className="keeptools">
                 <label>I&rsquo;d pay £<input key={w.targetPence ?? "none"} inputMode="decimal" defaultValue={w.targetPence ? (w.targetPence / 100).toString() : ""} aria-label={`What you'd pay for ${w.name}`}
                   onKeyDown={(e) => e.key === "Enter" && e.currentTarget.blur()}
                   onBlur={(e) => { const n = Math.round(parseFloat(e.target.value.replace(/[^0-9.]/g, "")) * 100); const t = n > 0 ? n : null; if (t !== w.targetPence) save(list.map((x) => (x.id === w.id ? { ...x, targetPence: t } : x))); }} /></label>
-                <a className="link" href={ebaySearchUrl(w.q, { sold: false, customId: cardCustomId("watch-row", w) })} target="_blank" rel={relFor("https://www.ebay.co.uk/", "noopener noreferrer")}>On eBay →</a>
+                <a className="link" href={ebaySearchUrl(w.q, { sold: false, customId: cardCustomId("watch-row", w) })} target="_blank" rel={relFor("https://www.ebay.co.uk/", "noopener noreferrer")}>On eBay</a>
                 <button type="button" className="link quiet" onClick={() => save(list.filter((x) => x.id !== w.id))}>Remove</button>
               </span>
             </div>
@@ -61,6 +62,7 @@ export default function Watchlist() {
         })}
       </div>}
       {rows.length > 0 && <p className="micro basis">&ldquo;UK&rdquo; is what it sells for on eBay UK, from a search in the last five weeks. &ldquo;Guide price&rdquo; is Cardmarket&rsquo;s European average, all conditions together. Open a card for its latest UK price. eBay links are affiliate links: we may earn from a purchase, at no cost to you.</p>}
-    </div></main>
+    </div></div>
+    </main>
   );
 }

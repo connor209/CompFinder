@@ -1,4 +1,4 @@
-import CompFinderPricing from "@compfinder/core/pricing.js";
+import { gbp } from "./money.js";
 
 /**
  * How much to trust the number, said in a sentence rather than a badge.
@@ -16,7 +16,6 @@ import CompFinderPricing from "@compfinder/core/pricing.js";
 const LEVELS = { High: "high", Medium: "medium", Low: "low" };
 const SEGMENTS = { High: 3, Medium: 2, Low: 1 };
 
-const gbp = (p) => CompFinderPricing.toPoundsStr(p);
 
 /** Words a seller uses about a card that explain a price at the bottom. */
 const DAMAGE = /\b(damag|crease|bent|creased|water|torn|tear|played|poor|scratch|whiten)/i;

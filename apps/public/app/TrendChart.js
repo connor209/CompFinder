@@ -1,9 +1,9 @@
 "use client";
 
 import { useMemo } from "react";
-import CompFinderPricing from "@compfinder/core/pricing.js";
+import { money } from "@/lib/market/format";
 
-const pounds = (p) => (p == null ? "—" : CompFinderPricing.toPoundsStr(p));
+const pounds = money;
 
 /**
  * Sold-price trend. Sales are grouped by day and each point is that day's
@@ -38,7 +38,7 @@ export default function TrendChart({ sales, medianPence, windowDays = 90 }) {
     return <p className="dd-empty">Not enough dated sales to chart a trend yet.</p>;
   }
 
-  const W = 720, H = 210, L = 52, R = 14, T = 14, B = 26;
+  const W = 720, H = 210, L = 88, R = 14, T = 14, B = 26;
   const times = days.map((d) => d.t), vals = days.map((d) => d.v);
   const tMin = Math.min(...times), tMax = Math.max(...times);
   const all = medianPence != null ? [...vals, medianPence] : vals;
@@ -53,30 +53,27 @@ export default function TrendChart({ sales, medianPence, windowDays = 90 }) {
   const short = (t) => new Date(t).toLocaleDateString("en-GB", { day: "numeric", month: "short" });
 
   return (
+    <>
     <svg className="trend" viewBox={`0 0 ${W} ${H}`} role="img" aria-label={`Sold price trend over the last ${windowDays} days`}>
-      <defs>
-        <linearGradient id="pubtg" x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0%" stopColor="var(--accent)" stopOpacity="0.22" />
-          <stop offset="100%" stopColor="var(--accent)" stopOpacity="0" />
-        </linearGradient>
-      </defs>
       {grid.map((g, i) => (
         <g key={i}>
-          <line x1={L} x2={W - R} y1={y(g)} y2={y(g)} stroke="currentColor" strokeOpacity="0.10" />
-          <text x={L - 9} y={y(g) + 4} textAnchor="end" fontSize="11.5" fill="currentColor" opacity="0.45" fontFamily="var(--font-mono)">{pounds(g)}</text>
+          <line x1={L} x2={W - R} y1={y(g)} y2={y(g)} stroke="var(--line)" strokeWidth="2" />
+          <text x={L - 9} y={y(g) + 4} textAnchor="end" fontSize="13" fill="currentColor">{pounds(g)}</text>
         </g>
       ))}
       {medianPence != null && (
-        <line x1={L} x2={W - R} y1={y(medianPence)} y2={y(medianPence)} stroke="currentColor" strokeOpacity="0.34" strokeWidth="1.5" strokeDasharray="5 4" />
+        <line x1={L} x2={W - R} y1={y(medianPence)} y2={y(medianPence)} stroke="currentColor" strokeOpacity="0.6" strokeWidth="1.5" strokeDasharray="5 4" />
       )}
-      <path d={area} fill="url(#pubtg)" />
-      <path d={line} fill="none" stroke="var(--accent)" strokeWidth="2.5" strokeLinejoin="round" strokeLinecap="round" />
+      <path d={area} fill="var(--sky)" />
+      <path d={line} fill="none" stroke="var(--blue)" strokeWidth="4" strokeLinejoin="round" strokeLinecap="round" />
       {days.map((d, i) => (
         <circle key={i} cx={x(d.t)} cy={y(d.v)} r={i === days.length - 1 ? 5 : 3.4}
-          fill="var(--panel)" stroke="var(--accent)" strokeWidth={i === days.length - 1 ? 2.6 : 1.8} />
+          fill={i === days.length - 1 ? "var(--blue)" : "#fff"} stroke="var(--blue)" strokeWidth="2.5" />
       ))}
-      <text x={L} y={H - 7} fontSize="11" fill="currentColor" opacity="0.5">{short(times[0])}</text>
-      <text x={W - R} y={H - 7} textAnchor="end" fontSize="11" fill="currentColor" opacity="0.5">{short(times[times.length - 1])}</text>
+      <text x={L} y={H - 7} fontSize="13" fill="currentColor">{short(times[0])}</text>
+      <text x={W - R} y={H - 7} textAnchor="end" fontSize="13" fill="currentColor">{short(times[times.length - 1])}</text>
     </svg>
+    <p className="micro" style={{ marginTop: 6 }}>Each dot is one day&rsquo;s middle price. The dashed line is what it usually sells for.</p>
+    </>
   );
 }

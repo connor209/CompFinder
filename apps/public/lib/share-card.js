@@ -14,9 +14,8 @@
  * The DATE is on it for the same reason. A price screenshot with no date is
  * the thing people argue with each other about six months later.
  */
-import CompFinderPricing from "@compfinder/core/pricing.js";
+import { gbp } from "./money.js";
 
-const gbp = (pence) => (pence == null ? "—" : CompFinderPricing.toPoundsStr(pence));
 
 /** 23 Aug 2026 — unambiguous to a UK reader and short enough for the strip. */
 export function shortDate(iso) {

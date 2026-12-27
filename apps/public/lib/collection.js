@@ -1,5 +1,5 @@
 /**
- * The watchlist and the portfolio, kept on the visitor's own device.
+ * The wishlist and the collection, kept on the visitor's own device.
  *
  * No account, so nothing here is ever sent anywhere: the pages ask for prices
  * by card id and say nothing of quantities, costs or whose list it is. The

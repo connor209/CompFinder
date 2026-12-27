@@ -9,11 +9,12 @@ import { cardPath, money, pctText, tone } from "@/lib/market/format";
 import AddCard from "../AddCard";
 import LineChart from "../LineChart";
 import { CardArt } from "../ui";
+import { MaggieSays, PageHead } from "../Maggie";
 
 const FROM = { sold: "UK sold", guide: "guide price", own: "your figure", graded: "set your own value", none: "no price yet" };
 const parse = (v) => { const n = parseFloat(String(v).replace(/[^0-9.]/g, "")); return Number.isFinite(n) ? Math.round(n * 100) : null; };
 
-export default function Portfolio() {
+export default function Collection() {
   const [list, setList] = useState(null);
   const [weekly, setWeekly] = useState(null);
   const [sort, setSort] = useState("value");
@@ -50,7 +51,7 @@ export default function Portfolio() {
 
   function download() {
     const url = URL.createObjectURL(new Blob(["\uFEFF" + toCsv(holdings, live)], { type: "text/csv" }));
-    const a = Object.assign(document.createElement("a"), { href: url, download: `lastcomp-portfolio-${today()}.csv` });
+    const a = Object.assign(document.createElement("a"), { href: url, download: `lastcomp-collection-${today()}.csv` });
     a.click();
     setTimeout(() => URL.revokeObjectURL(url), 10000);
   }
@@ -62,7 +63,7 @@ export default function Portfolio() {
     const room = LIMIT - holdings.length;
     const added = [], missed = [];
     for (const [i, r] of got.rows.entries()) {
-      if (added.length >= room) { missed.push(`${r.name} (portfolio is full at ${LIMIT})`); continue; }
+      if (added.length >= room) { missed.push(`${r.name} (collection is full at ${LIMIT})`); continue; }
       setNote(`Matching ${i + 1} of ${got.rows.length}: ${r.name}`);
       let card = r.id ? { id: r.id, name: r.name, number: r.number, set: r.set, q: queryForCard(r) } : null;
       if (!card) {
@@ -81,21 +82,21 @@ export default function Portfolio() {
   }
 
   return (
-    <main className="wide"><div className="screen">
-      <h1 className="hero-h" style={{ margin: 0 }}>Portfolio</h1>
-      <p className="body" style={{ marginTop: 8 }}>What your cards are worth, in pounds. Kept on this device only, so save a copy now and then.</p>
+    <main>
+      <PageHead title="Collection">What your cards are worth, in pounds. Kept on this device only, so save a copy now and then.</PageHead>
+      <div className="sheet"><div className="screen">
 
       {holdings.length > 0 && (
-        <div className="tiles">
+        <div className="tiles" style={{ margin: "0 0 30px" }}>
           <div className="panel tile3"><span className="eyebrow">Worth about</span><span className="figure md">{state === "loading" && !live.size ? "…" : money(t.valuePence)}</span><span className="micro">{t.cards} {t.cards === 1 ? "card" : "cards"}{t.unvalued ? `, ${t.unvalued} without a price` : ""}</span></div>
           <div className="panel tile3"><span className="eyebrow">Against what you paid</span><span className="figure md">{t.costed ? <span className="pct" data-tone={tone(t.gainPct ?? t.gainPence)}>{t.gainPence < 0 ? "−" : "+"}{money(Math.abs(t.gainPence))}</span> : "—"}</span><span className="micro">{t.costed ? `${t.gainPct != null ? `${pctText(t.gainPct)} · ` : ""}over ${t.costed} card${t.costed === 1 ? "" : "s"} with a cost` : "add what you paid to see this"}</span></div>
           <div className="panel tile3"><span className="eyebrow">If you sold them on eBay</span><span className="figure md">{money(net)}</span><span className="micro">after a business seller&rsquo;s {(FEE_RATE * 100).toFixed(2)}% + {FEE_FIXED_PENCE}p fees and {money(DEFAULT_POSTAGE_PENCE)} post a card</span></div>
         </div>
       )}
       {worth.points.length > 1 && (
-        <section className="panel pad13" style={{ marginBottom: 10 }}>
-          <h2 className="section-title">What these cards were worth</h2>
-          <LineChart height={200} label="Value of the cards you hold now, week by week" series={[{ label: "Value", color: "#1FA592", points: worth.points }]} />
+        <section className="panel" style={{ marginBottom: 34 }}>
+          <h2>What these cards were worth</h2>
+          <LineChart height={200} label="Value of the cards you hold now, week by week" series={[{ label: "Value", color: "#2E62C9", points: worth.points }]} />
           <p className="micro">Today&rsquo;s cards at each week&rsquo;s guide price, {worth.cards} of {holdings.length} rows. It can differ from the total above, which uses UK sold prices where we have them.</p>
         </section>
       )}
@@ -108,10 +109,10 @@ export default function Portfolio() {
       </div>
       {note && <p className="notice" role="status">{note}</p>}
       {state === "error" && <p className="caveat" style={{ marginTop: 10 }}>Some prices couldn&rsquo;t be read just now, so the totals may be short. Reload to try again.</p>}
-      {list && !holdings.length && <p className="panel pad13 body" style={{ marginTop: 12 }}>Nothing here yet. Add a card above, press ＋ I own this on any card, or load a CSV from another app. It needs a Name column; Number and Set make the match certain.</p>}
+      {list && !holdings.length && <div className="empty"><MaggieSays>An empty nest! Add a card above, press I own this on any card, or load a CSV from another app. It needs a Name column, and Number and Set make the match certain.</MaggieSays></div>}
 
-      {rows.length > 1 && <div className="boardhead" style={{ margin: "14px 0 8px" }}><span className="micro">{holdings.length} rows</span><span className="seg">{[["value", "Value"], ["move", "Rising"], ["added", "Newest"]].map(([k, l]) => <button key={k} type="button" aria-pressed={sort === k} onClick={() => setSort(k)}>{l}</button>)}</span></div>}
-      {rows.length > 0 && <div className="panel board" style={{ marginTop: 10 }}>
+      {rows.length > 1 && <div className="boardhead" style={{ margin: "26px 0 6px" }}><span className="micro">{holdings.length} rows</span><span className="seg">{[["value", "Value"], ["move", "Rising"], ["added", "Newest"]].map(([k, l]) => <button key={k} type="button" aria-pressed={sort === k} onClick={() => setSort(k)}>{l}</button>)}</span></div>}
+      {rows.length > 0 && <div className="board">
         {rows.map((h) => {
           const c = live.get(h.id);
           const v = unitValue(h, c);
@@ -133,6 +134,7 @@ export default function Portfolio() {
         })}
       </div>}
       {rows.length > 0 && <p className="micro basis">&ldquo;UK sold&rdquo; comes from real eBay UK sales in a search from the last five weeks. &ldquo;Guide price&rdquo; is Cardmarket&rsquo;s European average, all conditions together. Neither is adjusted for the condition you pick: if yours is played or graded, type your own figure under Worth and it is used instead.</p>}
-    </div></main>
+    </div></div>
+    </main>
   );
 }

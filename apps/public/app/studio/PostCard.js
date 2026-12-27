@@ -11,7 +11,7 @@ export default function PostCard({ slot, post }) {
     try { await navigator.clipboard.writeText(text); setSaid(`${what} copied`); } catch { setSaid("This browser wouldn't copy. Select the text below."); }
   };
   return (
-    <section className="panel pad13 post">
+    <section className="panel post">
       <div className="boardhead"><span className="eyebrow">{slot}</span><span className="seg">{SHAPES.map(([k, l]) => <button key={k} type="button" aria-pressed={shape === k} title={l} onClick={() => setShape(k)}>{k}</button>)}</span></div>
       {/* eslint-disable-next-line @next/next/no-img-element */}
       <img src={src} alt={`${post.title}: ${post.eyebrow}`} />

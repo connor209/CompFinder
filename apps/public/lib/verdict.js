@@ -1,4 +1,4 @@
-import CompFinderPricing from "@compfinder/core/pricing.js";
+import { gbp } from "./money.js";
 
 /**
  * "They're asking £40 — is that fair?"
@@ -72,8 +72,8 @@ export function assessAsk({ askPence, comps = [], marketPence, liquidity = null,
   if (liquidity) notes.push(liquidity.reasons[0]);
   notes.push(
     marginPence > 0
-      ? `Resold at ${CompFinderPricing.toPoundsStr(marketPence)} you'd net about ${CompFinderPricing.toPoundsStr(netIfResold)} after eBay fees and postage — roughly ${CompFinderPricing.toPoundsStr(marginPence)} up.`
-      : `Resold at ${CompFinderPricing.toPoundsStr(marketPence)} you'd net about ${CompFinderPricing.toPoundsStr(netIfResold)} after fees and postage, which is ${CompFinderPricing.toPoundsStr(Math.abs(marginPence))} short of what they're asking.`
+      ? `Resold at ${gbp(marketPence)} you'd net about ${gbp(netIfResold)} after eBay fees and postage, roughly ${gbp(marginPence)} up.`
+      : `Resold at ${gbp(marketPence)} you'd net about ${gbp(netIfResold)} after fees and postage, which is ${gbp(Math.abs(marginPence))} short of what they're asking.`
   );
 
   return { call, tone, vsMarket, percentile, below, of: sold.length, netIfResold, marginPence, notes };

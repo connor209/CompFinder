@@ -58,15 +58,15 @@ export default function LineChart({ series, format = "gbp", height = 220, label 
            onPointerMove={move} onPointerDown={move} onPointerLeave={() => setAt(null)} onKeyDown={key} onBlur={() => setAt(null)}>
         {grid.map((g) => (
           <g key={g}>
-            <line x1={L} x2={W - R} y1={y(g)} y2={y(g)} stroke="var(--line)" />
+            <line x1={L} x2={W - R} y1={y(g)} y2={y(g)} stroke="var(--line)" strokeWidth="2" />
             <text x={L - 9} y={y(g) + 4} textAnchor="end" className="lc-axis">{format === "index" ? Math.round(g) : fmt(Math.round(g))}</text>
           </g>
         ))}
-        {series.map((s) => <path key={s.label} d={path(s.points)} fill="none" stroke={s.color} strokeWidth="2" strokeLinejoin="round" strokeLinecap="round" />)}
+        {series.map((s) => <path key={s.label} d={path(s.points)} fill="none" stroke={s.color} strokeWidth="3" strokeLinejoin="round" strokeLinecap="round" />)}
         {at && <line x1={x(at)} x2={x(at)} y1={T} y2={H - B} stroke="var(--ink-faint)" />}
         {series.map((s) => {
           const v = valueAt(s, shown);
-          return v == null ? null : <circle key={s.label} cx={x(shown)} cy={y(v)} r="4.5" fill={s.color} stroke="var(--panel)" strokeWidth="2" />;
+          return v == null ? null : <circle key={s.label} cx={x(shown)} cy={y(v)} r="6" fill={s.color} stroke="#fff" strokeWidth="2" />;
         })}
         <text x={L} y={H - 7} className="lc-axis">{short(dates[0])}</text>
         <text x={W - R} y={H - 7} textAnchor="end" className="lc-axis">{short(dates[dates.length - 1])}</text>

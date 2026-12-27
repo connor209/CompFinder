@@ -1,15 +1,15 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { TIMELINE } from "@/lib/splash-frame";
+import { MARK_MAX, MARK_SHARE, SPLASH, TIMELINE } from "@/lib/splash-frame";
+import { MagpieMark } from "./Maggie";
 
 /**
  * The launch splash.
  *
  * On iOS the system has already drawn frame one as a static PNG before any of
- * this runs, so nothing here ENTERS or moves position — the mark is already
- * where it belongs. Only colour and the rule change, which is what makes the
- * swap from PNG to DOM invisible even if it lands mid-animation.
+ * this runs, so nothing here ENTERS: the mark is already where it belongs, and
+ * the first thing that happens is Maggie giving a little hop.
  *
  * It ends by shrinking the wordmark into the header rather than fading it out,
  * so the brand travels to where it lives instead of vanishing and reappearing.
@@ -40,8 +40,7 @@ export default function Splash() {
     }
 
     const timers = [
-      setTimeout(() => setStage("warm"), TIMELINE.compWarms),
-      setTimeout(() => setStage("rule"), TIMELINE.ruleFills),
+      setTimeout(() => setStage("hop"), TIMELINE.hop),
       setTimeout(() => setStage("tag"), TIMELINE.taglineIn),
       setTimeout(() => {
         // Measure where the header wordmark actually sits and travel there,
@@ -71,13 +70,10 @@ export default function Splash() {
 
   return (
     <div className="splash" data-stage={stage} aria-hidden="true">
-      <span className="sp-holo" />
-      <span className="sp-mark" ref={markRef}>
-        <span className="sp-last">Last</span>
-        <span className="sp-comp">Comp</span>
-        <span className="sp-rule"><i /></span>
+      <span className="sp-mark" ref={markRef} style={{ "--sp-size": `min(${MARK_SHARE * 100}vw, ${MARK_MAX}px)` }}>
+        <MagpieMark /><span>Last Comp</span>
       </span>
-      <span className="sp-tag">Real eBay UK sold prices</span>
+      <span className="sp-tag">{SPLASH.tagline}</span>
     </div>
   );
 }

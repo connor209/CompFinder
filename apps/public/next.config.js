@@ -1,7 +1,7 @@
 /** Same reason as apps/app: @compfinder/core ships untranspiled source. */
 const nextConfig = {
   transpilePackages: ["@compfinder/core"],
-  // The launch image and the share image read the Archivo file off disk at
+  // The launch image and the share image read the Grandstander file off disk at
   // request time. Nothing imports it, so tracing can't infer it and the route
   // 500s in production while building perfectly well locally.
   //
@@ -19,6 +19,7 @@ const nextConfig = {
     "/launch-image": ["./assets/**"],
     "/card/**": ["./assets/**"],
     "/set/**": ["./assets/**"],
+    "/sets/**": ["./assets/**"],
     "/post/**": ["./assets/**"]
   }
 };

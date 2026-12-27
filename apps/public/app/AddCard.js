@@ -25,9 +25,8 @@ export default function AddCard({ onPick, label }) {
     return () => clearTimeout(t);
   }, [q]);
   return (
-    <div className="searchwrap" style={{ marginTop: 14 }}>
-      <div className="searchfield"><span className="glyph" aria-hidden="true">＋</span>
-        <input value={q} onChange={(e) => setQ(e.target.value)} placeholder={label} aria-label={label} autoComplete="off" /></div>
+    <div className="searchwrap">
+      <div className="searchfield"><input value={q} onChange={(e) => setQ(e.target.value)} placeholder={label} aria-label={label} autoComplete="off" /></div>
       {found.length > 0 && (
         <div className="sugs">
           {found.map((c) => (

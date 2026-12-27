@@ -3,6 +3,8 @@ import { notFound } from "next/navigation";
 import { snapshot } from "../../market/cached";
 import { Basis, Board, CardRows, NotYet, Pct } from "../../market/parts";
 import { loadCards } from "@/lib/market/read";
+import { Crumb } from "../../ui";
+import { PageHead } from "../../Maggie";
 import { money } from "@/lib/market/format";
 
 export const revalidate = 3600;
@@ -29,19 +31,21 @@ export default async function ArtistPage({ params }) {
   if (!artist) notFound();
   const list = await loadCards({ artist: slug, size: 60 });
   return (
-    <main className="wide"><div className="screen">
-      <p className="micro"><Link className="link" href="/market/artists">← All artists</Link></p>
-      <h1 className="hero-h" style={{ margin: "6px 0 0" }}>{artist.name}</h1>
+    <main>
+      <Crumb back="/market/artists" label="All artists" />
+      <PageHead title={artist.name} />
+      <div className="sheet"><div className="screen">
       <div className="tiles">
         <div className="panel tile3"><span className="eyebrow">Cards we track</span><span className="figure md">{artist.cards}</span></div>
         <div className="panel tile3"><span className="eyebrow">Together</span><span className="figure md">{money(artist.totalPence)}</span></div>
         <div className="panel tile3"><span className="eyebrow">Typical card, 30 days</span><span className="figure md"><Pct value={artist.month} /></span></div>
       </div>
       {artist.mover && <Board title="Biggest riser, 30 days" rows={[artist.mover]} />}
-      <h2 className="section-title" style={{ margin: "18px 0 8px" }}>Dearest first</h2>
+      <h2 style={{ marginTop: 34 }}>Dearest first</h2>
       {list ? <CardRows rows={list.rows} /> : <Board title="Top cards" rows={artist.top} />}
-      <p className="body" style={{ marginTop: 12 }}><Link className="link" href={`/market/cards?artist=${slug}`}>Filter {artist.name}&rsquo;s cards →</Link></p>
+      <p className="body" style={{ marginTop: 12 }}><Link className="link" href={`/market/cards?artist=${slug}`}>Filter {artist.name}&rsquo;s cards</Link></p>
       <Basis s={s} />
-    </div></main>
+    </div></div>
+    </main>
   );
 }

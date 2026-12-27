@@ -1,14 +1,20 @@
 import Link from "next/link";
 import { CardArt } from "../ui";
 import LineChart from "../LineChart";
+import { MaggieSays, PageHead } from "../Maggie";
 import { LANES } from "@/lib/market/facts";
 import { cardPath, longDate, money, pctText, tone } from "@/lib/market/format";
 
-export const LANE_COLOR = { vintage: "#C98500", "mid-era": "#8C7BE0", modern: "#1FA592" };
+export const LANE_COLOR = { vintage: "#C98500", "mid-era": "#B8327F", modern: "#2E62C9" };
+
+/** Never colour on its own: the arrow says which way. */
+function Arrow({ down }) {
+  return <svg viewBox="0 0 14 14" aria-hidden="true"><path d={down ? "M7 13 1 2h12z" : "M7 1l6 11H1z"} /></svg>;
+}
 
 export function Pct({ value, plain }) {
   const t = plain ? "flat" : tone(value);
-  return <span className="pct" data-tone={t}>{t === "up" ? "▲ " : t === "down" ? "▼ " : ""}{pctText(value)}</span>;
+  return <span className="pct" data-tone={t}>{t !== "flat" && <Arrow down={t === "down"} />}{pctText(value)}</span>;
 }
 
 /** One card on a board. `doubt` leaves the colour off a move we don't believe. */
@@ -27,7 +33,7 @@ export function Board({ title, rows, empty, limit, more }) {
   const shown = limit ? rows.slice(0, limit) : rows;
   return (
     <section className="panel board">
-      <div className="boardhead"><h2 className="section-title">{title}</h2>{more && <Link className="link" href={more}>All →</Link>}</div>
+      <div className="boardhead"><h2>{title}</h2>{more && <Link className="link" href={more}>See all</Link>}</div>
       {shown.length ? shown.map((r, i) => <Mover key={r.id} row={r} rank={i + 1} />) : <p className="micro" style={{ padding: "8px 0 10px" }}>{empty || "Nothing moved enough to count."}</p>}
     </section>
   );
@@ -73,9 +79,9 @@ export function Basis({ s }) {
 
 export function NotYet({ title }) {
   return (
-    <main className="wide"><div className="screen">
-      <h1 className="hero-h">{title}</h1>
-      <p className="body" style={{ marginTop: 10 }}>Today&rsquo;s market figures aren&rsquo;t ready yet. They are rebuilt every morning. In the meantime you can <Link className="link" href="/">price any card</Link> or <Link className="link" href="/sets">browse the sets</Link>.</p>
-    </div></main>
+    <main>
+      <PageHead title={title} />
+      <div className="sheet"><div className="screen"><MaggieSays>Today&rsquo;s market figures aren&rsquo;t ready yet. They are rebuilt every morning. In the meantime you can <Link className="link" href="/">price any card</Link> or <Link className="link" href="/sets">browse the sets</Link>.</MaggieSays></div></div>
+    </main>
   );
 }

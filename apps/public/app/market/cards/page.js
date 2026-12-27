@@ -2,6 +2,7 @@ import Link from "next/link";
 import { CardRows, MarketTabs } from "../parts";
 import { loadCards } from "@/lib/market/read";
 import { LANES } from "@/lib/market/facts";
+import { PageHead } from "../../Maggie";
 
 export const dynamic = "force-dynamic";
 // A filter page has as many addresses as filters. It leads to the pages worth
@@ -21,8 +22,9 @@ export default async function CardsPage({ searchParams }) {
   const href = (n) => `/market/cards?${new URLSearchParams(Object.entries({ ...f, page: n }).filter(([, v]) => v !== "" && v != null))}`;
   const words = (s) => s.replace(/-/g, " ").replace(/\b\w/g, (c) => c.toUpperCase());
   return (
-    <main className="wide"><div className="screen">
-      <h1 className="hero-h" style={{ margin: 0 }}>All cards</h1>
+    <main>
+      <PageHead title="All cards" />
+      <div className="sheet"><div className="screen">
       <MarketTabs on="/market/cards" />
       <form className="panel filters" action="/market/cards">
         <label>Name<input name="q" defaultValue={f.q} placeholder="Any" /></label>
@@ -41,12 +43,13 @@ export default async function CardsPage({ searchParams }) {
             <p className="micro" style={{ margin: "10px 0" }}>{res.total.toLocaleString("en-GB")} cards</p>
             <CardRows rows={res.rows} />
             <div className="pager">
-              {page > 1 ? <Link className="btn ghost" href={href(page - 1)}>← Back</Link> : <span />}
+              {page > 1 ? <Link className="btn ghost" href={href(page - 1)}>Back</Link> : <span />}
               <span className="micro">Page {page} of {Math.ceil(res.total / SIZE)}</span>
-              {page * SIZE < res.total ? <Link className="btn ghost" href={href(page + 1)}>Next →</Link> : <span />}
+              {page * SIZE < res.total ? <Link className="btn ghost" href={href(page + 1)}>Next</Link> : <span />}
             </div>
           </>
         )}
-    </div></main>
+    </div></div>
+    </main>
   );
 }

@@ -100,8 +100,8 @@ ok(
   `${SCREEN} builds every customId through cardCustomId (found literal ${literals.join(", ")})`,
   literals.length === 0
 );
-const watchlist = read("apps/public/app/watchlist/Watchlist.js");
-ok("the watchlist tags its eBay link with watch-row", watchlist.includes('cardCustomId("watch-row"') && !/customId:\s*"/.test(watchlist));
+const wishlist = read("apps/public/app/wishlist/Wishlist.js");
+ok("the wishlist tags its eBay link with watch-row", wishlist.includes('cardCustomId("watch-row"') && !/customId:\s*"/.test(wishlist));
 for (const slot of Object.keys(SLOTS).filter((s) => s !== "watch-row")) {
   ok(`${SCREEN} still uses the ${slot} slot`, screen.includes(`tag("${slot}")`));
 }

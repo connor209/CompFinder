@@ -6,6 +6,7 @@ import { useCard } from "@/lib/use-card";
 import { cardHref } from "@/lib/windows";
 import { noteFor } from "@/lib/sale-note";
 import { Crumb, gbp } from "../../../ui";
+import { MaggieSays, PageHead } from "../../../Maggie";
 
 const COUNT_WORDS = ["No", "One", "Two", "Three", "Four", "Five", "Six", "Seven", "Eight", "Nine", "Ten", "Eleven", "Twelve"];
 const spell = (n) => COUNT_WORDS[n] || String(n);
@@ -38,19 +39,19 @@ export default function Workings({ query, days }) {
     return (
       <main>
         <Crumb back={backToCard} label={query} />
-        <div className="screen">
-          <p className="body">
+        <div className="sheet narrow"><div className="screen">
+          <MaggieSays>
             {state.status === "error"
               ? state.error
               : <><span className="spinner" /> &nbsp;Adding it up…</>}
-          </p>
+          </MaggieSays>
           {/* Same failures as the answer screen, so the same way out of them. */}
           {state.status === "error" && (
-            <p style={{ marginTop: 14 }}>
-              <button type="button" className="link" onClick={state.retry}>Try again →</button>
+            <p className="keep" style={{ marginTop: 22 }}>
+              <button type="button" className="btn" onClick={state.retry}>Try again</button>
             </p>
           )}
-        </div>
+        </div></div>
       </main>
     );
   }
@@ -73,25 +74,24 @@ export default function Workings({ query, days }) {
   return (
     <main>
       <Crumb back={backToCard} label={label} />
-      <div className="screen">
-        <h2 className="scr-h sm">Every sale we counted</h2>
-        <p className="body" style={{ margin: "9px 0 0" }}>
+      <PageHead title="Every sale we counted">
           {spell(counted.length)} UK sale{counted.length === 1 ? "" : "s"} in the last {days} days,
           newest first. The last comp is the one at the top.
-        </p>
+      </PageHead>
+      <div className="sheet narrow"><div className="screen">
 
         {counted.length > 0 ? (
-          <div className="panel list" style={{ marginTop: 16 }}>
+          <div className="rows" style={{ marginTop: 0 }}>
             {counted.map((s, i) => (
-              <div className="comprow" key={s.url || i}>
-                <span className="rowprice lg">{gbp(s.pence)}</span>
+              <div className="row" key={s.url || i}>
+                <span className="rowprice">{gbp(s.pence)}</span>
                 <span className="when">{when(s.endedAt)}</span>
                 <span className="note">{noteFor(s)}</span>
               </div>
             ))}
           </div>
         ) : (
-          <p className="micro" style={{ marginTop: 14 }}>
+          <p className="body">
             Nothing survived the filters, so there is no price to explain.
           </p>
         )}
@@ -99,14 +99,14 @@ export default function Workings({ query, days }) {
         {d.exclusions.length > 0 && (
           <>
             <h3 className="sub-h">And what we threw out</h3>
-            <p className="body" style={{ margin: "8px 0 0", fontSize: 12.5 }}>
+            <p className="body" style={{ marginTop: 8 }}>
               {spell(d.excludedCount)} more sale{d.excludedCount === 1 ? "" : "s"} matched the name and number
               but not the card you have.
             </p>
-            <div className="panel list" style={{ marginTop: 12 }}>
+            <div className="rows">
               {d.exclusions.map((x) => (
-                <div className="exrow" key={x.reason}>
-                  <span className="reason">{x.reason}</span>
+                <div className="row" key={x.reason}>
+                  <span>{x.reason}</span>
                   <span className="n">{x.n} sale{x.n === 1 ? "" : "s"}</span>
                 </div>
               ))}
@@ -115,24 +115,22 @@ export default function Workings({ query, days }) {
         )}
 
         {net != null && (
-          <div className="panel pad13" style={{ marginTop: 16 }}>
-            <span className="eyebrow">If you sold it yourself</span>
-            <div className="netrow">
-              <span className="figure md">{gbp(net)}</span>
-              <span>in your pocket after eBay fees and postage</span>
-            </div>
-            <p className="micro" style={{ margin: "9px 0 0", fontSize: 12 }}>
+          <div className="tile tint2" style={{ marginTop: 34 }}>
+            <h2>If you sold it yourself</h2>
+            <span className="figure" style={{ display: "block", margin: "8px 0 2px" }}>{gbp(net)}</span>
+            <p>in your pocket after eBay fees and postage</p>
+            <p style={{ marginTop: 10 }}>
               Based on {gbp(base)} at {feePct} fees, {fixed} fixed, plus {gbp(postage)} postage.
               Private sellers pay no fees, so a table price beats this less often than it looks.
             </p>
           </div>
         )}
 
-        <p className="micro foot" style={{ margin: "14px 0 0" }}>
+        <p className="micro basis">
           Data from eBay UK completed listings, refreshed daily. We are not affiliated with
           Nintendo, Creatures or The Pok&eacute;mon Company.
         </p>
-      </div>
+      </div></div>
     </main>
   );
 }

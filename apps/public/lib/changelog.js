@@ -27,9 +27,11 @@ export const CHANGELOG = [
   {
     date: "2026-12-26",
     changes: [
+      "Last Comp has a new look, and a magpie called Maggie. The old site was dark, small and hard going; this one has bigger words, bigger buttons and plainer English.",
+      "Card pages come with a receipt. It lists the latest sales, what we left out and why, and the price they add up to. The big number is now what a card usually sells for. It used to be the cheapest one on sale, which has moved to the button.",
       "There's a Market section. It shows which Pokémon cards rose and fell over the last week and month, split into vintage, mid-era and modern, plus sleepers that have climbed quietly for three months, and every artist's cards. The figures come from Cardmarket's European averages and are rebuilt every morning.",
       "We leave out price spikes the rest of the data doesn't support, and show you those too. Averages for cheap cards swing wildly on one odd sale, so a card only makes a list if its trend, its newest sales and the copies on sale agree. The ones that failed are at the bottom of the Market page with the reason.",
-      "You can keep a watchlist and a portfolio, with no account. Set the price you'd pay for a card, or add what you own and what it cost. Both lists stay on your own device, so save a copy of your portfolio now and then.",
+      "You can keep a wishlist and a collection, with no account. Set the price you'd pay for a card, or add what you own and what it cost. Both lists stay on your own device, so save a copy of your collection now and then.",
       "Every card page now has a longer price chart. It appears while we're still searching eBay, so there's something to look at straight away.",
       "The prices on the front page's example cards were wrong. They had been typed in by hand months ago and never updated: Umbreon VMAX still said £412 when it was selling for well over £1,000. They're gone.",
       "The site uses the whole screen on a computer now, instead of one narrow column."

@@ -1,11 +1,12 @@
 import SearchField from "./SearchField";
 import Splash from "./Splash";
 import Link from "next/link";
-import { Wordmark } from "./ui";
+import { CardArt } from "./ui";
+import { MaggieBig } from "./Maggie";
 import { snapshot } from "./market/cached";
-import { Board } from "./market/parts";
+import { Pct } from "./market/parts";
 import { LANES } from "@/lib/market/facts";
-import { longDate, pctText } from "@/lib/market/format";
+import { cardPath, longDate, money, pctText } from "@/lib/market/format";
 
 /**
  * Screen 1 — search.
@@ -31,42 +32,46 @@ const SEEDS = [
 ];
 
 const POINTS = [
-  ["Name and number is enough.", "We look the set up for you."],
-  ["Junk comps thrown out.", "Graded slabs, bundles, overseas sellers, damaged cards."],
-  ["You see the workings.", "Every sale we counted, and every one we didn't."],
-  ["Moves you can believe.", "A price spike only makes our lists if the rest of the numbers agree."]
+  ["A name and number will do", "We look up the set for you."],
+  ["Junk left out", "Slabs, bundles, overseas sellers and damaged cards don’t count."],
+  ["You get the receipt", "Every sale we counted, and what we didn’t."],
+  ["Moves you can believe", "A spike only makes our lists if the rest of the numbers agree."]
 ];
 
 export default async function Home() {
   const s = await snapshot();
+  const week = s?.boards.all.week;
+  // Three going up and one coming down, when there is one.
+  const spots = week ? [...week.up.slice(0, 3), ...week.down.slice(0, 1), ...week.up.slice(3)].slice(0, 4) : [];
   return (
     <main className="home">
       <Splash />
-      <div className="headblock search">
-        <span className="wash" aria-hidden="true" />
-        <span className="sheen" aria-hidden="true" />
-        <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
-          {/* The splash measures this and travels the mark here rather than
-              fading it out, so the brand lands where it lives. */}
-          {/* No "Sign in". It pointed at the business app's login — a product
-              a visitor here has never heard of and has no account for — while
-              the privacy page promises "no accounts here, nothing to sign up
-              for". Nothing goes back until there is an offer worth making. */}
-          <Wordmark href={null} id="lc-header-mark" />
+      <section className="home-top">
+        <div>
+          <h1>Ooh, shiny.<br />What&rsquo;s it worth?</h1>
+          <p className="lead">Tell Maggie which card you&rsquo;ve got. She&rsquo;ll check what it really sold for on eBay UK and leave out the junk.</p>
+          <SearchField seeds={SEEDS} />
+          <p className="hint">Not sure of the number? It&rsquo;s at the bottom of the card.</p>
         </div>
-        <h1 className="hero-h">Found a card.<br />What&rsquo;s it worth?</h1>
-        <p className="body" style={{ margin: "10px 0 0", maxWidth: "30ch" }}>
-          Real eBay UK sold prices, and the cheapest one you could buy today.
-        </p>
-      </div>
+        <MaggieBig />
+      </section>
 
-      <div className="screen tight">
-        <SearchField seeds={SEEDS} />
-
-        {s && (
-          <div style={{ marginTop: 22 }}>
-            <Board title="Moving this week" rows={s.boards.all.week.up} limit={5} more="/market" />
+      <div className="sheet top"><div className="screen">
+        {spots.length > 2 && (
+          <section>
+            <h2 className="big">What Maggie spotted this week</h2>
+            <p className="sub">Cards whose prices moved, and only when the rest of the numbers agree.</p>
+            <div className="spots">
+              {spots.map((r) => (
+                <Link className="spot" key={r.id} href={cardPath(r.q)}>
+                  <CardArt src={r.image} alt={r.name} />
+                  <span className="t"><b>{r.name}</b><span>{[r.set, r.number].filter(Boolean).join(", ")}</span></span>
+                  <span className="f"><b>{money(r.pence)}</b><Pct value={r.pct} /></span>
+                </Link>
+              ))}
+            </div>
             <div className="lanes">
+              <Link className="pill" href="/market"><b>The whole market</b></Link>
               {Object.values(LANES).map((l) => {
                 const pts = s.index[l.key]?.points;
                 const pct = pts?.at(-5) ? pts.at(-1).value / pts.at(-5).value - 1 : null;
@@ -75,42 +80,38 @@ export default async function Home() {
               <Link className="pill" href="/market/sleepers"><b>Sleepers</b></Link>
               <Link className="pill" href="/market/artists"><b>Artists</b></Link>
             </div>
-            <p className="micro" style={{ marginTop: 8 }}>European averages to {longDate(s.asOf)}; eras over four weeks. Tap a card for its UK price.</p>
-          </div>
+            <p className="micro" style={{ marginTop: 12 }}>These are European averages to {longDate(s.asOf)}, and the eras are over four weeks. Tap a card for its UK price.</p>
+          </section>
         )}
-
-        <div className="keepers">
-          <Link className="panel" href="/watchlist"><b>Watchlist</b><span>Set the price you&rsquo;d pay and see when a card gets there.</span></Link>
-          <Link className="panel" href="/portfolio"><b>Portfolio</b><span>What your cards are worth in pounds. No account.</span></Link>
+        <div className="points" style={spots.length > 2 ? undefined : { marginTop: 0 }}>
+          {POINTS.map(([lead, rest]) => <div className="point" key={lead}><b>{lead}</b><p>{rest}</p></div>)}
         </div>
+      </div></div>
 
-        <div className="points">
-          {POINTS.map(([lead, rest], i) => (
-            <div className="point" key={lead}>
-              <span className="n">{String(i + 1).padStart(2, "0")}</span>
-              <p><b>{lead}</b> {rest}</p>
-            </div>
-          ))}
+      <section className="nest"><div>
+        <div>
+          <h2>Build your own nest</h2>
+          <p>Add the cards you own and see what they come to. It stays on your phone and there&rsquo;s no account to make.</p>
         </div>
+        <Link className="btn" href="/collection">Start my collection</Link>
+      </div></section>
 
-        {/* The only way to BROWSE. Everything above this asks you to already
-            know which card you want; 455 cards across 92 sets were reachable
-            only by searching one of them first. */}
-        <p className="body" style={{ marginTop: 20 }}>
-          <a className="link" href="/sets">Or browse what each set is worth &rarr;</a>
+      <footer className="foot"><div>
+        {/* The only way to BROWSE: everything above asks you to know the card. */}
+        <p className="body" style={{ marginBottom: 14 }}>
+          Just looking? <a className="link" href="/sets">See what each set is worth</a>, or keep a <Link className="link" href="/wishlist">wishlist</Link> with the price you&rsquo;d pay.
         </p>
-
-        <p className="micro foot" style={{ marginTop: 28 }}>
-          Card prices from real eBay UK sold listings; market moves from Cardmarket&rsquo;s price guide. Card images from{" "}
+        <p className="micro">
+          Card prices come from real eBay UK sold listings, and market moves from Cardmarket&rsquo;s price guide. Card images from{" "}
           <a className="link" href="https://tcgdex.dev" rel="noopener noreferrer nofollow" target="_blank">TCGdex</a>.
           Not affiliated with eBay, Cardmarket, Nintendo, Creatures or The Pok&eacute;mon Company.
-          {" "}Some eBay links are affiliate links &mdash; we may earn a commission at no extra cost to you, and it
+          {" "}Some eBay links are affiliate links: we may earn a commission at no extra cost to you, and it
           never changes the prices shown.{" "}
           <a className="link" href="/privacy">Privacy</a> &middot;{" "}
           <a className="link" href="/privacy#affiliate">Affiliate disclosure</a> &middot;{" "}
-          <a className="link" href="/changelog">What&rsquo;s changed</a>.
+          <a className="link" href="/changelog">What&rsquo;s changed</a>
         </p>
-      </div>
+      </div></footer>
     </main>
   );
 }

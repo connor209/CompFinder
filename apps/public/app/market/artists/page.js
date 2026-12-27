@@ -3,6 +3,7 @@ import { snapshot } from "../cached";
 import { Basis, MarketTabs, NotYet, Pct } from "../parts";
 import { CardArt } from "../../ui";
 import { money } from "@/lib/market/format";
+import { PageHead } from "../../Maggie";
 
 export const revalidate = 600;
 const title = "Pokémon card artists, by what their cards are worth";
@@ -12,9 +13,9 @@ export default async function ArtistsPage() {
   const s = await snapshot();
   if (!s) return <NotYet title="Artists" />;
   return (
-    <main className="wide"><div className="screen">
-      <h1 className="hero-h" style={{ margin: 0 }}>Artists</h1>
-      <p className="body" style={{ marginTop: 8 }}>{s.artists.length} illustrators with eight or more English cards worth over about £3. The move is their typical card over 30 days.</p>
+    <main>
+      <PageHead title="Artists">{s.artists.length} illustrators with eight or more English cards worth over about £3. The move is their typical card over 30 days.</PageHead>
+      <div className="sheet"><div className="screen">
       <MarketTabs on="/market/artists" />
       <div className="artistgrid">
         {s.artists.map((a) => (
@@ -27,6 +28,7 @@ export default async function ArtistsPage() {
         ))}
       </div>
       <Basis s={s} />
-    </div></main>
+    </div></div>
+    </main>
   );
 }

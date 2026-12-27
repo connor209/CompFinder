@@ -1,4 +1,4 @@
-import { Crumb } from "../ui";
+import { PageHead } from "../Maggie";
 
 /**
  * Privacy and affiliate disclosure.
@@ -29,10 +29,8 @@ const UPDATED = "26 December 2026";
 export default function PrivacyPage() {
   return (
     <main>
-      <Crumb label="Privacy &amp; affiliate disclosure" />
-
-      <div className="screen tight">
-        <p className="body soft" style={{ marginTop: 0 }}>Last updated: {UPDATED}</p>
+      <PageHead title="Privacy and affiliate links">Last updated: {UPDATED}</PageHead>
+      <div className="sheet narrow"><div className="screen prose">
 
         <p className="body">
           The short version: there are no accounts here, nothing you type is tied to you, and there is no analytics
@@ -40,7 +38,7 @@ export default function PrivacyPage() {
           listing appears first.
         </p>
 
-        <h2 className="section-title" style={{ marginTop: 26 }}>What we collect</h2>
+        <h2>What we collect</h2>
         <ul className="body">
           <li>
             <b>Your IP address, briefly.</b> For two things only: counting searches per hour so nobody can run up
@@ -60,7 +58,7 @@ export default function PrivacyPage() {
           </li>
         </ul>
 
-        <h2 className="section-title" style={{ marginTop: 26 }}>What stays on your device</h2>
+        <h2>What stays on your device</h2>
         <ul className="body">
           <li>
             <b>The cards you&rsquo;ve looked at.</b> The last few are kept in your own browser so the
@@ -68,18 +66,18 @@ export default function PrivacyPage() {
             have no way to read them &mdash; clearing them, or your browser data, removes them for good.
           </li>
           <li>
-            <b>Your watchlist and portfolio.</b> The cards, how many you have, what you paid and what you&rsquo;d pay
+            <b>Your wishlist and collection.</b> The cards, how many you have, what you paid and what you&rsquo;d pay
             are kept in your own browser. To show prices, those pages ask us for a list of cards by number. They never
             send quantities, costs or your target prices, and we don&rsquo;t record who asked. Clearing your browser
-            data removes both lists, so save a copy from the portfolio page if you want one.
+            data removes both lists, so save a copy from the collection page if you want one.
           </li>
           <li>
-            <b>A spreadsheet you load into the portfolio.</b> It is read in your browser and never uploaded. Card names
+            <b>A spreadsheet you load into your collection.</b> It is read in your browser and never uploaded. Card names
             in it are looked up in our catalogue one at a time, the same as typing them into the search box.
           </li>
         </ul>
 
-        <h2 className="section-title" style={{ marginTop: 26 }}>What we don&rsquo;t collect</h2>
+        <h2>What we don&rsquo;t collect</h2>
         <ul className="body">
           <li>No accounts, names, email addresses or payment details. There is nothing to sign up for.</li>
           <li>No analytics or measurement scripts. We don&rsquo;t know how many pages you viewed or where you came from.</li>
@@ -90,7 +88,7 @@ export default function PrivacyPage() {
           <li>No selling or sharing of data. There is no data about you here to sell.</li>
         </ul>
 
-        <h2 className="section-title" style={{ marginTop: 26 }}>Who else sees a request</h2>
+        <h2>Who else sees a request</h2>
         <ul className="body">
           <li><b>Vercel</b> hosts the site and handles requests.</li>
           <li><b>Supabase</b> holds the card catalogue and the shared search cache.</li>
@@ -102,7 +100,7 @@ export default function PrivacyPage() {
           </li>
         </ul>
 
-        <h2 className="section-title" id="affiliate" style={{ marginTop: 26 }}>Affiliate links</h2>
+        <h2 id="affiliate">Affiliate links</h2>
         <p className="body">
           Some links from this site to eBay carry an eBay Partner Network tracking code. If you buy something on eBay
           after following one, eBay may pay us a small commission. <b>It costs you nothing extra</b> — the price on
@@ -125,24 +123,24 @@ export default function PrivacyPage() {
           section says so on the page itself.
         </p>
 
-        <h2 className="section-title" style={{ marginTop: 26 }}>Your rights</h2>
+        <h2>Your rights</h2>
         <p className="body">
           Under UK GDPR you can ask to access, correct or erase personal data we hold about you. In practice there is
           almost nothing to act on: no account, and an IP address appears only in an hourly counter that deletes
           itself within two days. Ask anyway if you&rsquo;d like — say roughly when you visited.
         </p>
 
-        <h2 className="section-title" style={{ marginTop: 26 }}>Contact</h2>
+        <h2>Contact</h2>
         <p className="body">
           <a className="link" href="mailto:privacy@lastcomp.co.uk">privacy@lastcomp.co.uk</a>
         </p>
 
-        <h2 className="section-title" style={{ marginTop: 26 }}>Changes</h2>
+        <h2>Changes</h2>
         <p className="body">
           This page is updated as the site changes — in particular before any advertising is introduced. The date at
           the top is the one to check.
         </p>
-      </div>
+      </div></div>
     </main>
   );
 }

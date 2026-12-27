@@ -1,11 +1,11 @@
-import { readFile } from "node:fs/promises";
-import { join } from "node:path";
 import { ImageResponse } from "next/og";
 import { shareFields, drawableArt, DRAWABLE_TYPES } from "@/lib/share-card";
 import { gradeAskFrom } from "@/lib/grade-ask";
 import { windowFromParam } from "@/lib/windows";
 import { serverCard } from "@/lib/card-page";
 import { priceCard } from "@/lib/price";
+import { OG as C, grandstander, ogFonts } from "@/lib/og";
+import { Lockup, MagpieMark } from "../../../Maggie";
 
 /**
  * The answer, as a PNG you can paste into a thread.
@@ -35,37 +35,8 @@ import { priceCard } from "@/lib/price";
  */
 export const runtime = "nodejs";
 
-// Same file, same reason, and the same tracing caveat as /launch-image: the
-// bundler cannot infer a readFile path, so next.config.js force-traces it.
-let fontData;
-async function archivo() {
-  if (fontData === undefined) {
-    try {
-      fontData = await readFile(join(process.cwd(), "assets", "Archivo-Expanded-800.ttf"));
-    } catch (err) {
-      // Null, not a throw. A missing font is a tracing mistake — it has
-      // happened once — and the right failure for it is an image in the wrong
-      // face, not a dead button. Loud in the log so it doesn't stay unnoticed.
-      console.error("share.png: Archivo not on disk, falling back to the default face", err);
-      fontData = null;
-    }
-  }
-  return fontData;
-}
-
 const W = 1200;
 const H = 630;
-
-const C = {
-  ground: "#0B1011",
-  panel: "#141B1D",
-  line: "#232F2D",
-  ink: "#E9F1EF",
-  inkSoft: "#9BAEAD",
-  inkFaint: "#6B7F80",
-  accent: "#2BBAA6",
-  accentLight: "#4BCBB8"
-};
 
 /**
  * Card art, inlined. Satori can fetch a remote src itself, but then a slow or
@@ -93,7 +64,7 @@ async function artDataUri(src) {
 
 /** The picture. Both methods reach the same one, from different data. */
 async function render(fields, artSrc) {
-  const [art, font] = await Promise.all([artDataUri(artSrc), archivo()]);
+  const [art, font] = await Promise.all([artDataUri(artSrc), grandstander()]);
   return { fields, art, font };
 }
 
@@ -252,79 +223,41 @@ async function settled(response, headers) {
 function image(fields, art, font, headers) {
   return new ImageResponse(
     (
-      <div style={{
-        width: W, height: H, display: "flex", flexDirection: "column",
-        background: C.ground, color: C.ink,
-        fontFamily: "Archivo", padding: 56
-      }}>
+      <div style={{ width: W, height: H, display: "flex", flexDirection: "column", background: C.ground, color: C.ink, fontFamily: "Grandstander", padding: "38px 56px 34px" }}>
         {/* Brand first, because the crop that loses it is the reason this exists. */}
         <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between" }}>
-          <div style={{ display: "flex", fontSize: 30, letterSpacing: 1, textTransform: "uppercase" }}>
-            <span style={{ color: C.ink }}>Last</span>
-            <span style={{ color: C.accent }}>Comp</span>
-          </div>
-          <div style={{ display: "flex", whiteSpace: "nowrap", fontSize: 19, color: C.inkFaint, letterSpacing: 2, textTransform: "uppercase" }}>
-            {fields.domain}
-          </div>
+          <Lockup size={40} />
+          <div style={{ display: "flex", whiteSpace: "nowrap", fontSize: 25 }}>{fields.domain}</div>
         </div>
 
-        <div style={{ display: "flex", flex: 1, alignItems: "center", gap: 44, marginTop: 8 }}>
+        <div style={{ display: "flex", flex: 1, alignItems: "center", gap: 50 }}>
           {art ? (
-            <img src={art} width={278} height={388}
-                 style={{ borderRadius: 14, objectFit: "cover" }} />
+            <img src={art} width={286} height={399} style={{ borderRadius: 16, objectFit: "cover", transform: "rotate(-4deg)" }} />
           ) : (
-            <div style={{
-              display: "flex", width: 278, height: 388, borderRadius: 14,
-              background: C.panel, border: `1px solid ${C.line}`
-            }} />
+            <div style={{ display: "flex", alignItems: "center", justifyContent: "center", width: 286, height: 399, borderRadius: 16, background: C.sky, border: `18px solid ${C.blue}`, transform: "rotate(-4deg)" }}>
+              <MagpieMark width={140} />
+            </div>
           )}
 
           <div style={{ display: "flex", flexDirection: "column", flex: 1 }}>
-            <div style={{ display: "flex", fontSize: 22, color: C.inkFaint, letterSpacing: 3, textTransform: "uppercase" }}>
-              {fields.setLine}
+            <div style={{ display: "flex", fontSize: 50, lineHeight: 1.05 }}>{fields.name}</div>
+            <div style={{ display: "flex", fontSize: 25, marginTop: 4 }}>{fields.setLine}</div>
+            <div style={{ display: "flex", flexDirection: "column", background: C.sheet, borderRadius: 34, padding: "26px 34px 20px", marginTop: 20 }}>
+              <div style={{ display: "flex", fontSize: 26 }}>{fields.figureLabel}</div>
+              <div style={{ display: "flex", fontSize: 104, lineHeight: 1 }}>{fields.figure}</div>
+              <div style={{ display: "flex", fontSize: 24, color: C.soft }}>{fields.basis}</div>
+              {fields.lastSale ? <div style={{ display: "flex", fontSize: 24, color: C.soft, marginTop: 4 }}>{fields.lastSale}</div> : null}
             </div>
-            <div style={{ display: "flex", fontSize: 52, marginTop: 10, color: C.ink, lineHeight: 1.1 }}>
-              {fields.name}
-            </div>
-
-            <div style={{ display: "flex", fontSize: 20, color: C.inkFaint, letterSpacing: 3, textTransform: "uppercase", marginTop: 34 }}>
-              {fields.figureLabel}
-            </div>
-            <div style={{ display: "flex", fontSize: 104, color: C.accentLight, lineHeight: 1, marginTop: 4 }}>
-              {fields.figure}
-            </div>
-
-            <div style={{ display: "flex", fontSize: 23, color: C.inkSoft, marginTop: 22, textTransform: "uppercase", letterSpacing: 1 }}>
-              {fields.basis}
-            </div>
-            {fields.lastSale ? (
-              <div style={{ display: "flex", fontSize: 23, color: C.inkSoft, marginTop: 8, textTransform: "uppercase", letterSpacing: 1 }}>
-                {fields.lastSale}
-              </div>
-            ) : null}
           </div>
         </div>
 
-        <div style={{
-          display: "flex", alignItems: "center", justifyContent: "space-between",
-          borderTop: `1px solid ${C.line}`, paddingTop: 20,
-          fontSize: 18, color: C.inkFaint, letterSpacing: 2, textTransform: "uppercase"
-        }}>
-          {/* display:flex + nowrap on BOTH children, or Satori wraps them into
-              each other instead of pushing them apart — it lays a bare text
-              node out differently from a flex child. */}
+        {/* display:flex + nowrap on BOTH children, or Satori wraps them into each other. */}
+        <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", fontSize: 22 }}>
           <span style={{ display: "flex", whiteSpace: "nowrap" }}>{fields.stamp}</span>
           <span style={{ display: "flex", whiteSpace: "nowrap" }}>We show our working</span>
         </div>
       </div>
     ),
-    {
-      width: W,
-      height: H,
-      // Omitted entirely when the file is missing: next/og falls back to its
-      // own bundled face rather than refusing to draw.
-      ...(font ? { fonts: [{ name: "Archivo", data: font, style: "normal", weight: 800 }] } : {}),
-      headers
-    }
+    { width: W, height: H, ...ogFonts(font), headers }
   );
 }

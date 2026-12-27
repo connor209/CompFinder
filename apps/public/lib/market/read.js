@@ -1,5 +1,5 @@
 /**
- * Database reads for the market pages, the watchlist and the price chart.
+ * Database reads for the market pages, the wishlist and the price chart.
  *
  * Every one degrades. Migration 052 is applied by hand and the build runs once
  * a day, so "no snapshot yet" is an ordinary answer and never an error page.

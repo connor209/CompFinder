@@ -1,6 +1,5 @@
-import CompFinderPricing from "@compfinder/core/pricing.js";
+import { gbp } from "./money.js";
 
-const gbp = (p) => CompFinderPricing.toPoundsStr(p);
 
 /**
  * Everything the page must say out loud before the visitor trusts the number.
@@ -41,7 +40,7 @@ export function caveatsFor({ rec, derived, card }) {
   if (derived.viaName) {
     out.push({
       tone: "warn",
-      text: `No sale matched collector number ${card.number}, so this is priced on the card name alone — check you have the right number.`
+      text: `No sale matched collector number ${card.number}, so this is priced on the card name alone. Check you have the right number.`
     });
   }
 
@@ -55,7 +54,7 @@ export function caveatsFor({ rec, derived, card }) {
   if (derived.lo != null && derived.hi != null && derived.lo > 0 && derived.hi / derived.lo >= 4 && used.length > 1) {
     out.push({
       tone: "warn",
-      text: `The sales counted run ${gbp(derived.lo)} to ${gbp(derived.hi)} — wide enough that the middle is a guide, not a going rate.`
+      text: `The sales counted run ${gbp(derived.lo)} to ${gbp(derived.hi)}. That is wide enough that the middle is a guide, not a going rate.`
     });
   }
 
@@ -86,8 +85,8 @@ export function caveatsFor({ rec, derived, card }) {
     out.push({
       tone: "info",
       text: grade != null
-        ? `You searched for a graded card, so this is priced from sales of slabs at grade ${grade} — raw copies are excluded, and grading companies are counted together.`
-        : "You searched for a graded card, so this is priced from sales of slabs — raw copies are excluded."
+        ? `You searched for a graded card, so this is priced from sales of slabs at grade ${grade}. Raw copies are left out, and grading companies are counted together.`
+        : "You searched for a graded card, so this is priced from sales of slabs. Raw copies are left out."
     });
   }
 
