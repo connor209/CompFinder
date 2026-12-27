@@ -51,10 +51,10 @@ export function windowDates(dates, asOf) {
  * back further than a Saturday one and every line would restart somewhere else.
  */
 export function indexDates(held, asOf, weeks = 17) {
-  const ago = (d) => Math.round((Date.parse(asOf) - Date.parse(d)) / 86400000);
-  const dates = held.filter((d) => ago(d) >= 0 && ago(d) <= weeks * 7 && ago(d) % 7 === 0);
-  if (dates.at(-1) !== asOf) dates.push(asOf);
-  return dates;
+  // A night the job missed uses the day beside it, so a week isn't left out.
+  const recent = held.filter((d) => Date.parse(asOf) - Date.parse(d) <= weeks * 7 * 86400000);
+  const picked = Array.from({ length: weeks + 1 }, (_, i) => (i === weeks ? asOf : pickDate(recent, asOf, (weeks - i) * 7, 3)));
+  return [...new Set(picked.filter(Boolean))];
 }
 
 function entry(c, pct, was) {
@@ -140,7 +140,7 @@ function summarise(name, list) {
  * rows      card_catalog rows
  * latest    Map(id -> cm_price_latest row)
  * past      { week|month|quarter: Map(id -> cm_price_history row) | null }
- * series    Map(id -> Map(date -> avg7)), for `dates`, oldest first
+ * series    Map(id -> Map(date -> { avg7, low })), for `dates`, oldest first
  */
 export function buildMarket({ rows, latest, past, series, dates, windows, asOf, rate, factsFor }) {
   const toPence = (eur) => (eur == null ? null : Math.round(eur * rate * 100));

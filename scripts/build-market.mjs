@@ -58,7 +58,7 @@ await pool(jobs, 8, async ([d, ids]) => {
 const series = new Map();
 for (const r of rows) {
   const points = new Map();
-  for (const d of dates) { const v = Number(byDate.get(d)?.get(r.cardmarket_id)?.avg7); if (v > 0) points.set(d, v); }
+  for (const d of dates) { const p = byDate.get(d)?.get(r.cardmarket_id); if (Number(p?.avg7) > 0) points.set(d, p); }
   if (points.size) series.set(r.cardmarket_id, points);
 }
 
@@ -77,16 +77,7 @@ for (const [lane, b] of Object.entries(snapshot.boards)) for (const win of ["wee
 console.log(`\nsleepers (${snapshot.sleepers.length})`); snapshot.sleepers.slice(0, 12).forEach((r) => console.log(line(r)));
 console.log("\nnot counted"); snapshot.refused.forEach((r) => console.log(line(r)));
 for (const [lane, i] of Object.entries(snapshot.index)) console.log(`index ${lane}: ${i ? `${i.size} cards, ${i.points.map((x) => x.value).join(" ")}` : "none"}`);
-// How the dearest cards in each era really moved, to check an index line that
-// looks too good: the middle card, how many rose, and how many had a price.
-if (dry) for (const lane of Object.keys(snapshot.index)) {
-  const ids = new Set(cards.filter((c) => c.lane === lane).map((c) => c.cardmarket_id));
-  const top = [...series].filter(([id, s]) => ids.has(id) && s.get(dates[0]) >= 20).sort((a, b) => b[1].get(dates[0]) - a[1].get(dates[0])).slice(0, 150);
-  console.log(`check ${lane}: ` + dates.map((d) => {
-    const r = top.map(([, s]) => s.get(d) / s.get(dates[0])).filter(Number.isFinite).sort((a, b) => a - b);
-    return `${d.slice(5)} mid ${(r[r.length >> 1] * 100).toFixed(0)} up ${r.filter((x) => x > 1.02).length}/${r.length}`;
-  }).join(" | "));
-}
+// A line that looks too good: Actions, with "index check" ticked (probe-index.mjs).
 console.log(`no artist: ${cards.filter((c) => !c.artist).length}, no era: ${cards.filter((c) => !c.lane).length} of ${cards.length} · snapshot ${Math.round(JSON.stringify(snapshot).length / 1024)}KB`);
 
 if (dry) { console.log("\nDry run: nothing written."); process.exit(0); }

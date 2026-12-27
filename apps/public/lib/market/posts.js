@@ -11,6 +11,7 @@
  * pictures are on them by decision (27 Dec 2026).
  */
 import { LANES } from "./facts.js";
+import { fourWeeks } from "./signals.js";
 import { longDate, money, pctText } from "./format.js";
 import { fit } from "../share-card.js";
 
@@ -56,9 +57,8 @@ const KINDS = {
 
 function indexPost(s) {
   const rows = Object.values(LANES).map((l) => {
-    const pts = s.index[l.key]?.points || [];
-    const last = pts.at(-1)?.value, back = pts.at(-5)?.value;
-    return last && back ? { name: l.label, sub: `${l.span} · ${s.index[l.key].size} dearest cards`, left: "four weeks", pct: last / back - 1 } : null;
+    const pct = fourWeeks(s.index[l.key]);
+    return pct != null ? { name: l.label, sub: `${l.span} · ${s.index[l.key].size} cards`, left: "four weeks", pct } : null;
   }).filter(Boolean);
   return { title: "Vintage v mid-era v modern", eyebrow: "The four-week scoreboard", rows, path: "/market", hook: "Which era of Pokémon cards is winning?", min: 3 };
 }

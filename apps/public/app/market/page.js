@@ -2,6 +2,7 @@ import Link from "next/link";
 import { snapshot } from "./cached";
 import { Basis, Board, IndexChart, MarketTabs, Mover, NotYet, Pct } from "./parts";
 import { LANES } from "@/lib/market/facts";
+import { fourWeeks } from "@/lib/market/signals";
 import { longDate, money } from "@/lib/market/format";
 import { PageHead } from "../Brand";
 
@@ -27,12 +28,11 @@ export default async function MarketPage() {
 
       <div className="tiles era">
         {Object.values(LANES).map((l) => {
-          const pts = s.index[l.key]?.points;
-          const last = pts?.at(-1)?.value, month = pts?.at(-5)?.value;
+          const month = fourWeeks(s.index[l.key]);
           return (
             <Link className="stat" href={`/market/${l.key}`} key={l.key}>
               <span className="eyebrow">{l.label}, {l.span}</span>
-              <span className="figure md">{last && month ? <Pct value={last / month - 1} /> : "—"}</span>
+              <span className="figure md">{month != null ? <Pct value={month} /> : "—"}</span>
               <span className="micro">over four weeks. {l.blurb}</span>
             </Link>
           );
@@ -41,7 +41,7 @@ export default async function MarketPage() {
 
       <section className="panel">
         <h2>The three eras, side by side</h2>
-        <p className="body" style={{ marginTop: 6 }}>Each line starts at 100 and follows the {s.index.modern?.size || 150} dearest cards of that era at the start. Every card counts the same.</p>
+        <p className="body" style={{ marginTop: 6 }}>Each line starts at 100 and shows how a typical card worth more than about {money(Math.round(20 * s.rate) * 100)} has moved. A card only counts when the copies for sale back its price up, because one odd sale of a rare card can look like a whole market moving.</p>
         <IndexChart index={s.index} />
       </section>
 

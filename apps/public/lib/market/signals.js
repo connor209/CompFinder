@@ -96,30 +96,48 @@ export function trimmedMean(values, cut = 0.15) {
   return kept.reduce((a, b) => a + b, 0) / kept.length;
 }
 
+/** Copies for sale near enough the average for the average to be one condition's price. */
+const backed = (p) => {
+  const avg = pos(p?.avg7), low = pos(p?.low);
+  return !!(avg && low && low >= avg * MIXED && low <= avg * 2);
+};
+
 /**
- * An era as one line: 100 on the first date, then how the basket has moved.
+ * An era as one line: 100 on the first date, then how its cards have moved.
  *
- * The basket is fixed by what the cards were worth on the FIRST date. Picking
- * it by today's price would choose the cards that went up and then report that
- * they went up. Each card counts once whatever it costs, so one £5,000 card
- * can't be the whole index, and the trim keeps one bad average out of it.
+ * Only cards worth `floor` on the FIRST date. Picking them by today's price
+ * would choose the winners and then report that they won.
  *
- * `series` is Map(id -> Map(date -> avg7)), dates oldest first.
+ * A card counts on a date only if the copies for sale back its average up on
+ * that date AND on the first one: the same rule at both ends, so it can't lean
+ * the line either way. Without it, vintage rose 41% in October 2026 and fell
+ * back again while the cheapest copies never moved. A Skyridge Ho-Oh "went"
+ * from €1,244 to €8,873 with copies on sale at €85.
+ *
+ * Ratios are averaged as multiples (logs), or a card that doubles and halves
+ * back would count as a gain. The trim keeps one bad average out.
+ *
+ * `series` is Map(id -> Map(date -> { avg7, low })), dates oldest first.
  */
-export function indexSeries(series, dates, { size = 150, floor = 20, min = 25 } = {}) {
-  const base = dates[0];
-  const basket = [...series.entries()]
-    .map(([id, points]) => ({ id, points, start: pos(points.get(base)) }))
-    .filter((c) => c.start && c.start >= floor)
-    .sort((a, b) => b.start - a.start || a.id - b.id)
-    .slice(0, size);
-  if (basket.length < min) return null;
-  const out = dates.map((date) => {
-    const ratios = basket.map((c) => pos(c.points.get(date))).map((v, i) => (v ? v / basket[i].start : NaN));
-    const mean = trimmedMean(ratios);
-    return mean == null ? null : { date, value: Math.round(mean * 1000) / 10 };
-  }).filter(Boolean);
-  return out.length < 2 ? null : { size: basket.length, points: out };
+export function indexSeries(series, dates, { floor = 20, min = 25 } = {}) {
+  const basket = [...series.values()].filter((p) => backed(p.get(dates[0])) && pos(p.get(dates[0]).avg7) >= floor);
+  let size = 0;
+  const points = dates.map((date) => {
+    const moves = basket.filter((p) => backed(p.get(date))).map((p) => Math.log(p.get(date).avg7 / p.get(dates[0]).avg7));
+    if (moves.length < min) return null;
+    size = moves.length;
+    return { date, value: Math.round(Math.exp(trimmedMean(moves)) * 1000) / 10 };
+  });
+  // No first point means no 100 to measure from.
+  return points[0] && points.filter(Boolean).length > 1 ? { size, points: points.filter(Boolean) } : null;
+}
+
+/** How far a line has come in the last four weeks, by date: a missed night must not make it five. */
+export function fourWeeks(index) {
+  const pts = index?.points || [];
+  const last = pts.at(-1);
+  const d = last && pickDate(pts.map((p) => p.date), last.date, 28, 4);
+  return d ? last.value / pts.find((p) => p.date === d).value - 1 : null;
 }
 
 /** The day we hold that is nearest at-or-before `daysAgo`, within `slack` days. */
@@ -134,4 +152,4 @@ export function pickDate(dates, asOf, daysAgo, slack = 5) {
   return best ? best.d : null;
 }
 
-export default { WHY, judgeMove, trimmedMean, indexSeries, pickDate };
+export default { WHY, judgeMove, trimmedMean, indexSeries, fourWeeks, pickDate };

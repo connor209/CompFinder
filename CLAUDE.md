@@ -1516,6 +1516,13 @@ or with no snapshot, each says the figures aren't ready; none errors.
 - **Eras are by release date**: vintage to June 2003, mid-era to January 2017,
   modern after. An index's basket is fixed by the FIRST date's prices; picking
   it by today's would choose the winners and report that they won.
+- **An index card counts only while the copies for sale back its average up**
+  (`backed()` in `signals.js`), at both dates. Until 2026-12-27 vintage "rose
+  41%" in October and fell back, off cards that sell a few times a year: a
+  €1,244 Ho-Oh read €8,873 with copies on sale at €85. The cheapest copies had
+  not moved. `scripts/probe-index.mjs` (the market workflow's **index check**)
+  draws a line ten ways; run it before believing a big one. Cardmarket's 7-day
+  averages also stood still for days at a time until 4 October 2026.
 - **Artists and release dates** come from `apps/public/data/tcg-facts.json`,
   built from TCGdex by `scripts/build-tcg-facts.mjs`. Rerun it for a new set.
 - **The wishlist and collection live in localStorage** (`/wishlist`, `/collection`) and nowhere else. The

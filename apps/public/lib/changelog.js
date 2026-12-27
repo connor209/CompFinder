@@ -27,6 +27,7 @@ export const CHANGELOG = [
   {
     date: "2026-12-27",
     changes: [
+      "The three-era chart under Market was wrong about vintage. It showed a 41% jump in October that then vanished, made of a few odd sales of cards that rarely sell. A card now only counts on that chart when the copies for sale back its price up. The \"four weeks\" figure above it could also cover six weeks if we'd missed a few nights, and that's fixed.",
       "Nearly 3,000 more cards have a picture, on their own page and in the search box too. A few dozen Japanese sets that were mixed in with the English ones have moved to where they belong.",
       "\"Buy one today for\" could point at an auction, where the price was only the bid so far. It now only shows something you can buy straight away, and auctions are labelled in the list with their bids.",
       "One sale at a silly price no longer squashes the whole chart on a card. Sales a long way off the rest are named under it instead. They still count and they're still in the list.",
