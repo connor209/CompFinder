@@ -3,7 +3,12 @@
 # The app's own cron stores Cardmarket's price guide at 04:30 UTC. This reads
 # what it stored and writes the day's boards. No SoldComps requests.
 #
-# Needs migration 052, and the same two secrets as the warmer.
+# Then build-post-items.mjs fills what posts are made from: cards, Japanese
+# cards and sealed. On Mondays it also reads tcgcsv for pictures, which takes
+# about ten minutes. Its own step, so it can't cost us the market pages.
+#
+# Needs migration 052 (and 053 for the second half), and the same two secrets
+# as the warmer.
 name: Build the market pages
 
 on:
@@ -15,6 +20,10 @@ on:
         description: "Work it out and print it, save nothing"
         type: boolean
         default: true
+      pictures:
+        description: "Read every post picture again, not just on a Monday"
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -26,7 +35,7 @@ concurrency:
 jobs:
   build:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-node@v5
@@ -45,7 +54,19 @@ jobs:
           args=()
           [ "$DRY_RUN" = "true" ] && args+=(--dry-run)
           node scripts/build-market.mjs "${args[@]}" | tee run.log
+      - name: Post items
+        env:
+          NEXT_PUBLIC_SUPABASE_URL: ${{ secrets.NEXT_PUBLIC_SUPABASE_URL }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+          DRY_RUN: ${{ inputs.dry_run }}
+          PICTURES: ${{ inputs.pictures }}
+        run: |
+          set -o pipefail
+          args=()
+          [ "$DRY_RUN" = "true" ] && args+=(--dry-run)
+          [ "$PICTURES" = "true" ] && args+=(--pictures)
+          node scripts/build-post-items.mjs "${args[@]}" | tee items.log
       - name: Summary
         if: always()
         run: |
-          { echo '```'; cat run.log 2>/dev/null || echo "(no output)"; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+          { echo '```'; cat run.log items.log 2>/dev/null || echo "(no output)"; echo '```'; } >> "$GITHUB_STEP_SUMMARY"

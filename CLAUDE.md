@@ -457,6 +457,17 @@ stream` (the relay, only while streaming).
   cards, a saved file loads back), and greps that none of these pages can
   spend a SoldComps request or send what somebody owns off their device.
 
+- `scripts/check-items.mjs` — Last Comp's sealed and Japanese pages: that they
+  say European averages rather than UK sold prices, which of them are for the
+  index, that nothing on them can cost a SoldComps request, and that every eBay
+  link is tagged.
+
+- `scripts/check-studio.mjs` — Last Comp's Studio: the browser's prices and
+  pictures are never believed, one kind of price per post, every grid fits,
+  captions dated and inside X's and Instagram's limits, addresses, every
+  Studio route asks for the password and an unset one lets nobody in, and the
+  page a post leads to says its eBay links are affiliate links.
+
 Every case in the first two is a real expansion code or a real sold-listing title. The
 false-positive cases matter more than the true ones: each is something a draft
 rule wrongly excluded, kept so a later "obvious" widening of a pattern fails
@@ -1451,12 +1462,47 @@ or with no snapshot, each says the figures aren't ready; none errors.
   pages ask for prices by card id and send no quantity, cost or target; the
   privacy page promises exactly that. A CSV import adds only confident matches
   and names the rest.
-- **Posts** (`posts.js`): three a day off a fixed week, at `/studio` (noindex)
-  with pictures from `/post/<date>/<kind>/<shape>` and captions, and at
-  `/posts.xml` for a scheduler, each item appearing at its UK time. No eBay
-  link on any (it would make the post an advert), no card art, always dated.
+- **Daily posts** (`posts.js`): three a day off a fixed week, under Studio →
+  Daily posts, with pictures from `/post/<date>/<kind>/<shape>` and captions,
+  and at `/posts.xml` for a scheduler, each item appearing at its UK time. No
+  eBay link on any (it would make the post an advert), no set logos, always
+  dated. **Card pictures ARE on posts, decided 2026-12-27**; the set share
+  image still has none.
 - **Emails or push with an eBay link need eBay Partner Network's written
   approval first.** Link to the card page instead.
+
+## Last Comp's Studio: posts made of cards, and where they lead (2026-12-27)
+
+`/studio` is where we make "top 15" picture posts: English cards, Japanese
+cards or sealed. It is ours, behind `STUDIO_PASSWORD` on `compfinder-public`
+(eight characters or more). **Unset means nobody gets in.** Migration 053.
+
+- **`post_items` is what a post can be made of**, one row a thing with a
+  Cardmarket price, filled by `scripts/build-post-items.mjs` straight after the
+  market build. `/sealed`, `/japanese` and `/item/<id>` read it too. An English
+  card's page is still `/card/<q>`, because that is the one with UK sales.
+- **One kind of price per post** (`BASES` in `lib/studio/post.js`): the guide,
+  eBay UK sold, PSA 10 sold, or typed with a source. A card with no price of
+  that kind blocks the save and is named. It never borrows another kind's.
+- **The browser sends ids, never facts.** `resolvePost()` reads names, pictures
+  and guide prices from our table; only a name edit, looked-up figures and
+  typed prices come from the page.
+- **One renderer** (`app/p/draw.js`) for the preview, the saved picture and the
+  unfurl. `layout()` picks whichever grid makes the pictures biggest. Pictures
+  come through `lib/studio/art.js`, which only fetches from the picture hosts
+  our table uses.
+- **The picture sends people to the site.** Every post has a typeable address
+  (`lastcomp.co.uk/p/gengar`) printed on it with a QR drawn locally. That page
+  is the same list, tappable, with today's prices, a card page behind each and
+  a "Find on eBay" link tagged `post-card-<code>-<number>`, so the EPN report
+  says which post earned. `/links` is the one for a bio. Both are noindex.
+- **An address never changes meaning.** "gengar" taken means "gengar-2"; only
+  "Save changes" on that post rewrites it.
+- **No affiliate link inside the Studio.** They would be ours to click.
+- **The tray** is "Add to a post" on card, item and post pages, kept on the
+  device and shown only once signed in.
+- UK sold and PSA 10 lookups go through `/api/price` one card at a time on a
+  press, and share its cache. Fifteen cold cards is fifteen of the month's 2,000.
 
 ## The copy on the shelf is only the same card if it is the same printing
 

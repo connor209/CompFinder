@@ -30,15 +30,15 @@ export function Wordmark({ href = "/", id }) {
  * `big` asks for the larger scan, for the one card a page is about. If that
  * one won't load it tries the small picture before giving up.
  */
-export function CardArt({ src, alt, className = "", big = false }) {
-  const large = big && src ? src.replace(/\/low\.webp$/i, "/high.webp") : src;
+export function CardArt({ src, alt, className = "", big = false, noun = " card" }) {
+  const large = big && src ? src.replace(/\/low\.webp$/i, "/high.webp").replace(/_400w\.jpg$/, "_in_1000x1000.jpg") : src;
   const [failed, setFailed] = useState(0);
   const url = failed === 0 ? large : failed === 1 && large !== src ? src : null;
   return (
     <span className={`art ${className}`}>
       {url ? (
         // eslint-disable-next-line @next/next/no-img-element
-        <img src={url} alt={alt ? `${alt} card` : ""} loading={big ? "eager" : "lazy"} decoding="async" onError={() => setFailed((n) => n + 1)} />
+        <img src={url} alt={alt ? `${alt}${noun}` : ""} loading={big ? "eager" : "lazy"} decoding="async" onError={() => setFailed((n) => n + 1)} />
       ) : (
         <svg viewBox="0 0 63 88" aria-hidden="true">
           <rect width="63" height="88" fill={INK} /><g transform="translate(7.5 20) scale(.75)"><Mark /></g>

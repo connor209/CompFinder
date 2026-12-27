@@ -49,3 +49,6 @@ create policy "Market cards are readable" on public.market_cards for select usin
 grant select on public.market_cards to anon, authenticated;
 
 notify pgrst, 'reload schema';
+
+-- Supabase no longer grants new tables to its own server key by default.
+grant select, insert, update, delete on public.market_snapshots, public.market_cards to service_role;

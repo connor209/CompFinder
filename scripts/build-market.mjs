@@ -12,44 +12,13 @@
 import { readFileSync } from "node:fs";
 import { buildMarket, windowDates, isBoardCard } from "../apps/public/lib/market/build.js";
 import { makeFacts } from "../apps/public/lib/market/facts.js";
+import { makeRest, pool, chunks } from "./lib/rest.mjs";
 
 const dry = process.argv.includes("--dry-run");
-const url = (process.env.NEXT_PUBLIC_SUPABASE_URL || "").replace(/\/+$/, "");
+const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
 const key = process.env.SUPABASE_SERVICE_ROLE_KEY;
 if (!url || !key) { console.error("NEXT_PUBLIC_SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY are required."); process.exit(1); }
-const HEAD = { apikey: key, Authorization: `Bearer ${key}`, "Content-Type": "application/json" };
-
-async function call(path, init = {}) {
-  let last;
-  for (let i = 0; i < 4; i++) {
-    try {
-      const res = await fetch(`${url}/rest/v1/${path}`, { ...init, headers: { ...HEAD, ...(init.headers || {}) }, signal: AbortSignal.timeout(30000) });
-      if (res.ok) return init.method === "POST" ? null : await res.json();
-      last = new Error(`HTTP ${res.status} ${(await res.text()).slice(0, 200)}`);
-      if (res.status < 500 && res.status !== 429) break;
-    } catch (err) { last = err; }
-    await new Promise((r) => setTimeout(r, 700 * (i + 1)));
-  }
-  throw last;
-}
-async function pool(items, size, work) {
-  const out = []; let next = 0;
-  await Promise.all(Array.from({ length: size }, async () => { while (next < items.length) { const i = next++; out[i] = await work(items[i]); } }));
-  return out;
-}
-const chunks = (xs, n) => Array.from({ length: Math.ceil(xs.length / n) }, (_, i) => xs.slice(i * n, i * n + n));
-
-/** Every row, by walking the key rather than an offset, so nothing is missed or repeated. */
-async function keyset(table, select, filter) {
-  const out = [];
-  let after = 0;
-  for (;;) {
-    const page = await call(`${table}?select=${select}&${filter}&cardmarket_id=gt.${after}&order=cardmarket_id.asc&limit=1000`);
-    if (!page.length) return out;
-    out.push(...page);
-    after = page[page.length - 1].cardmarket_id;
-  }
-}
+const { call, keyset, upsert } = makeRest(url, key);
 
 const priced = await keyset("cm_price_latest", "cardmarket_id,as_of,avg,low,trend,avg1,avg7,avg30", "game=eq.pokemon&id_category=eq.51&or=(avg7.gte.1,trend.gte.1,avg30.gte.1)");
 const asOf = priced.map((r) => r.as_of).sort().at(-1);
@@ -105,7 +74,6 @@ if (dry) { console.log("\nDry run: nothing written."); process.exit(0); }
 // A build that found almost nothing is a broken read, not a quiet market.
 // Yesterday's page beats an empty one.
 if (cards.length < 1000) { console.error(`Only ${cards.length} cards; refusing to replace the last snapshot.`); process.exit(1); }
-const upsert = (table, body, on) => call(`${table}?on_conflict=${on}`, { method: "POST", headers: { Prefer: "resolution=merge-duplicates,return=minimal" }, body: JSON.stringify(body) });
 await pool(chunks(cards, 500), 4, (c) => upsert("market_cards", c, "cardmarket_id"));
 await upsert("market_snapshots", [{ as_of: asOf, payload: snapshot }], "as_of");
 console.log(`\nSaved ${cards.length} cards and the ${asOf} snapshot.`);

@@ -164,15 +164,16 @@ eq("a move is the middle of each side", soldMove(sold([110, 1], [110, 2], [110, 
 /* -- 6. what these pages must never do ------------------------------------ */
 const walk = (d) => readdirSync(join(ROOT, d)).flatMap((n) => { const p = join(d, n); return statSync(join(ROOT, p)).isDirectory() ? walk(p) : p.endsWith(".js") ? [p] : []; });
 const PUBLIC = "apps/public/";
-const files = [...["app/market", "app/artist", "app/post", "app/studio", "app/wishlist", "app/collection", "app/posts.xml", "app/api/cards", "app/api/history", "app/api/worth", "lib/market"].flatMap((d) => walk(PUBLIC + d)), PUBLIC + "app/page.js", PUBLIC + "app/CardChart.js", PUBLIC + "app/Pct.js", PUBLIC + "app/KeepButtons.js", PUBLIC + "app/AddCard.js", PUBLIC + "lib/use-live.js", PUBLIC + "lib/collection.js"];
+const files = [...["app/market", "app/artist", "app/post", "app/wishlist", "app/collection", "app/posts.xml", "app/api/cards", "app/api/history", "app/api/worth", "lib/market"].flatMap((d) => walk(PUBLIC + d)), PUBLIC + "app/page.js", PUBLIC + "app/CardChart.js", PUBLIC + "app/Pct.js", PUBLIC + "app/KeepButtons.js", PUBLIC + "app/AddCard.js", PUBLIC + "lib/use-live.js", PUBLIC + "lib/collection.js"];
 for (const f of files) {
   const src = read(f);
   ok(`${f} can't spend a SoldComps request`, !/api\/price|fetchSoldComps|soldcomps\.js|SOLDCOMPS_API/.test(src));
   if (!/^\s*["']use client/.test(src) && f.includes("/app/")) ok(`${f} (server) doesn't read the device's lists`, !/lib\/collection/.test(src));
 }
 ok("what someone owns never leaves the device", !/method:\s*["']POST|sendBeacon/.test(files.map(read).join("\n")));
+// The Studio is ours, behind a password, and has a check of its own.
 ok("the studio isn't for the index", /index: false/.test(read(PUBLIC + "app/studio/page.js")));
-ok("no card art on a post", !/image/i.test(read(PUBLIC + "app/post/[date]/[kind]/[shape]/route.js").replace(/ImageResponse|image\/png|post image/g, "")));
+ok("card pictures on a post come through the one loader", /loadArt\(r\.image \|\| extra/.test(read(PUBLIC + "app/post/[date]/[kind]/[shape]/route.js")) && !/src=\{r\.image/.test(read(PUBLIC + "app/post/[date]/[kind]/[shape]/route.js")));
 ok("the front page carries no hand-typed price", !/£\d/.test(read(PUBLIC + "app/page.js").replace(/\/\/.*$/gm, "")));
 ok("the era facts stay on the server", !walk(PUBLIC + "app").some((f) => /^\s*["']use client/.test(read(f)) && /market\/(facts|build|read)/.test(read(f))));
 

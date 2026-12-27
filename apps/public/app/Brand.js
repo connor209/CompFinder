@@ -24,11 +24,11 @@ export function Mark({ width = 64, card = "#FFFFFF", ink = INK }) {
 }
 
 /** The name, for the PNG routes. The site's own is Wordmark in ui.js: same proportions, drawn with CSS. */
-export function Lockup({ size = 34 }) {
+export function Lockup({ size = 34, dark = false }) {
   return (
-    <div style={{ display: "flex", alignItems: "center", color: INK, fontSize: size, fontWeight: 900, letterSpacing: size * -0.03, lineHeight: 1, whiteSpace: "nowrap" }}>
+    <div style={{ display: "flex", alignItems: "center", color: dark ? "#FFFFFF" : INK, fontSize: size, fontWeight: 900, letterSpacing: size * -0.03, lineHeight: 1, whiteSpace: "nowrap" }}>
       <span style={{ display: "flex" }}>Last</span>
-      <span style={{ display: "flex", marginLeft: size * 0.14, padding: `${size * 0.13}px ${size * 0.3}px ${size * 0.17}px`, background: INK, color: "#FFFFFF" }}>Comp</span>
+      <span style={{ display: "flex", marginLeft: size * 0.14, padding: `${size * 0.13}px ${size * 0.3}px ${size * 0.17}px`, background: dark ? "#FFFFFF" : INK, color: dark ? INK : "#FFFFFF" }}>Comp</span>
     </div>
   );
 }

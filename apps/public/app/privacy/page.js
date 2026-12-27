@@ -24,7 +24,7 @@ export const metadata = {
   alternates: { canonical: "/privacy" }
 };
 
-const UPDATED = "26 December 2026";
+const UPDATED = "27 December 2026";
 
 export default function PrivacyPage() {
   return (
@@ -95,8 +95,8 @@ export default function PrivacyPage() {
           <li><b>SoldComps</b> is queried for eBay sold-listing data when a search isn&rsquo;t cached.</li>
           <li><b>Cloudflare</b> provides the Turnstile check, where one is shown.</li>
           <li>
-            <b>TCGdex</b> serves the card artwork straight to your browser, so those requests reach them with your IP
-            address, as any image on any website does. Typefaces are served from our own domain rather than a font CDN.
+            <b>TCGdex</b> and <b>TCGplayer</b> serve the pictures of cards and boxes straight to your browser, so those
+            requests reach them with your IP address, as any image on any website does. Typefaces are served from our own domain rather than a font CDN.
           </li>
         </ul>
 
@@ -108,7 +108,8 @@ export default function PrivacyPage() {
         </p>
         <p className="body">
           More importantly: <b>it never affects what this site tells you.</b> The price, the sold comps behind it and
-          the order listings appear in all come from real sold data and the same rules for every card. Nothing is
+          the order listings appear in all come from real sold data and the same rules for every card. Market, sealed and
+          Japanese prices are Cardmarket&rsquo;s averages, and those pages say so. Nothing is
           ranked, promoted or hidden because of what it might earn, and we have no influence over what a card sells
           for. Where a listing is hidden it is because it is too far below the market to plausibly be the same card —
           and the page says so, and says how many.

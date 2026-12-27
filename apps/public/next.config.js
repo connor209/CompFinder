@@ -20,7 +20,9 @@ const nextConfig = {
     "/card/**": ["./assets/**"],
     "/set/**": ["./assets/**"],
     "/sets/**": ["./assets/**"],
-    "/post/**": ["./assets/**"]
+    "/post/**": ["./assets/**"],
+    "/p/**": ["./assets/**"],
+    "/api/studio/**": ["./assets/**"]
   }
 };
 

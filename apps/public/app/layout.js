@@ -1,6 +1,7 @@
 import "./globals.css";
 import { Schibsted_Grotesk } from "next/font/google";
 import SiteNav from "./SiteNav";
+import PostTray from "./PostTray";
 import { SPLASH } from "@/lib/splash-frame";
 import { indexingAllowed } from "@/lib/indexing";
 
@@ -117,6 +118,7 @@ export default function RootLayout({ children }) {
         <script dangerouslySetInnerHTML={{ __html: SPLASH_DECIDER }} />
         <SiteNav />
         <div className="app">{children}</div>
+        <PostTray />
       </body>
     </html>
   );

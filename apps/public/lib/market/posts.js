@@ -7,8 +7,8 @@
  * buildPost(), so they cannot disagree.
  *
  * WHAT A POST NEVER HAS: an eBay link, so it isn't an advert and needs no
- * #Ad label; a prediction; a card's picture, whose artwork isn't ours to
- * publish as promotion; or a figure without its date.
+ * #Ad label; a prediction; a set's logo; or a figure without its date. Card
+ * pictures are on them by decision (27 Dec 2026).
  */
 import { LANES } from "./facts.js";
 import { longDate, money, pctText } from "./format.js";
@@ -31,7 +31,7 @@ const day = (date) => new Date(`${date}T12:00:00Z`);
 /** Whole weeks since a Monday, so artists and sets take turns week by week. */
 const weekNo = (date) => Math.floor((day(date).getTime() / 86400000 - 4) / 7);
 
-const rowOf = (r) => ({ name: r.name, sub: [r.number, r.set].filter(Boolean).join(" · "), left: r.wasPence != null && r.pct != null ? `${money(r.wasPence)} → ${money(r.pence)}` : money(r.pence), pct: r.pct });
+const rowOf = (r) => ({ id: r.id, name: r.name, image: r.image || null, sub: [r.number, r.set].filter(Boolean).join(" · "), left: r.wasPence != null && r.pct != null ? `${money(r.wasPence)} → ${money(r.pence)}` : money(r.pence), pct: r.pct });
 
 function lane(key, win, dir) {
   const l = LANES[key];
@@ -107,9 +107,12 @@ function captions(p) {
   while (n > 1 && [...x()].length > 280) n--;
   return {
     x: fit(x(), 280),
-    long: `${p.hook}.\n\n${lines.map((l, i) => `${i + 1}. ${l}`).join("\n")}\n\nEvery move is checked against the trend, the newest sales and what copies are listed for before it makes the list.\n\nPrices: ${basis}\nMore at lastcomp.co.uk\n\n#pokemontcg #pokemoncards #pokemoncommunity #tcguk #pokemoncollector`
+    long: `${p.hook}.\n\n${lines.map((l, i) => `${i + 1}. ${l}`).join("\n")}\n\nEvery move is checked against the trend, the newest sales and what copies are listed for before it makes the list.\n\nPrices: ${basis}\nMore at ${printedPath(p.path)} (link in bio)\n\n#pokemontcg #pokemoncards #pokemoncommunity #tcguk #pokemoncollector`
   };
 }
+
+/** The address printed on the picture. A filter's address isn't one anybody would type. */
+export const printedPath = (path) => `lastcomp.co.uk${/[?#]/.test(path || "") ? "/market" : path || ""}`;
 
 /** The day's three posts, with the slot each goes out in. */
 export function postsFor(s, date = s.asOf) {

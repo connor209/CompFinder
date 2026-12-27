@@ -1,6 +1,7 @@
 import { pricedCards, publishedSets } from "@/lib/card-page";
 import { siteUrl } from "@/lib/indexing";
 import { loadSnapshot } from "@/lib/market/read";
+import { loadItems } from "@/lib/market/items";
 
 /**
  * Only pages with something on them.
@@ -36,6 +37,11 @@ export default async function sitemap() {
       staticPages.push({ url: `${base}/market${path}`, lastModified: new Date(market.asOf), changeFrequency: "daily", priority: 0.9 });
     }
     for (const a of market.artists) staticPages.push({ url: `${base}/artist/${a.slug}`, lastModified: new Date(market.asOf), changeFrequency: "weekly", priority: 0.6 });
+  }
+
+  for (const [path, where] of [["/sealed", { kind: "sealed" }], ["/japanese", { kind: "card", lang: "ja" }]]) {
+    const newest = (await loadItems({ ...where, size: 1 }))?.rows[0];
+    if (newest) staticPages.push({ url: `${base}${path}`, lastModified: new Date(newest.asOf), changeFrequency: "daily", priority: 0.8 });
   }
 
   let queries = [];

@@ -99,7 +99,7 @@ export default async function Home() {
         <footer className="foot">
           {/* The only way to BROWSE: the search box asks you to know the card. */}
           <p className="body">
-            Just looking? <a className="link" href="/sets">See what each set is worth</a>, or keep a <Link className="link" href="/wishlist">wishlist</Link> with the price you&rsquo;d pay.
+            Just looking? <a className="link" href="/sets">See what each set is worth</a>, browse <Link className="link" href="/sealed">sealed boxes</Link> or <Link className="link" href="/japanese">Japanese cards</Link>, or keep a <Link className="link" href="/wishlist">wishlist</Link> with the price you&rsquo;d pay.
           </p>
           <p className="micro">
             Card prices come from real eBay UK sold listings, and market moves from Cardmarket&rsquo;s price guide. Card images from{" "}

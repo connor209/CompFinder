@@ -25,6 +25,14 @@
  */
 export const CHANGELOG = [
   {
+    date: "2026-12-27",
+    changes: [
+      "Sealed Pokémon now has its own section: booster boxes, Elite Trainer Boxes, tins and packs, with pictures and what they go for.",
+      "So do Japanese cards, listed under their English names. Prices for both are European averages, and every page says so. The UK sold prices are still for English cards only.",
+      "Seen one of our price lists on social media? The address on the picture brings you to the same list with today's prices on it."
+    ]
+  },
+  {
     date: "2026-12-26",
     changes: [
       "Last Comp has a new look: black and white, so the only colour on the page is the cards. The old site was dark, small and hard going; this one has bigger words, bigger buttons and plainer English.",

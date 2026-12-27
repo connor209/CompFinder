@@ -16,6 +16,7 @@ import { SOLD_WINDOWS, cardHref } from "@/lib/windows";
 import { VARIANTS, variantQueryTerms } from "@/lib/variants";
 import { CardArt, Crumb, SearchProgress, gbp } from "../../ui";
 import ShareButton from "../../ShareButton";
+import { TrayButton } from "../../PostTray";
 import KeepButtons from "../../KeepButtons";
 import GuidePanel from "./GuidePanel";
 import SalesChart from "./SalesChart";
@@ -237,6 +238,7 @@ function Answer({ query, card, d, set = null, siblings = [], pending, days, setD
             Affiliate link: we get a small cut if you buy. It never changes the price or which listing we show first.
           </p>
           <KeepButtons card={{ ...card, q: card.q || query }} />
+          <TrayButton id={card.id} className="btn ghost tray-one" />
         </div>
 
         <div className="cd-side">

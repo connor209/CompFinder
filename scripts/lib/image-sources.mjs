@@ -73,13 +73,14 @@ function http({ gapMs, headers, attempts = 4 }) {
 }
 
 /**
- * The only two places either API's host is written down. Everything else asks
+ * The only place any of these API hosts is written down. Everything else asks
  * a source; check-images.mjs greps to keep it that way, because a second
  * derivation of one of these URLs is a thing that quietly stops matching what
  * the backfill wrote.
  */
 export const TCGDEX_API = "https://api.tcgdex.net/v2/en";
 const POKEMONTCG_API = "https://api.pokemontcg.io/v2";
+const TCGCSV_API = "https://tcgcsv.com/tcgplayer";
 
 /**
  * tcgdex. No key, and a set endpoint that hands back every card WITH its image
@@ -138,6 +139,56 @@ export function pokemontcg(apiKey = process.env.POKEMONTCG_API_KEY) {
         out.push(...pokemontcgCards(data));
         if (data.length < PAGE) return out;
       }
+    }
+  };
+}
+
+/**
+ * tcgcsv.com: a free daily copy of TCGplayer's catalogue. The only source here
+ * with sealed products and Japanese cards in English, so it feeds post_items
+ * (build-post-items.mjs) rather than the card-art backfill.
+ *
+ * They ask for one read a day, a pause between calls and a User-Agent.
+ * `read` and `write` are an optional cache, for working on it locally.
+ */
+export const TCGCSV_LANGS = { en: 3, ja: 85 };
+export function tcgcsv({ read, write } = {}) {
+  const api = http({ gapMs: 150, headers: { "User-Agent": "nightly-price-build" } });
+  const get = async (name, path) => {
+    const kept = read?.(name);
+    if (kept) return kept.results || null;
+    const body = await api.get(`${TCGCSV_API}/${path}`);
+    if (!body?.results) return null;
+    write?.(name, body);
+    return body.results;
+  };
+  return {
+    name: "tcgcsv",
+    stats: api.stats,
+    /** [{ id, lang, name, code, released }] or null when it won't answer. */
+    async groups(lang) {
+      const cat = TCGCSV_LANGS[lang];
+      const list = await get(`groups_${cat}`, `${cat}/groups`);
+      return list && list.map((g) => ({
+        id: g.groupId, lang, name: g.name, code: g.abbreviation || "",
+        // A set with no known date is stamped with the time of the export.
+        released: /T00:00:00$/.test(g.publishedOn || "") ? g.publishedOn.slice(0, 10) : null
+      }));
+    },
+    /** [{ id, name, number, rarity, type, image, released, sealed }] or null. */
+    async products(group) {
+      const cat = TCGCSV_LANGS[group.lang];
+      const list = await get(`${cat}_${group.id}`, `${cat}/${group.id}/products`);
+      return list && list.map((p) => {
+        const facts = Object.fromEntries((p.extendedData || []).map((d) => [d.name, d.value]));
+        return {
+          id: p.productId, name: p.name, number: facts.Number || null, rarity: facts.Rarity || null, type: facts.CardType || null,
+          // imageCount 0 is their "image missing" placeholder.
+          image: p.imageCount === 0 ? null : String(p.imageUrl || "").replace(/_200w\.jpg$/, "_400w.jpg") || null,
+          released: p.presaleInfo?.releasedOn?.slice(0, 10) || null,
+          sealed: !facts.Number && !facts.Rarity && !facts.CardType
+        };
+      });
     }
   };
 }
@@ -221,4 +272,4 @@ export async function matchSet(sources, setName, rows) {
   return results;
 }
 
-export default { tcgdex, pokemontcg, readySources, matchSet };
+export default { tcgdex, pokemontcg, tcgcsv, readySources, matchSet };

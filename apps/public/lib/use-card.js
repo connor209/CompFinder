@@ -73,7 +73,7 @@ function challengeError() {
  * @param opts.interactive  may a challenge take over the screen? False for a
  *   call whose result only enriches a page that is already answering.
  */
-async function price(query, sold, windowDays, opts = {}) {
+export async function price(query, sold, windowDays, opts = {}) {
   const { round = 0, interactive = true } = opts;
   const res = await fetch("/api/price", {
     method: "POST",
