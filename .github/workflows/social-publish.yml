@@ -1,0 +1,42 @@
+# Posts what has been approved in Telegram to Instagram and Facebook, when it is
+# due. A post nobody approved never goes out. Run by hand, it also connects
+# Telegram and says which accounts it would post to.
+#
+# Secrets: TELEGRAM_BOT_TOKEN, TELEGRAM_CHAT_ID, META_PAGE_TOKEN. Without them it
+# does nothing and says which is missing. Needs migration 059.
+name: Post what's approved
+
+on:
+  schedule:
+    - cron: '7,17,27,37,47,57 6-21 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# Never two at once: that is what stops a post going out twice.
+concurrency:
+  group: social-publish
+  cancel-in-progress: false
+
+jobs:
+  post:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      NEXT_PUBLIC_SUPABASE_URL: ${{ secrets.NEXT_PUBLIC_SUPABASE_URL }}
+      SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+      AUDIT_TOKEN: ${{ secrets.AUDIT_TOKEN }}
+      TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+      TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+      META_PAGE_TOKEN: ${{ secrets.META_PAGE_TOKEN }}
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: '22'
+      - run: node scripts/publish-social.mjs ${{ github.event_name == 'workflow_dispatch' && '--connect' || '' }}
+      - if: failure()
+        env:
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: node scripts/tell-social.mjs "The posting job failed. Approved posts may not have gone out."
