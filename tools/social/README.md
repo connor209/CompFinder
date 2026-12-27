@@ -1,7 +1,7 @@
 # Daily posts
 
 Last Comp's five daily posts: picks the cards from the sales we keep, draws the
-pictures and writes the captions. The video file and the posting come next.
+pictures, makes the countdown video and writes the captions. Posting comes next.
 **Nothing is posted from here yet.**
 
 ```
@@ -21,6 +21,9 @@ no clock: UK sellers' counted sales only, the median of 30 days ending yesterday
 price. `render.mjs` holds anything with a gap in it, or words that won't fit,
 and says why. `daySet()` lists every picture and the shape of `day.json`.
 The logos are the design system's own SVGs: don't redraw them.
+
+`video.mjs` turns the drawn frames into a 27 second mp4 with ffmpeg, silent, and
+reads the file back before letting it go out. It adds no words of its own.
 
 Rules it keeps, and `check-socialday.mjs` pins:
 

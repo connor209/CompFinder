@@ -500,7 +500,8 @@ stream` (the relay, only while streaming).
 - `scripts/check-social.mjs` — the daily posts (`tools/social`): a post with any
   figure, name or picture missing is held rather than drawn, a price always has
   its pence, the black bar is the last counted sale, a sale we left
-  out is never drawn, and no counted sales means the post is held.
+  out is never drawn, no counted sales means the post is held, and the video
+  runs 20 to 30 seconds and is read back before it goes out.
 
 - `scripts/check-socialday.mjs` — which cards the daily posts pick and when they
   refuse: UK sales only, a Top 5 held when a card that could rank has no price
