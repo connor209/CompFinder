@@ -11,7 +11,7 @@
 import { readFileSync } from "node:fs";
 import {
   sealedType, sealedLang, setFromSealed, sealedName, guidePrice, sealedMove, cardType, variantOf, cardBase,
-  indexProducts, matchProduct, matchGroup, matchSealed, spellOut, setKey
+  indexProducts, matchProduct, matchGroup, matchSealed, spellOut, setKey, numberOf, arrangeGroups, findProduct
 } from "./lib/post-items.mjs";
 import { SEALED_TYPES, CARD_TYPES } from "../apps/public/lib/market/items.js";
 
@@ -45,6 +45,48 @@ for (const [name, category, want] of [
   eq(`type of ${name}`, got, want);
   if (got && !SEALED_TYPES[got]) eq(`${got} is a type the Studio knows`, false, true);
 }
+
+/* -- cards both sides file differently ---------------------------------------- */
+for (const [n, code, key] of [["FST 157", "FST", "157"], ["BS 4", "BS", "4"], ["119a", null, "119a"], ["055a/111", null, "55a"], ["001P", null, "1p"], ["XM-28", null, "!"], ["?/28", null, "?"], ["A-28", null, "a"], ["TG05/TG30", null, "tg5"], ["007/048", null, "7"]])
+  eq(`number ${n}`, numberOf(n), { code, key });
+{
+  const group = (id, lang, name, code, cards) => { const products = cards.map(([n, number, image = `${id}-${number}`], i) => ({ id: `${id}-${i}`, name: n, number, image, sealed: false })); return { id, lang, name, code, released: null, products, index: indexProducts(products) }; };
+  const groups = arrangeGroups([
+    group("fst", "en", "SWSH08: Fusion Strike", "FST", [["Gengar VMAX - 157/264", "157/264"]]),
+    group("evs", "en", "SWSH07: Evolving Skies", "EVS", [["Umbreon VMAX - 095/203", "095/203"]]),
+    group("pp", "en", "Prize Pack Series Cards", "", [["Gengar VMAX - 157/264", "157/264"], ["Umbreon VMAX - 095/203", "095/203"], ["Nest Ball - 181/198", "181/198"], ["Nest Ball - 181/198 (Cosmos Holo)", "181/198"]]),
+    group("wc", "en", "World Championship Decks", "", [["Tropical Beach - 2013 (Ian Whiton)", "BW50"], ["Tropical Beach - 2013 (Clement Lamberton)", "BW50"], ["Mew EX - 2014 (Haruto Kobayashi)", "46/124"]]),
+    group("sh", "en", "Shining Fates", "SHF", [["Yanma", "001/072"]]),
+    group("sv", "en", "Shining Fates: Shiny Vault", "SHFSV", [["Charizard VMAX", "SV107/SV122"], ["Suicune", "SV022/SV122"], ["Yamper", "SV039/SV122"]]),
+    group("alt", "en", "Alternate Art Promos", "PR", [["Cynthia - 119a/156", "119a/156"]]),
+    group("gb", "ja", "Gift Box Mew - Lucario (Pokemon Star)", "", [["Pikachu Star", "001/002"], ["Mewtwo Star", "002/002"]]),
+    group("gm", "ja", "Gift Box Mew - Lucario (Mew Quarter Deck)", "", [["Electrike", "001/015"]]),
+    group("br", "ja", "XY7: Bandit Ring", "", [["Mega Rayquaza EX", "095/081"], ["Rayquaza EX", "061/081"]])
+  ]);
+  const find = (lang, name, cards, number, cardName) => {
+    const set = { lang, name, cards: cards.map(([n, c]) => ({ name: n, number: c })) };
+    set.match = matchGroup(set, groups);
+    return findProduct({ number, name: cardName }, set, groups).product?.image || null;
+  };
+  const pps = [["Gengar VMAX", "FST 157"], ["Umbreon VMAX", "EVS 095"]];
+  eq("a Prize Pack card is the stamped one, not the set's own", find("en", "Play! Pokémon Prize Pack Series Two", pps, "FST 157", "Gengar VMAX"), "pp-157/264");
+  eq("the set in front of the number has to agree", find("en", "Play! Pokémon Prize Pack Series Two", pps, "EVS 157", "Gengar VMAX"), null);
+  eq("a plain Nest Ball isn't the cosmos one", find("en", "Play! Pokémon Prize Pack Series Two", [["Nest Ball", "SVI 181"]], "SVI 181", "Nest Ball"), "pp-181/198");
+  eq("a World Championship card, whoever's deck", find("en", "WCD 2013", [["Tropical Beach", "BW 50"]], "BW 50", "Tropical Beach"), "wc-BW50");
+  eq("but never another year's", find("en", "WCD 2013", [["Tropical Beach", "BW 50"]], "DRX 046", "Mew EX"), null);
+  const shf = [["Yanma", "001"], ["Charizard VMAX", "SV107"], ["Suicune", "SV22"], ["Yamper", "SV39"]];
+  eq("a vault bigger than its set doesn't hide the set", find("en", "Shining Fates", shf, "SV107", "Charizard VMAX"), "sv-SV107/SV122");
+  eq("119a is the alternate art", find("en", "Ultra Prism", [["Cynthia", "119a"]], "119a", "Cynthia"), "alt-119a/156");
+  eq("and 119 isn't", find("en", "Ultra Prism", [["Cynthia", "119"]], "119", "Cynthia"), null);
+  const gb = [["Pikachu ☆", "001P"], ["Mewtwo ☆", "002P"], ["Electrike", "001M"]];
+  eq("a box they file as five sets", find("ja", "Gift Box Mew • Lucario", gb, "001P", "Pikachu ☆"), "gb-001/002");
+  eq("with each deck's numbers its own", find("ja", "Gift Box Mew • Lucario", gb, "001M", "Electrike"), "gm-001/015");
+  const br = [["MRayquaza EX", "095"], ["Rayquaza EX", "061"]];
+  eq("MRayquaza is Mega Rayquaza", find("ja", "Bandit Ring", br, "095", "MRayquaza EX"), "br-095/081");
+  eq("and Rayquaza isn't", find("ja", "Bandit Ring", br, "095", "Rayquaza EX"), null);
+}
+eq("Mr. Mime isn't a Mega", cardBase("Mr. Mime"), "Mr. Mime");
+eq("nor is Mewtwo", cardBase("Mewtwo EX"), "Mewtwo EX");
 
 /* -- which language ---------------------------------------------------------- */
 for (const [name, want] of [

@@ -155,9 +155,21 @@ export function variantOf(name) {
 }
 
 /** "Pikachu ex - 025/165 (Full Art)" → "Pikachu ex". */
-export const cardBase = (name) => String(name || "").replace(/\s*\[[^\]]{2,}\]/g, "").replace(/(\s*\([^)]*\))+\s*$/, "")
-  .replace(/\s+-\s+[A-Za-z-]*\d+[a-z]?(?:\/[\w-]+)?\s*$/, "").replace(/(\s*\([^)]*\))+\s*$/, "").replace(/\s+[A-Z]*\d+\/\d+\s*$/, "").trim();
-const agree = (a, b) => nameAgrees(cardBase(a), cardBase(b)) || nameKey(cardBase(a).replace(/é/g, "e")) === nameKey(cardBase(b).replace(/é/g, "e"));
+export const cardBase = (name) => String(name || "").replace(/^M ?(?=[A-Z][a-z])/, "Mega ").replace(/\s*\[[^\]]{2,}\]/g, "").replace(/(\s*\([^)]*\))+\s*$/, "")
+  .replace(/\s+-\s*[A-Za-z-]*\d+[a-z]?(?:\/[\w-]+)?\s*$/, "").replace(/(\s*\([^)]*\))+\s*$/, "").replace(/\s+[A-Z]*\d+\/\d+\s*$/, "").trim();
+/**
+ * A collector number as both sides write it. Cardmarket puts the set in front
+ * where a product mixes sets ("FST 157" in a Prize Pack), pads "119a", and
+ * numbers the 28 Unown "A-28".
+ */
+export function numberOf(n) {
+  const s = String(n || "").trim(), m = /^([A-Z][A-Z0-9]{1,5}) (?=\S*\d)(.+)$/.exec(s);
+  const unown = /^([A-Z]|XM|QM)[-/]28$/.exec(s) || /^([A-Z!?])\/28$/.exec(s);
+  if (unown) return { code: null, key: { XM: "!", QM: "?" }[unown[1]] || unown[1].toLowerCase() };
+  return { code: m ? m[1] : null, key: numKey((m ? m[2] : s).split("/")[0]).replace(/^0+(?=\d+[a-z]$)/, "") };
+}
+const agree = (a, b) => sameName(a, b) || (/ - /.test(a) && sameName(a.split(" - ")[0], b));
+const sameName = (a, b) => nameAgrees(cardBase(a), cardBase(b)) || nameKey(cardBase(a).replace(/é/g, "e")) === nameKey(cardBase(b).replace(/é/g, "e"));
 
 /** A set's products by number, for matchProduct(). */
 export function indexProducts(products) {
@@ -165,7 +177,7 @@ export function indexProducts(products) {
   const put = (m, k, p) => { if (k) (m.get(k) || m.set(k, []).get(k)).push(p); };
   for (const p of products || []) {
     if (p.sealed || /^code card/i.test(p.name)) continue;
-    const key = numKey(String(p.number || "").split("/")[0]);
+    const { key } = numberOf(p.number);
     put(by, key, p);
     put(digits, key.replace(/^[a-z]+/, ""), p);
     put(names, nameKey(cardBase(p.name)), p);
@@ -179,7 +191,7 @@ export function indexProducts(products) {
  * name has to be the only one of its kind in the set.
  */
 export function matchProduct(card, index) {
-  const key = numKey(String(card.number || "").split("/")[0]);
+  const { key, code } = numberOf(card.number);
   let found;
   if (key) {
     found = index.by.get(key);
@@ -190,11 +202,16 @@ export function matchProduct(card, index) {
     }
   } else found = index.names.get(nameKey(cardBase(card.name)));
   if (!found?.length) return { product: null, why: "not in their set" };
+  // Where the number names its set, that set's card count has to be on theirs too.
+  const total = code && index.totals?.get(code);
+  if (total) found = found.filter((p) => !/\/\d+$/.test(p.number || "") || total.has(p.number.split("/")[1]));
+  if (!found.length) return { product: null, why: "that number in another set" };
   const same = found.filter((p) => agree(card.name, p.name));
   if (!same.length) return { product: null, why: "name clash", theirs: found[0].name };
   const v = variantOf(card.name);
   const fits = same.filter((p) => variantOf(p.name) === v);
-  if (fits.length === 1) return { product: fits[0], why: null };
+  // One World Championship card is in several players' decks, and any of them is it.
+  if (fits.length === 1 || (fits.length && index.any)) return { product: fits[0], why: null };
   return { product: null, why: fits.length ? "several at that number" : "a different printing", type: same[0].type, theirs: same[0].name };
 }
 
@@ -210,6 +227,9 @@ const SET_ALIAS = new Map(Object.entries({
   "bw black star promos": "black and white promos", "dp black star promos": "diamond and pearl promos",
   "hgss black star promos": "hgss promos", "nintendo black star promos": "nintendo promos", "wizards black star promos": "wotc promo",
   "mep black star promos": "mega evolution promo", "me black star promos": "mega evolution promo",
+  "best of game cards promos": "best of promos", "pikachu world collection": "pikachu world collection promos", "professor program": "professor program promos",
+  "poke card creator pack": "kids wb promos", "southeast asia promos": "southeast asia exclusives",
+  "pokemon card web": "pokemon web", "pokemon card vs": "pokemon vs", "play promos": "play promotional cards",
   "expansion pack 20th anniversary": "20th anniversary", "the glory of team rocket": "glory of team rocket"
 }));
 
@@ -218,6 +238,8 @@ export function setKey(name) {
   let t = String(name || "").replace(/^(?:SV|SWSH|SM|XY|ME|BW|M|S|DP|Pt|PtM|HS|L|CP|sm|m|s)[\w+-]*\s*(?::| - )\s*/, "")
     .replace(/^(?:High Class Pack|Expansion Pack):\s*/i, "").replace(/\s*\(Japanese\)$/i, "").replace(/\s+JP$/, "");
   t = words(t).replace(/^ex (?=\w)/, "").replace(/ (?:enhanced expansion pack|expansion pack)$/, "");
+  if (/^play pokemon prize pack series /.test(t)) return "prize pack series cards";
+  if (/^pokemon trading card game classic /.test(t)) return "trading card game classic";
   return SET_ALIAS.get(t) || t;
 }
 const codeOf = (g) => words(/^([A-Za-z][\w+-]*):/.exec(g.name)?.[1] || g.code).replace(/ /g, "");
@@ -236,7 +258,7 @@ export const SUBSET = /[:\s]+(?:Trainer Gallery|Galarian Gallery|Shiny Vault|Cla
  */
 export function matchGroup(exp, groups) {
   const key = setKey(exp.name), code = words(exp.code).replace(/ /g, "");
-  const cards = (exp.cards || []).slice(0, 400).map((c) => ({ name: c.name, num: numKey(String(c.number || "").split("/")[0]), key: nameKey(cardBase(c.name)) }));
+  const cards = (exp.cards || []).slice(0, 400).map((c) => ({ name: c.name, num: numberOf(c.number).key, key: nameKey(cardBase(c.name)) }));
   const distinct = new Set(cards.map((c) => c.key)).size;
   const best = [];
   for (const g of groups) {
@@ -248,11 +270,14 @@ export function matchGroup(exp, groups) {
     // The cheap test first: this runs for every pair of sets there is.
     const known = cards.filter((c) => g.index.names.has(c.key)).length / cards.length;
     if (!named && !coded && known < 0.6) continue;
-    const hit = cards.filter((c) => {
-      if (!c.num) return g.index.names.has(c.key);
-      const at = g.index.by.get(c.num) || (/^\d/.test(c.num) && g.index.digits.get(c.num)) || [];
+    const has = (c, x) => {
+      if (!c.num) return x.index.names.has(c.key);
+      const at = x.index.by.get(c.num) || (/^\d/.test(c.num) && x.index.digits.get(c.num)) || [];
       return at.some((p) => agree(c.name, p.name));
-    }).length;
+    };
+    // With the sets split off it: Shining Fates is 73 cards, and its vault 122.
+    const family = named ? [g, ...subsetsOf(g, groups).filter((x) => x.index)] : [g];
+    const hit = cards.filter((c) => family.some((x) => has(c, x))).length;
     const share = hit / cards.length;
     const back = Math.min(1, distinct / Math.max(1, g.index.names.size));
     if (named || coded ? share >= 0.5 : cards.length >= 8 && share >= 0.85 && back >= 0.6) best.push({ g, score: share * Math.sqrt(back) + (named ? 0.5 : 0) + (coded ? 0.3 : 0) });
@@ -266,8 +291,58 @@ export function matchGroup(exp, groups) {
   }
   if (!best.length || (best[1] && best[1].g !== best[0].g && Math.abs(best[0].score - best[1].score) < 0.001)) return null;
   const group = best[0].g;
-  const subsets = groups.filter((g) => g.lang === group.lang && g !== group && SUBSET.test(g.name) && setKey(g.name.replace(SUBSET, "")) === setKey(group.name));
-  return { group, all: [group, ...subsets] };
+  return { group, all: [group, ...subsetsOf(group, groups)] };
+}
+const subsetsOf = (group, groups) => groups.filter((g) => g.lang === group.lang && g !== group && SUBSET.test(g.name) && setKey(g.name.replace(SUBSET, "")) === setKey(group.name));
+
+/**
+ * Where TCGplayer cuts up what Cardmarket keeps whole, and the other way
+ * round. `as` writes their number the way ours does.
+ */
+const MERGED = [
+  ["Gift Box Mew • Lucario", [[/^Gift Box Mew - Lucario \(Pokemon Star\)/, "P"], [/^Gift Box Mew - Lucario \(Mew /, "M"], [/^Gift Box Mew - Lucario \(Mightyena /, "M"], [/^Gift Box Mew - Lucario \(Mightyena /, "Y"],
+    [/^Gift Box Mew - Lucario \(Crawdaunt /, "C"], [/^Gift Box Mew - Lucario \(Lucario /, "L"]], (n, l) => n + l],
+  ["Gift Box Emerald", [[/^Emerald Gift Box \(Rayquaza\)/, "R"], [/^Emerald Gift Box \(Deoxys\)/, "D"]], (n, l) => l + n],
+  ["Quick Construction Packs", [["Fighting", "F"], ["Fire", "R"], ["Grass", "G"], ["Lightning", "L"], ["Psychic", "P"], ["Water", "W"]].map(([t, l]) => [new RegExp(`^${t} Quick Construction`), l]), (n, l) => l + n],
+  ["Expansion Sheet", [[/^Vending Machine cards Series/, ""]], (n) => n]
+];
+export function arrangeGroups(groups) {
+  const out = [...groups];
+  const add = (from, name, products, more = {}) => out.push({ ...from, id: `${from.id}:${name}`, name, code: "", released: more.released ?? from.released, products: [], index: { ...indexProducts(products), ...more.index } });
+  for (const [name, parts, as] of MERGED) {
+    const found = parts.flatMap(([re, letter]) => groups.filter((g) => g.lang === "ja" && g.index && re.test(g.name)).map((g) => ({ g, letter })));
+    if (found.length) add(found[0].g, name, found.flatMap(({ g, letter }) => g.products.filter((p) => !p.sealed || !letter).map((p) => ({ ...p, sealed: false, number: p.number ? as(p.number.split("/")[0], letter) : null }))));
+  }
+  const worlds = groups.find((g) => g.lang === "en" && g.index && g.name === "World Championship Decks");
+  for (const [year, products] of Map.groupBy(worlds?.products || [], (p) => / - ((?:19|20)\d\d) \(/.exec(p.name)?.[1])) {
+    if (year) add(worlds, `WCD ${year}`, products.map((p) => ({ ...p, name: p.name.replace(/ - (?:19|20)\d\d \([^)]*\)/, "") })), { released: `${year}-08-01`, index: { any: true } });
+  }
+  // How many cards each English set says it has, by the code on the card.
+  const totals = new Map();
+  for (const g of groups) if (g.lang === "en" && g.index && g.code) {
+    const n = Map.groupBy(g.products.filter((p) => /\/\d+$/.test(p.number || "")), (p) => p.number.split("/")[1]);
+    if (n.size) totals.set(g.code, new Set([...totals.get(g.code) || [], ...n.keys()]));
+  }
+  for (const g of out) if (g.index) g.index.totals = totals;
+  return out;
+}
+
+/** A card's picture, through every set of theirs that could hold it. */
+export function findProduct(card, set, groups = []) {
+  const all = [...set?.match?.all || []];
+  // "119a" is a printing they file on its own.
+  if (/\d[a-c]$/.test(card.number || "") && set?.lang === "en") all.push(...groups.filter((g) => g.lang === "en" && g.name === "Alternate Art Promos"));
+  if (!all.length) return { product: null, why: "no set" };
+  // Celebrations' metal cards share a name and number with the card ones.
+  if (numberOf(card.number).code && /^Celebrations$/.test(set.name) && set.cards.filter((c) => c.number === card.number && c.name === card.name).length > 1) return { product: null, why: "two of ours at that number" };
+  let last;
+  for (const g of all) {
+    if (!g.index) continue;
+    const m = matchProduct(card, g.index);
+    if (m.product) return { ...m, group: g };
+    if (!last || last.why === "not in their set") last = m;
+  }
+  return last || { product: null, why: "set unread" };
 }
 
 // ---------------------------------------------------------------------------
@@ -340,4 +415,4 @@ export function withSex(name, raw) {
   return !sex || /[♂♀]/.test(name) ? name : name.replace(/\bNidoran\b/i, `$&${sex[2] || (/m/i.test(sex[1]) ? "♂" : "♀")}`);
 }
 
-export default { sealedType, sealedLang, setFromSealed, sealedName, guidePrice, cardType, variantOf, matchProduct, indexProducts, matchGroup, matchSealed, spellOut, withSex };
+export default { sealedType, sealedLang, setFromSealed, sealedName, guidePrice, cardType, variantOf, matchProduct, indexProducts, matchGroup, matchSealed, arrangeGroups, findProduct, numberOf, spellOut, withSex };

@@ -121,9 +121,25 @@ const CASES = [
   ["SVP", "SV Black Star Promos", "English"],
   ["XYPR", "XY Black Star Promos", "English"],
   ["NP", "Nintendo Black Star Promos", "English"],
-  ["PLAY", "PLAY Promos", "English"],
   ["BEST", "Best of Game Cards Promos", "English"],
-  ["PPS3", "Play! Pokémon Prize Pack Series Three", "English"]
+  ["PPS3", "Play! Pokémon Prize Pack Series Three", "English"],
+
+  // Japan-only sets with nothing in the code to say so. PLAY was asserted
+  // English here until its cards were matched, all 30, to the Players Club's.
+  ["PLAY", "PLAY Promos", "Japanese"],
+  ["WEB", "Pokémon Card web", "Japanese"],
+  ["VS", "Pokémon Card VS", "Japanese"],
+  ["BXY", "The Best of XY", "Japanese"],
+  ["CLL", "Pokémon Card Game Classic: Charizard & Ho-Oh ex Deck", "Japanese"],
+  ["CLC", "Pokémon Trading Card Game Classic: Charizard & Ho-Oh ex Deck", "English"],
+  ["PWC", "Pikachu World Collection", "English"],
+  ["PCCP", "Poké Card Creator Pack", "English"],
+  ["CSMPC", "Battle Party Set", "Chinese"],
+  ["CS0L", "Quicksand Card Display Pendant Gift Box", "Chinese"],
+  ["CSVM2", "Master Strategy Deck Building Sets Vol. 2", "Chinese"],
+  ["CES", "Celestial Storm", "English"],
+  ["MCD19F", "McDonald's Collection 2019 FR", "French"],
+  ["MCD19", "McDonald's Collection 2019", "English"]
 ];
 
 let failed = 0;

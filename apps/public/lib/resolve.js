@@ -62,6 +62,12 @@ import { stripAsk } from "./grade-ask.js";
  */
 const JP_LEGACY_CODE = /^(PCG|ADV|EC|DP|BW|XY|SM|CP|L|N|G)\d/;
 const JP_LEGACY_EXACT = new Set(["LL", "WCP", "EXP", "EXS"]);
+// Japan-only sets whose code gives nothing away. Each was matched card for card
+// against TCGplayer's Japanese catalogue on 2026-12-27, and against no English
+// set: decks and gift sets, film and Players Club promos, and VS and web.
+const JP_SETS = new Set(`PLAY VS WEB MCDP BXY GBML TLVS MPS PPF PPB IFDS EBB IPS IPB IPNT IPNC WAK MCRP MAL 11M MSD MSM MCVS
+  MMBP MMBS CLL CLK CLF PBG ERB S2A MG MED ALP AGF LED HSZ HSP HSPL HSBW HXY MDB K+K KLD GHD DHD GBR SZD BKR BKW BKB BKZ
+  BK BTV BGS DRS PPD X30 Y30`.split(/\s+/));
 // Japanese promos are named "<era>-P": XY-P, S-P, SM-P, SV-P, PCG-P. The
 // English promo codes never take that shape — they are SWSH, SVP, XYPR, SMP,
 // NP, PLAY, BEST — so the trailing "-P" is unambiguous. Caught a Japanese
@@ -77,10 +83,13 @@ export function languageOf(row) {
   // Chinese first: their codes contain a lowercase letter too (CS4aC), so
   // testing for lowercase before this would label them Japanese.
   if (/\d/.test(code) && /C$/.test(code)) return "Chinese";
+  // China's gift boxes: CSMPC, CSZC, CS0L, CSVM2. No English set starts CS.
+  if (/^CS(?:[A-Z]*C$|[A-Z]*\d)/.test(code)) return "Chinese";
+  if (/\d{4} FR$/.test(row.expansion || "")) return "French";
   if (/[a-z]/.test(code)) return "Japanese";
   if (ASIAN_CODE.test(code)) return "Asian";
   if (JP_PROMO_CODE.test(code)) return "Japanese";
-  if (JP_LEGACY_CODE.test(code) || JP_LEGACY_EXACT.has(code)) return "Japanese";
+  if (JP_LEGACY_CODE.test(code) || JP_LEGACY_EXACT.has(code) || JP_SETS.has(code)) return "Japanese";
   return "English";
 }
 

@@ -28,7 +28,7 @@ import { euroRate } from "./lib/euro-rate.mjs";
 import { tcgcsv } from "./lib/image-sources.mjs";
 import {
   SEALED_CATEGORIES, sealedType, sealedLang, setFromSealed, sealedName, guidePrice, sealedMove, cardType, cardBase,
-  indexProducts, matchProduct, matchGroup, matchSealed, spellOut, withSex, SUBSET
+  indexProducts, matchGroup, matchSealed, arrangeGroups, findProduct, spellOut, withSex, SUBSET
 } from "./lib/post-items.mjs";
 import { nameKey } from "./lib/card-images.mjs";
 
@@ -78,7 +78,7 @@ console.log(`${stored.size} items saved already · pictures and set facts: ${pic
 // -- prices -----------------------------------------------------------------
 const COLS = "cardmarket_id,as_of,id_category,avg,low,trend,avg1,avg7,avg30";
 const over = (n) => `or=(avg7.gte.${n},trend.gte.${n},avg30.gte.${n})`;
-const market = await keyset("market_cards", "*");
+let market = await keyset("market_cards", "*");
 const singles = await keyset("cm_price_latest", COLS, `game=eq.pokemon&id_category=eq.51&${over(MIN_JAPANESE)}`);
 const sealed = await keyset("cm_price_latest", COLS, `game=eq.pokemon&id_category=in.(${Object.keys(SEALED_CATEGORIES)})&${over(MIN_SEALED)}`);
 const asOf = singles.map((r) => r.as_of).sort().at(-1);
@@ -96,11 +96,13 @@ const round = (v) => (v == null ? null : Math.round(v * 1e4) / 1e4);
 
 // -- sources ----------------------------------------------------------------
 const lists = { non: await productList("products_nonsingles_6"), sing: pictures ? await productList("products_singles_6") : null };
-const english = new Map(market.map((r) => [r.cardmarket_id, r]));
-const catalogue = (await pool(chunks([...new Set([...(lists.sing || []).map((p) => p.idProduct), ...latest.keys()])], 200), 6, (ids) =>
+const catalogue = (await pool(chunks([...new Set([...(lists.sing || []).map((p) => p.idProduct), ...latest.keys(), ...market.map((r) => r.cardmarket_id)])], 200), 6, (ids) =>
   call(`card_catalog?select=cardmarket_id,name,collector_number,rarity,expansion,expansion_code,game,category,image_small&cardmarket_id=in.(${ids})`)
 )).flat().filter((r) => (r.game || "pokemon") === "pokemon");
 const cat = new Map(catalogue.map((r) => [r.cardmarket_id, r]));
+// What we call English can change between that build and this one.
+market = market.filter((m) => !cat.has(m.cardmarket_id) || cardFromRow(cat.get(m.cardmarket_id)).language === "English");
+const english = new Map(market.map((r) => [r.cardmarket_id, r]));
 console.log(`${latest.size} prices as of ${asOf} · ${cat.size} catalogue rows · ${market.length} English cards`);
 
 const tcg = tcgcsv({ read: kept, write: keep });
@@ -130,7 +132,8 @@ for (const r of catalogue) {
   if (!setCards.has(k)) setCards.set(k, { lang, name: r.expansion, code: r.expansion_code, cards: [] });
   setCards.get(k).cards.push({ number: r.collector_number, name: r.name });
 }
-for (const s of setCards.values()) s.match = groups.length ? matchGroup(s, groups) : null;
+const arranged = arrangeGroups(groups);
+for (const s of setCards.values()) s.match = groups.length ? matchGroup(s, arranged) : null;
 
 // What a Cardmarket expansion id is: by its singles in the catalogue, else by
 // what its sealed products are called.
@@ -208,21 +211,9 @@ for (const g of groups) for (const p of g.products) {
   typeByName.set(k, had && had !== t ? "mixed" : t);
 }
 const typeOf = (name) => { const t = typeByName.get(nameKey(cardBase(name))); return t && t !== "mixed" ? t : null; };
-function findProduct(card, set) {
-  if (!set?.match) return { product: null, why: "no set" };
-  let last;
-  for (const g of set.match.all) {
-    if (!g.index) continue;
-    const m = matchProduct(card, g.index);
-    if (m.product) return { ...m, group: g };
-    if (!last || last.why === "not in their set") last = m;
-  }
-  return last || { product: null, why: "set unread" };
-}
-
 for (const m of market) {
   const r = cat.get(m.cardmarket_id);
-  const f = r ? findProduct({ number: r.collector_number, name: r.name }, setCards.get(`en|${r.expansion}`)) : { why: "not in the catalogue" };
+  const f = r ? findProduct({ number: r.collector_number, name: r.name }, setCards.get(`en|${r.expansion}`), arranged) : { why: "not in the catalogue" };
   if (pictures && !m.image) count(`English, no art of its own: ${f.product?.image ? "found" : f.why || "no picture"}`);
   const { cardmarket_id: id, ...rest } = m;
   items.push({
@@ -233,7 +224,8 @@ for (const m of market) {
 
 const NOT_A_SINGLE = /\b(booster|elite trainer|theme deck|tin|bundle|blister|code card|online code|jumbo|oversized|playmat|sleeves)\b/i;
 const japanese = catalogue.filter((r) => latest.has(r.cardmarket_id) && !english.has(r.cardmarket_id) && cardFromRow(r).language === "Japanese"
-  && (r.category || "card") === "card" && !NOT_A_SINGLE.test(r.name) && r.expansion);
+  // "Prismatic Evolutions: Additionals" is the English set's pattern holos, under a code that looks Japanese.
+  && !/: Additionals$/.test(r.expansion || "") && (r.category || "card") === "card" && !NOT_A_SINGLE.test(r.name) && r.expansion);
 const boxes = lists.non
   ? lists.non.filter((p) => latest.has(p.idProduct)).map((p) => ({ ...p, type: sealedType(p.name, p.idCategory) })).filter((p) => p.type)
   : [...stored.values()].filter((r) => r.kind === "sealed" && latest.has(Number(r.id))).map((r) => ({ idProduct: Number(r.id), name: r.name, type: r.sealed_type }));

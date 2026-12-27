@@ -1251,6 +1251,15 @@ On the 455 published cards: **423 with tcgdex alone, 438 with both.** The 17
 still without art are World Championship decks, Play! Prize Pack reprints and a
 few one-off promos, which neither index holds.
 
+**Finding what has no picture** (2026-12-27): Actions → Backfill card images →
+tick `report`, or `scripts/missing-images.mjs`. It lists every priced card with
+none, dearest first and by set, with a spreadsheet, and writes nothing. The
+first one found that half were matching faults, not missing art: about 50
+Japan-only sets read as English (`JP_SETS` in `resolve.js`), "MRayquaza" against
+"Mega Rayquaza", "FST 157" in a Prize Pack, and sets TCGplayer cuts up or lumps
+together (`arrangeGroups()` in `scripts/lib/post-items.mjs`). Read that list
+before adding a source, and look at a sheet of the pictures before saving them.
+
 **An auction is labelled, and never the button** (2026-12-27). Its price is the
 bid so far. `/api/price` marks one from SoldComps' `buyingFormat`, and
 `cheapest` in `use-card.js` is the cheapest listing you can buy outright.
