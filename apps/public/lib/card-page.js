@@ -36,8 +36,8 @@ import PUBLISHED from "./published-cards.js";
  *
  * Far longer than /api/price's 24h TTL because they answer different
  * questions: that TTL decides when to SPEND a request refreshing, this decides
- * whether an answer already paid for is worth showing. On a 2,000-request
- * month the honest warm cadence for 455 cards is monthly, so 35 days is one
+ * whether an answer already paid for is worth showing. On a metered
+ * plan the honest warm cadence for 455 cards is monthly, so 35 days is one
  * cycle plus slack for a run that slipped. Beyond it the page falls back to
  * fetching live, which is what it does today anyway.
  */

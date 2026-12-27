@@ -4,14 +4,9 @@
 # that is what makes it affordable for a crawler to walk 455 of them. This is
 # the job that puts the prices there.
 #
-# THE SCHEDULE IS A BUDGET. On the Starter plan there are 2,000 SoldComps
-# requests a month, shared with everyone actually using the site. Warming all
-# 455 cards costs 455 of them, so this runs WEEKLY at 120 cards — one full
-# cycle a month, about 455 requests, leaving ~1,500 for live visitors. Making
-# it nightly would spend the month's quota on ourselves in a week and leave
-# visitors seeing "try again shortly".
-#
-# Raise the limit when the plan changes, not before. The script always warms
+# THE SCHEDULE IS A BUDGET. The plan is 10,000 SoldComps requests a month and
+# track-sold.yml spends up to about 8,000. It fills the same cache, so this
+# weekly run only pays for published cards it doesn't track. The script warms
 # the stalest first, so a partial run is a useful run.
 #
 # Set up once, in Settings → Secrets and variables → Actions:

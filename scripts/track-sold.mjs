@@ -1,0 +1,89 @@
+/**
+ * Looks up eBay sold prices for the most valuable cards in every set and keeps
+ * them, so there is a history of real sales to build on (migration 054).
+ *
+ *   node scripts/track-sold.mjs --dry-run      # who is due today; spends nothing
+ *   node scripts/track-sold.mjs                # look them up and keep them
+ *   node scripts/track-sold.mjs --limit 20     # a smaller day
+ *
+ * Top 20 cards of each set at £5 and over: about 1,200. The 100 that sell
+ * fastest are looked up daily and the rest weekly, about 255 a day, because the
+ * plan is 10,000 requests a month and visitors, the Studio and the app need
+ * the rest. A look returns 90 days of dated sales, so a weekly card still gets
+ * its daily history.
+ *
+ * Goes through /api/price like the warmer, so every look also refreshes the
+ * card's page, and a card somebody already searched today costs nothing.
+ */
+import { cardFromRow, queryForCard } from "../apps/public/lib/card-query.js";
+import { DEFAULT_SOLD_WINDOW } from "../apps/public/lib/windows.js";
+import { auditHeaders } from "./lib/audit-headers.mjs";
+import { makeRest, chunks } from "./lib/rest.mjs";
+import { DAILY_LIMIT, chooseCards, dueCards, leftToday, readLook } from "./lib/track-sold.mjs";
+
+const args = process.argv.slice(2), dry = args.includes("--dry-run");
+const argOf = (name) => { const i = args.indexOf(name); return i >= 0 ? args[i + 1] : null; };
+const asked = argOf("--limit") == null ? DAILY_LIMIT : Number(argOf("--limit"));
+if (!Number.isInteger(asked) || asked < 1) { console.error("--limit wants a whole number."); process.exit(1); }
+const limit = Math.min(asked, DAILY_LIMIT);
+const BASE = (process.env.PUBLIC_SITE_URL || argOf("--url") || "https://comp-finder-public.vercel.app").replace(/\/$/, "");
+const url = process.env.NEXT_PUBLIC_SUPABASE_URL, key = process.env.SUPABASE_SERVICE_ROLE_KEY;
+if (!url || !key) { console.error("NEXT_PUBLIC_SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY are required."); process.exit(1); }
+const { call, keyset, upsert, remove } = makeRest(url, key);
+const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+
+// Asked before anything is spent: a look we can't keep is a request wasted.
+let state = new Map();
+try {
+  await call("sold_sales?select=card_id&limit=1");
+  state = new Map((await keyset("sold_cards", "id,looked_at,sales_week", "", "id")).map((r) => [Number(r.id), r]));
+} catch (err) {
+  if (!err.missing) throw err;
+  console.log("::warning::sold_cards doesn't exist yet: run supabase/migrations/054_sold_tracker.sql in Supabase. Nothing was looked up.");
+  if (!dry) process.exit(0);
+}
+
+const items = (await keyset("post_items", "id,q,set_slug,pence", "kind=eq.card&lang=eq.en&pence=gte.500&q=not.is.null", "id")).map((r) => ({ ...r, id: Number(r.id) }));
+const cards = chooseCards(items);
+const { today, due, fast } = dueCards(cards, state, { limit: Math.min(limit, leftToday(state)) });
+console.log(`${cards.length} cards tracked from ${new Set(cards.map((c) => c.set_slug)).size} sets · ${fast} of them daily · ${due} due · looking up ${today.length}`);
+if (dry) { today.slice(0, 15).forEach((c) => console.log(`  £${(c.pence / 100).toFixed(2).padStart(8)}  ${c.q}`)); console.log("dry run: nothing looked up, nothing saved."); process.exit(0); }
+if (!today.length) process.exit(0);
+
+// The catalogue's own rows, so the search and the price are the card page's.
+const rows = [];
+for (const ids of chunks(today.map((c) => c.id), 150)) rows.push(...await call(`card_catalog?select=cardmarket_id,name,collector_number,rarity,expansion,expansion_code,game&cardmarket_id=in.(${ids.join(",")})`));
+const byId = new Map(rows.map((r) => [Number(r.cardmarket_id), cardFromRow(r)]));
+
+const ask = async (query) => {
+  const res = await fetch(`${BASE}/api/price`, { method: "POST", headers: auditHeaders(), body: JSON.stringify({ query, sold: true, soldAfterDays: DEFAULT_SOLD_WINDOW, daily: true }), signal: AbortSignal.timeout(60000) });
+  const json = await res.json().catch(() => ({}));
+  if (!res.ok || !json.ok) throw new Error(`HTTP ${res.status} ${json.error || ""}`.trim());
+  return json;
+};
+
+let done = 0, free = 0, kept = 0, blank = 0, failed = 0, inARow = 0, stopped = false;
+for (const c of today) {
+  const card = byId.get(c.id);
+  if (!card) { console.log(`  not in the catalogue, skipped: ${c.q}`); continue; }
+  let json;
+  try { json = await ask(queryForCard(card)); inARow = 0; }
+  catch (err) {
+    failed++; inARow++;
+    console.log(`  ✗ ${c.q}: ${err.message}`);
+    // Out of requests, or the site is down. Either way the next one fails too.
+    if (inARow >= 5) { stopped = true; break; }
+    await wait(5000);
+    continue;
+  }
+  const look = readLook(card, json, new Date(json.fetchedAt || Date.now()));
+  await upsert("sold_cards", [look.row], "id");
+  if (look.sales.length) await upsert("sold_sales", look.sales, "card_id,item_id,sold_on");
+  if (look.dropped.length) await remove("sold_sales", `card_id=eq.${card.id}&item_id=in.(${look.dropped.join(",")})`);
+  done++; kept += look.sales.length;
+  if (json.cached) free++;
+  if (look.row.pence == null) blank++;
+}
+console.log(`looked up ${done} · ${free} already on hand, so free · ${kept} sales kept · ${blank} with too few sales for a price · ${failed} failed`);
+if (stopped) console.log("::error::Stopped after five failures in a row. If they say 429, this month's SoldComps requests may be used up.");
+if (stopped || failed > Math.max(3, today.length * 0.1)) process.exitCode = 1;

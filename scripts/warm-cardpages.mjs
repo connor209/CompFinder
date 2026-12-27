@@ -11,12 +11,10 @@
  * visitor). Without the service key it can still warm, it just can't
  * prioritise — see below.
  *
- * THE BUDGET IS THE WHOLE DESIGN. On the Starter plan there are 2,000 SoldComps
- * requests a month, shared with everyone actually using the site. Warming all
- * 455 cards costs 455 of them, so this is not a job to run nightly:
- *
- *   455 cards ÷ 4 runs a month = ~120 per weekly run = 455 requests a month
- *   leaving ~1,500 for real visitors, which is ~50 distinct searches a day.
+ * THE BUDGET IS THE WHOLE DESIGN. The plan is 10,000 SoldComps requests a
+ * month, and scripts/track-sold.mjs spends up to about 8,000 of them. It writes
+ * the same cache entries, so a published card it looked up lately is fresh here
+ * and costs nothing. This job fills in the published cards it doesn't track.
  *
  * Hence --limit as the primary control and oldest-first ordering: a partial run
  * is a useful run, and running it more often just cycles the set faster rather
@@ -179,7 +177,7 @@ for (const [i, c] of todo.entries()) {
 
 console.log(
   `\nwarmed ${warmed} · already cached ${alreadyCached} · failed ${failed}\n` +
-  `about ${spent} SoldComps request(s) spent. Starter plan is 2,000 a month, shared with live visitors.`
+  `about ${spent} SoldComps request(s) spent. The plan is 10,000 a month, shared with the sold tracker and live visitors.`
 );
 // Red means something is wrong, not that three cards of 120 timed out: this
 // was red every week from 28 September while warming 97% of its list, and an

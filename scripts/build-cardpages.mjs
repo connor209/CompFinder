@@ -18,7 +18,7 @@
  * measured at 100% priced, 15+ median comps and 90% with art.
  *
  * It is also a budget. Every published card is a card to keep warm, and on a
- * 2,000-request month that is the binding constraint (see warm-cardpages.mjs).
+ * metered plan that is the binding constraint (see warm-cardpages.mjs).
  *
  * The entry carries the catalogue id, the query string, and enough text to
  * render a link. The id is the truth — images and prices are read at render

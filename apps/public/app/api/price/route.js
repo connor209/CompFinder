@@ -115,7 +115,10 @@ export async function POST(request) {
   // for them — so keying on it stored the SAME listings twice, once under 30
   // and once under 90, and made a window toggle refetch them for nothing.
   const key = cacheKeyFor(query, sold, sold ? soldAfterDays : 0);
-  const ttl = sold ? TTL_SECONDS.sold : TTL_SECONDS.active;
+  // The daily tracker runs at much the same minute every day, so a full day's
+  // TTL would hand it yesterday's sales. Ours only: a visitor can't ask.
+  const trusted = isTrustedCaller(request);
+  const ttl = trusted && sold && body.daily === true ? TTL_SECONDS.sold / 2 : sold ? TTL_SECONDS.sold : TTL_SECONDS.active;
   const freshAfter = new Date(Date.now() - ttl * 1000).toISOString();
 
   // --- cache first, before the rate limit is even consulted -----------------
@@ -144,7 +147,6 @@ export async function POST(request) {
   }
 
   // --- everything below here is on the path that spends money --------------
-  const trusted = isTrustedCaller(request);
   const ip = clientIp(request);
 
   // Is there a browser here? The rate limit bounds one IP, which is no answer

@@ -84,7 +84,8 @@ const MIGRATIONS = [
   ["050", "your rules for a card (Add copies → see sales)", [["table", "card_price_rules"]]],
   ["051", "who is working on which CardUploader job (CardCropper)", [["table", "work_claims"]]],
   ["052", "Last Comp market pages", [["table", "market_snapshots"], ["table", "market_cards"]]],
-  ["053", "posts, sealed and Japanese items on Last Comp", [["table", "post_items"], ["table", "post_facets"], ["table", "studio_posts"]]]
+  ["053", "posts, sealed and Japanese items on Last Comp", [["table", "post_items"], ["table", "post_facets"], ["table", "studio_posts"]]],
+  ["054", "eBay sold prices kept over time", [["table", "sold_cards"], ["table", "sold_sales"]]]
 ];
 
 /**

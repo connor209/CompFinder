@@ -487,6 +487,11 @@ stream` (the relay, only while streaming).
   grades, a worse grade dearer than a better one, a blank cost read as free),
   and greps that it makes no request, types out no fee and gives no odds.
 
+- `scripts/check-tracksold.mjs` — the sold tracker: which cards are due, that
+  two months of days never pass the daily ceiling, that what it keeps is the
+  card page's price and only raw counted sales, and that it spends nothing
+  before checking it can save.
+
 - `scripts/check-vercelignore.mjs` — the public page's Vercel ignoreCommand only
   ever exits 0 or 1: a previous SHA missing from the shallow clone means build.
 
@@ -641,10 +646,10 @@ node scripts/warm-cardpages.mjs --limit 120 # warm the 120 stalest
 ```
 
 Or **Actions → Warm card pages**. It also runs weekly, and that cadence is a
-budget: Starter is 2,000 requests a month shared with live visitors, 455 cards
-cost 455, so weekly-at-120 is one full cycle a month and leaves ~1,500 for
-people actually using the site. **Raise the limit when the plan changes, not
-before.**
+budget: the plan is 10,000 SoldComps requests a month (Growth, not the 2,000
+Starter plan this file used to say), and the sold tracker below spends up to
+about 8,000 of it. It fills the same cache, so this run only pays for published
+cards the tracker doesn't cover.
 
 ## A slab is not the card underneath it
 
@@ -1474,8 +1479,8 @@ or with no snapshot, each says the figures aren't ready; none errors.
 
 - **Two prices, never blended.** eBay UK sold prices are the answer to "what is
   it worth". Cardmarket's average is a different market with every condition
-  in it; it is there because it covers every card every day, which 2,000
-  SoldComps requests a month never could. Every figure says which it is. The
+  in it; it is there because it covers every card every day, which SoldComps
+  requests at our size never could. Every figure says which it is. The
   one guide figure is `guideEur()`: the 7-day average, then trend, then 30-day.
 - **A move has to be backed up** (`judgeMove()` in `signals.js`). The raw file's
   top riser was a Doduo up 323% with copies on sale for pennies. The trend and
@@ -1598,7 +1603,28 @@ cards or sealed. It is ours, behind `STUDIO_PASSWORD` on `compfinder-public`
   looked up isn't a ranking. The two markets disagree: of 75 live cards on
   2026-12-27, 44% were over double or under half each other's price.
 - UK sold and PSA 10 lookups go through `/api/price` one card at a time on a
-  press, and share its cache. Fifteen cold cards is fifteen of the month's 2,000.
+  press, and share its cache. Fifteen cold cards is fifteen requests.
+
+## eBay sold prices, kept over time (Last Comp, 2026-12-28)
+
+`soldcomps_cache` is overwritten, so nothing remembered what a card sold for.
+`scripts/track-sold.mjs` (Actions → **Track eBay sold prices**, 06:40 UTC) looks
+up the 20 dearest cards of every set at £5 and over, about 1,200, and keeps
+each counted sale by day: migration 054, `sold_cards` and `sold_sales`. No page
+reads them yet.
+
+- **Cardmarket picks which cards, eBay prices them.** The 100 that sell
+  fastest are looked up daily, the rest weekly. A look returns dated sales, so
+  a weekly card still gets a daily history.
+- **260 a day is the ceiling** (`DAILY_LIMIT`), about 8,000 of the plan's
+  10,000. A second run the same day only gets what is left of it.
+- **It asks /api/price with `daily: true`**, which our token alone may use: the
+  24-hour cache would otherwise hand a daily job yesterday's answer.
+- **The price kept is `priceCard()`'s**, off the catalogue row, so it is the
+  card page's own. A sale a later look sees and refuses is taken out; one it
+  doesn't see stays. Raw sales only in `sold_sales`; the PSA 10 median is on
+  the card's row.
+- Five failures in a row stops the run, since a spent month fails every card.
 
 ## Is it worth grading? (Last Comp, 2026-12-27)
 
