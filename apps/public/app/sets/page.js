@@ -123,7 +123,7 @@ export default async function SetsPage() {
             : ""}
         </p>
         <p className="body">
-          <a className="link" href="/">Price a single card</a>, or browse <a className="link" href="/sealed">sealed boxes</a> and <a className="link" href="/japanese">Japanese cards</a>
+          <a className="link" href="/">Price a single card</a>, or browse <a className="link" href="/pokemon">cards by Pokémon</a>, <a className="link" href="/sealed">sealed boxes</a> and <a className="link" href="/japanese">Japanese cards</a>
         </p>
       </div></div>
     </main>

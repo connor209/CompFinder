@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { gbp } from "@/lib/money";
 import { INK, Mark, Note } from "./Brand";
@@ -33,12 +33,16 @@ export function Wordmark({ href = "/", id }) {
 export function CardArt({ src, alt, className = "", big = false, noun = " card" }) {
   const large = big && src ? src.replace(/\/low\.webp$/i, "/high.webp").replace(/_400w\.jpg$/, "_in_1000x1000.jpg") : src;
   const [failed, setFailed] = useState(0);
+  const img = useRef(null);
+  // A picture can fail before this script has loaded, and its error event is
+  // gone by then, so ask the one already on the page.
+  useEffect(() => { if (img.current?.complete && !img.current.naturalWidth) setFailed((n) => n + 1); }, []);
   const url = failed === 0 ? large : failed === 1 && large !== src ? src : null;
   return (
     <span className={`art ${className}`}>
       {url ? (
         // eslint-disable-next-line @next/next/no-img-element
-        <img src={url} alt={alt ? `${alt}${noun}` : ""} loading={big ? "eager" : "lazy"} decoding="async" onError={() => setFailed((n) => n + 1)} />
+        <img ref={img} src={url} alt={alt ? `${alt}${noun}` : ""} loading={big ? "eager" : "lazy"} decoding="async" onError={() => setFailed((n) => n + 1)} />
       ) : (
         <svg viewBox="0 0 63 88" aria-hidden="true">
           <rect width="63" height="88" fill={INK} /><g transform="translate(7.5 20) scale(.75)"><Mark /></g>

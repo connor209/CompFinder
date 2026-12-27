@@ -8,9 +8,11 @@ import LineChart from "../../LineChart";
 import { Pct } from "../../Pct";
 import { Note, PageHead } from "../../Brand";
 import { Crumb } from "../../ui";
+import { pokemonLinks } from "../../pokemon/cached";
 import { cardCustomId } from "@/lib/epn-tag";
 import { longDate, money } from "@/lib/market/format";
 import { SEALED_TYPES, itemPath, itemSearch, loadItems, loadItemsById } from "@/lib/market/items";
+import { pokemonOn, pokemonPath } from "@/lib/market/pokemon";
 import { loadHistory } from "@/lib/market/read";
 
 /**
@@ -73,9 +75,10 @@ export default async function ItemPage({ params }) {
   if (!itemPath(it).startsWith("/item/")) permanentRedirect(itemPath(it));
 
   const sealed = it.kind === "sealed";
-  const [history, more] = await Promise.all([
+  const [history, more, pokemon] = await Promise.all([
     loadHistory(it.id).catch((err) => { console.error("item history:", err?.message); return null; }),
-    moreLike(it)
+    moreLike(it),
+    sealed ? [] : pokemonLinks(pokemonOn(it.name, it.cardType))
   ]);
   const points = (history?.points || []).map((p) => ({ date: p.date, value: p.pence }));
   const customId = cardCustomId("item-buy", { set: it.set, number: it.number });
@@ -136,6 +139,7 @@ export default async function ItemPage({ params }) {
                 <ItemShelf items={more.items} />
               </section>
             )}
+            {pokemon.length > 0 && <p className="body">{pokemon.map((s) => <Link className="link next" key={s.slug} href={pokemonPath(s.slug)}>Every {s.name} card</Link>)}</p>}
           </div>
         </div>
       </div>

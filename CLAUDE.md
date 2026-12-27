@@ -462,6 +462,13 @@ stream` (the relay, only while streaming).
   index, that nothing on them can cost a SoldComps request, and that every eBay
   link is tagged.
 
+- `scripts/check-pokemon.mjs` — Last Comp's `/pokemon` pages: which Pokémon a
+  card is, mostly the refusals ("mew" is never Mewtwo, Porygon-Z never Porygon,
+  a Nidoran with no sex is on neither page, a Spirit Link or a doll is no
+  Pokémon), that a Tag Team is on both pages, that every page is linked to from
+  six others, that the page and the sitemap ask one function whether it is for
+  the index, and that nothing on them can cost a SoldComps request.
+
 - `scripts/check-studio.mjs` — Last Comp's Studio: the browser's prices and
   pictures are never believed, one kind of price per post, every grid fits,
   captions dated and inside X's and Instagram's limits, addresses, every
@@ -1476,6 +1483,28 @@ or with no snapshot, each says the figures aren't ready; none errors.
   image still has none.
 - **Emails or push with an eBay link need eBay Partner Network's written
   approval first.** Link to the card page instead.
+
+## Every card of one Pokémon (2026-12-27)
+
+`/pokemon/<name>` is every card we price for one Pokémon, English and Japanese
+apart, and `/pokemon` is the way in. No migration: the cards are `post_items`
+rows, and the list of which Pokémon have any is **row 2 of `post_facets`**,
+written by `build-post-items.mjs`. Until that has run once after a deploy,
+`/pokemon` says it isn't ready, and the pages carry no neighbours.
+
+- **The name is all there is to go on**, so `pokemonOn()` in
+  `apps/public/lib/market/pokemon.js` reads it against the real species list
+  (`species.js`, from PokéAPI, rebuilt by `scripts/build-pokemon-species.mjs`
+  when a generation comes out). Whole words, longest name first. Measured
+  against TCGdex's own Pokédex numbers on 20,140 English cards: it disagrees on
+  six names, three of them TCGdex's own mistakes.
+- **A Nidoran keeps its sex**: cleaning a Cardmarket name takes "[F]" off with
+  the attacks, so `withSex()` puts it back when the table is built.
+- **Under three cards is `noindex`** and out of the sitemap. So is any filtered
+  or later page. `pokemonDirectives()` is the one answer.
+- **Prices are Cardmarket averages**, never UK sold prices, and say so.
+- A card page links to its Pokémon from the text BEFORE the card's number,
+  because sets are named after Pokémon too (Deoxys).
 
 ## Last Comp's Studio: posts made of cards, and where they lead (2026-12-27)
 

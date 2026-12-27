@@ -57,7 +57,7 @@ export function CardRows({ rows }) {
 }
 
 export function MarketTabs({ on }) {
-  const tabs = [["/market", "Overview"], ["/sealed", "Sealed"], ["/japanese", "Japanese"], ["/market/vintage", "Vintage"], ["/market/mid-era", "Mid-era"], ["/market/modern", "Modern"], ["/market/sleepers", "Sleepers"], ["/grading", "Worth grading"], ["/market/artists", "Artists"], ["/market/cards", "All cards"]];
+  const tabs = [["/market", "Overview"], ["/sealed", "Sealed"], ["/japanese", "Japanese"], ["/pokemon", "By Pokémon"], ["/market/vintage", "Vintage"], ["/market/mid-era", "Mid-era"], ["/market/modern", "Modern"], ["/market/sleepers", "Sleepers"], ["/grading", "Worth grading"], ["/market/artists", "Artists"], ["/market/cards", "All cards"]];
   return <div className="subtabs">{tabs.map(([href, l]) => <Link key={href} href={href} aria-current={href === on ? "page" : undefined}>{l}</Link>)}</div>;
 }
 

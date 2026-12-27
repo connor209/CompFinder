@@ -33,7 +33,7 @@ function when(iso) {
     : d.toLocaleDateString("en-GB", { day: "numeric", month: "short" });
 }
 
-export default function CardScreen({ query, days, initial = null, set = null, siblings = [] }) {
+export default function CardScreen({ query, days, initial = null, set = null, siblings = [], pokemon = [] }) {
   const router = useRouter();
   // The window comes from the URL, the same way a variant does: changing it is
   // a different search, not a filter over what we already hold, and the
@@ -103,7 +103,7 @@ export default function CardScreen({ query, days, initial = null, set = null, si
   }
 
   return (
-    <Answer query={query} card={state.card} d={state.derived} set={set} siblings={siblings} pending={state.listingsPending}
+    <Answer query={query} card={state.card} d={state.derived} set={set} siblings={siblings} pokemon={pokemon} pending={state.listingsPending}
             days={days} setDays={setDays} />
   );
 }
@@ -159,7 +159,7 @@ function WhichOne({ query, candidates, fuzzy }) {
 /* -------------------------------------------------------------------------
    Screen 3 — the answer
 ------------------------------------------------------------------------- */
-function Answer({ query, card, d, set = null, siblings = [], pending, days, setDays }) {
+function Answer({ query, card, d, set = null, siblings = [], pokemon = [], pending, days, setDays }) {
   const [ask, setAsk] = useState("");
 
   const askPence = useMemo(() => {
@@ -420,6 +420,9 @@ function Answer({ query, card, d, set = null, siblings = [], pending, days, setD
               </div>
               <p style={{ margin: "14px 0 0" }}><a className="link" href={`/set/${set.slug}`}>See all {set.total} by value</a></p>
             </section>
+          )}
+          {pokemon.length > 0 && (
+            <p className="body">{pokemon.map((s) => <a className="link next" key={s.slug} href={`/pokemon/${s.slug}`}>Every {s.name} card</a>)}</p>
           )}
         </div>
       </div>
