@@ -40,7 +40,7 @@ apps/app/        the business tool — eBay OAuth, the lab, inventory, stacks, s
 apps/public/     the free price page — no accounts, shared key, cached
 tools/           stream-relay: a local server OBS points at during an eBay Live
                  auction. Not deployed, no dependencies, not a workspace.
-                 social: Last Comp's daily posts: picked, drawn, not yet posted. Its README has the rules.
+                 social: Last Comp's daily posts: picked, drawn, approved in Telegram, then posted. Its README has the rules.
 Start Stream…    double-click launchers for the relay, at the root because the
                  point of them is not having to find a folder
 supabase/        migrations, shared by both
@@ -514,6 +514,12 @@ stream` (the relay, only while streaming).
   we trust, no price over 36 hours old at posting time, no "last comp" when two
   sales share the last day, the set rotation, yesterday's question answered with
   its own figures, and tonight's lookups coming out of the tracker's 260.
+
+- `scripts/check-socialqueue.mjs` — approving and posting the daily posts: a
+  button only works in our own chat and on the drawing it was sent under, a held
+  or posted one can't be approved, a platform that never answered is never tried
+  again by itself, one album is one post, and no key ends up in an address or an
+  error.
 
 Every case in the first two is a real expansion code or a real sold-listing title. The
 false-positive cases matter more than the true ones: each is something a draft

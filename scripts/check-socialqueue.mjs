@@ -1,0 +1,67 @@
+/** Approving and posting the daily posts: nothing without a press, never twice, and no key let out. */
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { ACTIONS, NAMES, buttons, hookSecret, press, readPress, refusal } from "../apps/public/lib/social/queue.js";
+import { KIND, makeMeta, sendPost } from "../tools/social/meta.mjs";
+import { makeTelegram } from "../tools/social/telegram.mjs";
+
+const K = "a-key", CHAT = "-1001234567890", row = { day: "2026-12-28", slot: "answer", rev: "0123456789ab", status: "pending", due_at: "2026-12-28T08:00:00Z", until_at: "2999-01-01T00:00:00Z" };
+// The buttons.
+for (const slot of Object.keys(NAMES)) for (const a of Object.keys(ACTIONS)) {
+  const d = press(K, CHAT, a, { ...row, slot });
+  assert.ok(Buffer.byteLength(d) <= 64, `${d} is over Telegram's 64 bytes`);
+  assert.deepEqual(readPress(K, CHAT, d), { action: a, day: row.day, slot, rev: row.rev });
+}
+const good = press(K, CHAT, "ok", row);
+for (const [why, args] of Object.entries({ "another chat": [K, "999", good], "another key": ["b", CHAT, good], "no key": ["", CHAT, good], "reject turned into approve": [K, CHAT, press(K, CHAT, "no", row).replace(/^no/, "ok")], "another day": [K, CHAT, good.replace("12-28", "12-29")], "another drawing": [K, CHAT, good.replace("0123456789ab", "0123456789ac")], "an unknown action": [K, CHAT, good.replace(/^ok/, "constructor")], nothing: [K, CHAT, undefined], extra: [K, CHAT, `${good}|x`] })) assert.equal(readPress(...args), null, why);
+assert.match(hookSecret(K), /^[\w-]{1,256}$/);
+assert.equal(Object.values(ACTIONS).filter((a) => a.to === "approved").flatMap((a) => a.from).filter((s) => ["held", "posting", "posted"].includes(s)).length, 0, "a held or posted one can't be approved");
+assert.deepEqual(buttons(K, CHAT, { ...row, status: "posted" }).inline_keyboard, []);
+assert.match(buttons(K, CHAT, { ...row, status: "approved" }, Date.parse("2026-12-28T06:00:00Z")).inline_keyboard[0][0].text, /goes out 08:00\. Undo/);
+assert.match(refusal({ ...row, rev: "x" }, row.rev), /newer/); assert.match(refusal({ ...row, status: "posted" }, row.rev), /already been posted/);
+
+// Meta, faked.
+const fake = (over = {}) => {
+  const calls = []; let n = 0;
+  const f = async (url, init = {}) => {
+    const path = url.replace(/^https:\/\/[^/]+\/(v27\.0\/)?/, ""), body = typeof init.body === "string" ? JSON.parse(init.body) : init.body; calls.push({ path, body, init, url });
+    for (const [k, v] of Object.entries(over)) if (path.includes(k)) { if (v === "drop") throw new Error("reset"); return new Response(JSON.stringify(v), { status: v.error ? 400 : 200 }); }
+    if (path.includes("status_code")) return Response.json({ status_code: "FINISHED" });
+    if (path.startsWith("me?")) return Response.json({ id: "P", name: "Last Comp", instagram_business_account: { id: "I", username: "lastcomp" } });
+    return Response.json({ id: `c${++n}`, video_id: "v1", post_id: "p1", success: true });
+  };
+  return { calls, meta: makeMeta("SECRET", { fetch: f, sleep: async () => {} }), paths: () => calls.filter((c) => c.init.method === "POST").map((c) => c.path) };
+};
+const go = async (slot, files, over, results = {}) => { const m = fake(over), kept = [], r = await sendPost(m.meta, await m.meta.who(), { slot, files, caption: "words", results }, async (x) => kept.push(structuredClone(x))); return { ...r, kept, m }; };
+assert.deepEqual(Object.keys(KIND).sort(), Object.keys(NAMES).sort());
+
+let r = await go("top", ["a", "b", "c"]);
+assert.deepEqual(r.wrong, []); assert.ok(r.results.instagram.id && r.results.facebook.id);
+assert.deepEqual(r.m.paths(), ["I/media", "I/media", "I/media", "I/media", "I/media_publish", "P/photos", "P/photos", "P/photos", "P/feed"]);
+const [, , , , whole] = r.m.calls.filter((c) => c.path === "I/media").map((c) => c.body).concat(null), album = r.m.calls.filter((c) => c.path === "I/media")[3].body;
+assert.equal(whole, null); assert.deepEqual([album.media_type, album.children, album.caption], ["CAROUSEL", "c1,c2,c3", "words"], "in order, words on the carousel");
+assert.ok(r.m.calls.filter((c) => c.path === "P/photos").every((c) => c.body.published === false), "never five posts instead of one");
+assert.ok(r.m.calls.every((c) => !c.url.includes("SECRET")), "the token never goes in an address");
+r = await go("quiz", ["a"]); assert.deepEqual(r.m.paths(), ["I/media", "I/media_publish", "P/photos", "P/photo_stories"]); assert.equal(r.m.calls.find((c) => c.path === "I/media").body.media_type, "STORIES");
+r = await go("video", ["https://x.test/v.mp4"]); assert.deepEqual(r.m.paths(), ["I/media", "I/media_publish", "P/video_reels", "video-upload/v27.0/v1", "P/video_reels"]);
+// Turned down: tried again next time, on that platform alone.
+r = await go("comp", ["a"], { "I/media_publish": { error: { message: "too many" } } });
+assert.equal(r.results.instagram, undefined); assert.ok(r.results.facebook.id); assert.match(r.wrong[0], /Instagram: too many/);
+r = await go("comp", ["a"], {}, { facebook: { id: "1" } }); assert.deepEqual(r.m.paths(), ["I/media", "I/media_publish"], "Facebook already has it");
+// Never answered: it may be up, so it isn't sent again.
+r = await go("comp", ["a"], { "P/feed": "drop" });
+assert.deepEqual(r.results.facebook, { unsure: true }); assert.match(r.wrong[0], /may have gone up/);
+assert.ok(r.kept.some((k) => k.facebook?.unsure), "and that was written down before it was sent");
+r = await go("comp", ["a"], {}, r.results); assert.deepEqual(r.m.paths(), []);
+r = await go("comp", ["a"], { "status_code": { status_code: "ERROR", status: "bad file" } }); assert.ok(!r.m.paths().includes("I/media_publish"), "a file Instagram couldn't read is never published");
+
+// Telegram's address has the token in it, so an error may not.
+await assert.rejects(makeTelegram("SECRET", 1, { fetch: async (u) => { throw new Error(u); } }).call("x", {}), (e) => !e.message.includes("SECRET"));
+
+const read = (p) => readFileSync(new URL(`../${p}`, import.meta.url), "utf8"), route = read("apps/public/app/api/social/telegram/route.js"), pub = read("scripts/publish-social.mjs");
+assert.ok(route.indexOf("status: 503") < route.indexOf("hookSecret(key)") && route.indexOf("status: 401") < route.indexOf("request.json"), "refused before anything is read");
+assert.match(pub, /status=eq\.approved&until_at=gt\./, "taken only while it is approved and in time");
+assert.equal((pub.match(/sendPost\(/g) || []).length, 1); assert.ok(pub.indexOf("if (!mine) continue;") < pub.indexOf("sendPost(meta"));
+assert.match(read(".github/workflows/social-publish.yml"), /group: social-publish\n  cancel-in-progress: false/);
+for (const f of ["scripts/queue-social.mjs", "scripts/build-social-day.mjs"]) assert.ok(!read(f).includes("makeMeta"), `${f} can't post`);
+console.log("social queue: ok");

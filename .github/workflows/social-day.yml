@@ -1,11 +1,12 @@
 # Last Comp's posts for the day: looks up tonight's set, picks the cards, draws
-# the pictures and writes the captions. NOTHING IS POSTED from here.
+# the pictures, writes the captions and sends them to our Telegram chat to be
+# approved. NOTHING IS POSTED from here: that is "Post what's approved".
 #
 # Up to 60 SoldComps requests, out of the sold tracker's 260 a day and not on
 # top of them. The pictures are kept a week, under the run's Artifacts, and the
 # run's Summary says what each post is or why it was held.
 #
-# Needs migration 054, and 058 to answer yesterday's question.
+# Needs migrations 054, 058 (yesterday's answer) and 059 (approving).
 name: Build today's social posts
 
 on:
@@ -55,6 +56,19 @@ jobs:
         run: node scripts/track-sold.mjs --social
       - name: Pick and draw
         run: node scripts/build-social-day.mjs --out posts
+      - name: Ask for approval
+        env:
+          AUDIT_TOKEN: ${{ secrets.AUDIT_TOKEN }}
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+          META_PAGE_TOKEN: ${{ secrets.META_PAGE_TOKEN }}
+        run: node scripts/queue-social.mjs --out posts
+      - if: failure()
+        env:
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: node scripts/tell-social.mjs "Today's posts couldn't be made."
       - uses: actions/upload-artifact@v4
         if: always()
         with:
