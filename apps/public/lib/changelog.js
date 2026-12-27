@@ -27,7 +27,7 @@ export const CHANGELOG = [
   {
     date: "2026-12-27",
     changes: [
-      "Around 3,000 more cards have a picture, on their own page and in the search box too. A few dozen Japanese sets that were mixed in with the English ones have moved to where they belong.",
+      "Nearly 3,000 more cards have a picture, on their own page and in the search box too. A few dozen Japanese sets that were mixed in with the English ones have moved to where they belong.",
       "\"Buy one today for\" could point at an auction, where the price was only the bid so far. It now only shows something you can buy straight away, and auctions are labelled in the list with their bids.",
       "One sale at a silly price no longer squashes the whole chart on a card. Sales a long way off the rest are named under it instead. They still count and they're still in the list.",
       "Listings whose title says \"read description\" are now labelled, on the buy button too, because it can mean damage.",
