@@ -32,7 +32,7 @@ assert.ok(s.includes('class="junk" style="height:100.0%"'), "a slab is drawn to 
 assert.ok(higherLowerAnswer(card({ lastPence: 110000 })).includes("Higher."));
 assert.ok(higherLowerAnswer(card({ lastPence: 90000 })).includes("Lower."));
 assert.ok(unfilled(higherLowerAnswer(card({ lastPence: 102000 }))).length, "sold for exactly the line: neither, so held");
-assert.ok(!daySet(full()).some(([, h]) => /circle back|—|undefined/.test(h.replace(/<style>.*?<\/style>/gs, ""))));
+assert.ok(!daySet(full()).some(([, h]) => /circle back|dearest|—|undefined/.test(h.replace(/<style>.*?<\/style>/gs, ""))));
 assert.ok(unfilled("<p>a — b</p>").length);
 assert.ok(compOfTheDay(card()).includes("Crossed through"));
 assert.ok(!compOfTheDay(card({ strip: [{ pence: 100 }] })).includes("Crossed through"), "no junk drawn, none mentioned");

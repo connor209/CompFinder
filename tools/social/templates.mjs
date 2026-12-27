@@ -117,7 +117,7 @@ export function topCover({ set, cards, asOf }) {
   const by = [...cards].reverse(); // 5, 4, 3, 2, and 1 kept back
   return page(POST, "dark", `${head("dark", "Set check")}
 <div style="margin-top:64px">${fit("h1", `${esc(set || "[Set name]")}.<br>The <span class="box">top 5.</span>`, 124, 3)}</div>
-<p style="font-size:32px;margin-top:30px" class="muted">The five dearest cards, by what they really sell for.</p>
+<p style="font-size:32px;margin-top:30px" class="muted">The five most expensive cards, by what they really sell for.</p>
 <div style="position:relative;height:510px;margin-top:auto;margin-bottom:44px">${by.map((c, i) => i < 4
     ? scan(c, 365, `position:absolute;left:${i * 155}px;top:0`)
     : `<div style="position:absolute;left:${i * 155}px;top:0;width:365px;height:510px;background:var(--ink);color:var(--paper);display:flex;flex-direction:column;align-items:center;justify-content:center"><p class="label" style="color:inherit;font-size:24px">Number</p><p class="big" style="font-size:300px">1</p></div>`).join("")}</div>
@@ -150,7 +150,7 @@ export function movers({ up, down, asOf }) {
 export function videoIntro({ set, asOf }) {
   return page(TALL, "dark", `${head("dark", "")}
 <div style="margin:auto 0">${fit("h1", `${esc(set || "[Set name]")}.<br>The <span class="box">top 5.</span>`, 172, 4)}
-<p class="muted" style="font-size:42px;margin-top:44px">What the five dearest cards really sell for.</p></div>
+<p class="muted" style="font-size:42px;margin-top:44px">What the five most expensive cards really sell for.</p></div>
 <p class="muted" style="font-size:30px">eBay UK sold median, 30 days to ${day(asOf)}</p>`);
 }
 export function videoCard(c, rank) {

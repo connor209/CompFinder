@@ -17,7 +17,7 @@ Rules for whatever fills `day.json`:
 
 - **A top 5 with a card held back is not a top 5.** If a card that could rank
   has no trustworthy price, hold the whole post.
-- **Hold a card whose dearest fifth sells for over 1.8 times its cheapest
+- **Hold a card whose most expensive fifth sells for over 1.8 times its cheapest
   fifth.** On 27 Dec 2026 that caught 22 of 180 cards, and one was Sylveon ex
   156: the site said £125.55, between real copies at £190 to £275 and
   "30th Anniversary" ones at £20 to £55.
