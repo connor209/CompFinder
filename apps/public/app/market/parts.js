@@ -65,7 +65,7 @@ export function Basis({ s }) {
   return (
     <p className="micro basis">
       Market figures are Cardmarket&rsquo;s European averages for English cards, all conditions together, turned into
-      pounds at €1 = £{s.rate.toFixed(3)}. They show which way a card is going. For what one sells for in the UK, tap it.
+      pounds at €1 = £{s.rate.toFixed(3)}. They show which way a card is going. For what one sells for on eBay UK, tap it.
       Data to {longDate(s.asOf)}. Past prices, not a prediction or advice.
     </p>
   );

@@ -73,7 +73,7 @@ export default function Workings({ query, days }) {
     <main>
       <Crumb back={backToCard} label={label} />
       <PageHead title="Every sale we counted">
-          {spell(counted.length)} UK sale{counted.length === 1 ? "" : "s"} in the last {days} days,
+          {spell(counted.length)} eBay UK sale{counted.length === 1 ? "" : "s"} in the last {days} days,
           newest first. The last comp is the one at the top.
       </PageHead>
       <div className="sheet narrow"><div className="screen">

@@ -29,7 +29,7 @@ export default async function Links() {
         ) : <p className="says">No posts yet. In the meantime, look up any card below.</p>}
         <section className="panel">
           <h2>Look up any card</h2>
-          <p className="body" style={{ margin: "6px 0 14px" }}>What people in the UK have paid for it. Free, no account.</p>
+          <p className="body" style={{ margin: "6px 0 14px" }}>What it has sold for on eBay UK. Free, no account.</p>
           <SearchField home />
           <div className="keep"><Link className="link" href="/market">What moved this week</Link><Link className="link" href="/sets">Browse by set</Link></div>
         </section>

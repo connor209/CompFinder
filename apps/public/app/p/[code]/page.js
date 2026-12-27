@@ -46,7 +46,7 @@ export default async function PostPage({ params }) {
     <main>
       <PageHead title={post.title}>{post.subtitle}</PageHead>
       <div className="sheet"><div className="screen">
-        <p className="micro">{live ? <>Prices to {longDate(newest)}. The post went out with {longDate(post.asOf)}&rsquo;s. </> : <>Prices from {longDate(post.asOf)}. </>}{basisLine(post)}. Tap a card for what it sells for{post.items.every((x) => x.kind === "card" && x.lang === "en") ? " in the UK" : ""}.</p>
+        <p className="micro">{live ? <>Prices to {longDate(newest)}. The post went out with {longDate(post.asOf)}&rsquo;s. </> : <>Prices from {longDate(post.asOf)}. </>}{basisLine(post)}. Tap a card for what it sells for{post.items.every((x) => x.kind === "card" && x.lang === "en") ? " on eBay UK" : ""}.</p>
         <p className="disclosure" style={{ maxWidth: "62ch" }}>&ldquo;Find on eBay&rdquo; is an affiliate link: we get a small cut if you buy. It never changes the price or the order of this list.</p>
         <div className="gallery">
           {post.items.map((it, i) => {
@@ -68,7 +68,7 @@ export default async function PostPage({ params }) {
         </div>
         <section className="panel">
           <h2>Got a card of your own?</h2>
-          <p className="body" style={{ margin: "6px 0 14px" }}>Type its name and number to see what people in the UK have paid for it. Free, no account.</p>
+          <p className="body" style={{ margin: "6px 0 14px" }}>Type its name and number to see what it has sold for on eBay UK. Free, no account.</p>
           <SearchField home />
           <div className="keep"><Link className="link" href="/market">What moved this week</Link><Link className="link" href="/links">More of our posts</Link></div>
         </section>

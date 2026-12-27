@@ -20,7 +20,7 @@ const SEGMENTS = { High: 3, Medium: 2, Low: 1 };
 /** Words a seller uses about a card that explain a price at the bottom. */
 const DAMAGE = /\b(damag|crease|bent|creased|water|torn|tear|played|poor|scratch|whiten)/i;
 
-export function assessConfidence({ rec, comps = [], windowDays = 90, market = "UK" }) {
+export function assessConfidence({ rec, comps = [], windowDays = 90 }) {
   const tier = (rec && rec.confidence) || "Low";
   const level = LEVELS[tier] || "low";
   const filled = SEGMENTS[tier] || 1;
@@ -32,7 +32,7 @@ export function assessConfidence({ rec, comps = [], windowDays = 90, market = "U
     .sort((a, b) => a - b);
 
   if (!prices.length) {
-    return { tier, level, filled, prose: `No ${market} sales in the last ${windowDays} days matched this card.` };
+    return { tier, level, filled, prose: `No sales in the last ${windowDays} days matched this card.` };
   }
 
   const lo = prices[0];
@@ -43,13 +43,13 @@ export function assessConfidence({ rec, comps = [], windowDays = 90, market = "U
   const sentences = [];
   sentences.push(
     n < 6
-      ? `${n === 1 ? "One" : n} ${market} sale${n === 1 ? "" : "s"} in ${windowDays} days is thin.`
+      ? `${n === 1 ? "One" : n} sale${n === 1 ? "" : "s"} in ${windowDays} days is thin.`
       : n < 12
-        ? `${n} ${market} sales in ${windowDays} days is a modest sample.`
-        : `${n} ${market} sales in ${windowDays} days.`
+        ? `${n} sales in ${windowDays} days is a modest sample.`
+        : `${n} sales in ${windowDays} days.`
   );
 
-  if (n > 1) sentences.push(`Prices ran ${gbp(lo)}–${gbp(hi)}`);
+  if (n > 1) sentences.push(`Prices ran ${gbp(lo)} to ${gbp(hi)}`);
 
   // Name the comp pulling an end of the range around, when there is one. This
   // is the sentence that turns a range into an explanation.

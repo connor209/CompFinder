@@ -28,13 +28,32 @@ export function engineWarnings(rec) {
 }
 
 /**
+ * The engine's warnings are written for us ("comps", "catalog match"). A
+ * visitor gets the same fact in ordinary words. Anything not recognised is
+ * shown as the engine wrote it: an awkward warning beats a missing one.
+ */
+export function plainWarning(text) {
+  if (/splits these comps into/i.test(text)) {
+    const groups = [...text.matchAll(/(\d+) comp\(s\) @ £([\d,]+\.\d\d)/g)].map((m) => `${m[1]} around ${gbp(Math.round(Number(m[2].replace(/,/g, "")) * 100))}`);
+    return `eBay files these sales under more than one product${groups.length ? `: ${groups.join(", ")}` : ""}. Check which version you have, because the price above mixes them.`;
+  }
+  const set = text.match(/^Set "(.+)" confirmed in only (\d+)\/(\d+) comps/i);
+  if (set) return `${set[2]} of the ${set[3]} sales name ${set[1]}. The rest may be another printing.`;
+  if (/wide price range/i.test(text)) {
+    const range = text.match(/\((£[\d,]+\.\d\d)\s*-\s*(£[\d,]+\.\d\d)\)/);
+    return `The sales counted run ${range ? `${range[1]} to ${range[2]}` : "a long way apart"}, so more than one version of the card may be in here.`;
+  }
+  return text.replace(/\s*—\s*/g, ", ");
+}
+
+/**
  * @returns {Array<{ tone: "warn"|"info", text: string }>}
  */
 export function caveatsFor({ rec, derived, card }) {
   const out = [];
   const used = (rec && rec.included) || [];
 
-  for (const w of engineWarnings(rec)) out.push({ tone: "warn", text: w });
+  for (const w of engineWarnings(rec)) out.push({ tone: "warn", text: plainWarning(w) });
 
   // How the page searched, which the engine can't know about.
   if (derived.viaName) {
@@ -51,7 +70,8 @@ export function caveatsFor({ rec, derived, card }) {
     });
   }
 
-  if (derived.lo != null && derived.hi != null && derived.lo > 0 && derived.hi / derived.lo >= 4 && used.length > 1) {
+  if (derived.lo != null && derived.hi != null && derived.lo > 0 && derived.hi / derived.lo >= 4 && used.length > 1
+    && !engineWarnings(rec).some((w) => /wide price range/i.test(w))) {
     out.push({
       tone: "warn",
       text: `The sales counted run ${gbp(derived.lo)} to ${gbp(derived.hi)}. That is wide enough that the middle is a guide, not a going rate.`

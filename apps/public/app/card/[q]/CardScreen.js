@@ -435,11 +435,11 @@ function premiumLine(ukPence, restPence) {
   return `. The UK is ${Math.abs(Math.round(diff * 100))}% ${diff > 0 ? "higher" : "lower"}.`;
 }
 
-/** "~2 a week in the UK", or the honest version when there's nothing to rate. */
+/** "~2 a week on eBay UK", or the honest version when there's nothing to rate. */
 function rateLine(liq) {
   if (!liq || liq.band === "unknown") return "Not enough sales to say";
   const perWeek = liq.recentPerWeek;
-  if (perWeek >= 1) return `About ${Math.round(perWeek)} a week in the UK`;
+  if (perWeek >= 1) return `About ${Math.round(perWeek)} a week on eBay UK`;
   if (perWeek > 0) return `About one every ${Math.round(7 / perWeek)} days`;
   return "Nothing recently";
 }

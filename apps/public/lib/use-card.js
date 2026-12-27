@@ -315,7 +315,7 @@ export function derive(card, searchText, soldRes, liveRes, windowDays = DEFAULT_
     activeCount: (liveRes.comps || []).length ? liveUkCount : null,
     windowDays
   });
-  const confidence = assessConfidence({ rec, comps, windowDays, market: UK });
+  const confidence = assessConfidence({ rec, comps, windowDays });
 
   // Active listings get the same name/number/set treatment as sold comps.
   // Scoring them with no tokens is why an early "buy one now" was offering
