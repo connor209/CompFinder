@@ -27,6 +27,7 @@ export const CHANGELOG = [
   {
     date: "2026-12-27",
     changes: [
+      "Sylveon ex 156 said £125.55, and nobody was paying that. Real ones were going for over £200. We were also counting much cheaper anniversary cards listed under its number. Those are left out now, and the page says when we've done it. Shining Magikarp 66 had the same problem with its Celebrations reprint.",
       "The three-era chart under Market was wrong about vintage. It showed a 41% jump in October that then vanished, made of a few odd sales of cards that rarely sell. A card now only counts on that chart when the copies for sale back its price up. The \"four weeks\" figure above it could also cover six weeks if we'd missed a few nights, and that's fixed.",
       "Nearly 3,000 more cards have a picture, on their own page and in the search box too. A few dozen Japanese sets that were mixed in with the English ones have moved to where they belong.",
       "\"Buy one today for\" could point at an auction, where the price was only the bid so far. It now only shows something you can buy straight away, and auctions are labelled in the list with their bids.",

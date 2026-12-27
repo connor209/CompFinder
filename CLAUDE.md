@@ -1555,6 +1555,33 @@ wishlist figure takes `pence`, so none can disagree.
 - **Grading compares the same sellers on both sides** (`gradingSides()`), so
   its raw figure can be the pooled one, and it says so.
 
+## Anniversary reprints under the old card's number (Last Comp, 2026-12-27)
+
+Sylveon ex 156 read £125.55, between about £25 and about £225.
+`apps/public/lib/reprints.js` owns the fix; core and the app are untouched.
+
+- **What the cheap ones are.** Sylveon 156/131 was never reprinted. The 30th
+  Celebration (September 2026) has its own Sylveon ex, 153/128, with the same
+  270 HP and an average of about £25, and that is almost certainly what they
+  are, listed under the wrong number. eBay wouldn't serve the listing photos,
+  so nobody has seen one. eBay's product id is no help: every UK sale, dear or
+  cheap, has the same one.
+- **The two Classic Collections (2021, 2026) really do print the old number**,
+  so a Celebrations Shining Magikarp says 66/64.
+- **Two steps.** A title saying 30th, 25th or Celebrations is `reprint`, unless
+  the card is from that set, is a promo, or was asked for that way. Then
+  `reprintCut()`: three labelled reprints show where it sells, and unlabelled
+  sales down there with a 1.8x gap above them are `likelyReprint`.
+- **Never drop the cheap side of a gap on its own.** About 25 of 444 cards have
+  one, mostly old EX cards that are only worn.
+- **Measured on 444 cards: none lost a price**, 9 lost a counted sale, three moved
+  over 10%: Sylveon to £227.75 (Pulse said £228.95), Magikarp 66 £219.40 to
+  £349.10, Arceus VSTAR 123 £6.68 to £6.00.
+- `scripts/replay-public.mjs` is how: it saves the sales off the published
+  pages for nothing, then prices them offline for `diff-runs.mjs`.
+  `audit-big.mjs` has its own copy of the pipeline and only sees the title step.
+- The app still pools these.
+
 ## Every card of one Pokémon (2026-12-27)
 
 `/pokemon/<name>` is every card we price for one Pokémon, English and Japanese

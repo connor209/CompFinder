@@ -55,6 +55,17 @@ export function caveatsFor({ rec, derived, card }) {
 
   for (const w of engineWarnings(rec)) out.push({ tone: "warn", text: plainWarning(w) });
 
+  // Sales with this card's number that were really the anniversary reprint
+  // (lib/reprints.js). Said out loud, because whoever holds the reprint typed
+  // the same number and this isn't their price.
+  const reprints = ((rec && rec.excluded) || []).filter((c) => c.exclusionReason === "likelyReprint").map((c) => c.totalPence);
+  if (reprints.length) {
+    out.push({
+      tone: "info",
+      text: `We left out ${reprints.length} cheaper sale${reprints.length === 1 ? "" : "s"}, ${gbp(Math.max(...reprints))} or less, because that's what copies marked as an anniversary reprint sell for. If yours has an anniversary logo on it, or a different number, this isn't its price.`
+    });
+  }
+
   // How the page searched, which the engine can't know about.
   if (derived.viaName) {
     out.push({

@@ -10,6 +10,7 @@
  */
 import { readFileSync } from "node:fs";
 import { MIN_UK_SALES, priceCard } from "../apps/public/lib/price.js";
+import { reprintCut } from "../apps/public/lib/reprints.js";
 import { derive } from "../apps/public/lib/use-card.js";
 import { shareFields } from "../apps/public/lib/share-card.js";
 
@@ -53,6 +54,34 @@ eq("no UK slabs: overseas on both sides", [g.rawSide.uk, g.rawSide.pence === g.w
 const h = page([...many(5, Q, 100), ...many(9, Q, 150, US), ...many(3, slab, 300), ...many(6, slab, 400, US)]);
 eq("three UK slabs: UK on both sides", [h.rawSide.uk, h.rawSide.pence, h.graded[0].medianPence, h.graded[0].count], [true, 10000, 30000, 3]);
 eq("asked about as a slab, five UK slabs lead too", ((d) => [d.ukLeads, d.marketPence])(page([...many(5, slab, 300), ...many(6, slab, 400, US)], slab)), [true, 30000]);
+
+/* -- two prices under one number: the anniversary reprint ------------------ */
+// In pounds here, pence in the code.
+const cut = (labelled, counted) => { const c = reprintCut(labelled.map((p) => p * 100), counted.map((p) => p * 100)); return c == null ? null : c / 100; };
+const dear = [156, 188, 208, 219, 225, 233, 246];
+for (const [label, tags, counted, want] of [
+  ["Sylveon: labelled copies at £21 to £57 explain the rest down there", [21, 21.5, 30, 30, 48, 57], [19, 23, 29, 55, ...dear], 57],
+  ["no labelled reprints, so a gap is only a gap (Lugia ex 105: worn copies)", [], [161, 191, 210, 319, 594, 700, 900, 950], null],
+  ["two labelled aren't enough to say (Mew VMAX 269)", [14, 23], [26, 36, ...dear], null],
+  ["no gap: the reprint sells for about the same (Arceus VSTAR 123)", [7, 8, 8.5, 9], [5, 6, 6.5, 7, 9, 10], null],
+  ["four sales above the gap can't carry the price", [21, 25, 30], [19, 23, 29, 156, 188, 208, 219], null],
+  ["one labelled copy at a silly price doesn't move it", [30, 32, 35, 38, 225], [33, ...dear], 38],
+  ["labelled copies on both sides show nothing about either", [30, 35, 200, 210], [33, ...dear], null],
+  ["a gap under the labelled ones isn't the one", [40, 42, 44], [10, 41, 45, 50, 60, 70, 80], null]
+]) eq(label, cut(tags, counted), want);
+
+const syl = { name: "Sylveon ex", number: "156", set: "Prismatic Evolutions", language: "English", q: "Sylveon ex 156 Prismatic Evolutions" };
+const plainTitle = "Sylveon ex 156/131 Prismatic Evolutions Special Illustration Rare Holo";
+const two = [...[21, 30, 48].map((p) => comp("Sylveon ex 156/131 30th Celebration SIR", p)), ...[20, 23, 25, 29, 55].map((p) => comp(plainTitle, p)), ...dear.map((p) => comp(plainTitle, p)), comp(plainTitle, 25, US), ...many(4, plainTitle, 300, US)];
+const s = priceCard(syl, two);
+eq("the price is the card's, not the middle of two cards'", [s.used, s.lo, s.hi, s.pence > 15600], [7, 15600, 24600, true]);
+eq("the pooled figure leaves the same ones out", s.wide.rec.included.some((x) => x.totalPence < 15600), false);
+const why = (r) => s.excludedComps.filter((x) => x.exclusionReason === r).length;
+eq("each is left out once, with its reason, and it all adds up", [why("reprint"), why("likelyReprint"), why("nonUkLocation"), s.used + s.excluded], [3, 6, 4, two.length]);
+const sp = derive(syl, syl.q, { comps: two, hasNextPage: false }, { comps: [] }, 90);
+ok("and the page says so", sp.caveats.some((x) => /^We left out 5 cheaper sales, £55\.00 or less/.test(x.text)));
+const worn = priceCard(syl, two.filter((x) => !/30th/.test(x.title)));
+eq("the same sales with nothing labelled all count", worn.used, 12);
 
 /* -- the same figure everywhere ------------------------------------------- */
 const p = priceCard(card, [...many(5, Q, 100), ...many(9, Q, 150, US)]);
