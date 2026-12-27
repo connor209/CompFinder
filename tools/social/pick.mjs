@@ -119,7 +119,7 @@ export const CAPTIONS = {
  * sold_sales rows; `history` is social_days. Each slot is filled, or null with
  * its reason in `held`.
  */
-export function pickDay({ day, items, looks, sales, history = [], noPicture, config: C = CONFIG }) {
+export function pickDay({ day, items, looks, sales, history = [], asked = true, noPicture, config: C = CONFIG }) {
   const asOf = addDays(day, -1), look = new Map(looks.map((l) => [l.id, l])), bought = Map.groupBy(sales, (s) => s.card_id), held = {}, tried = [];
   const past = history.filter((h) => h.day < day).sort((a, b) => (a.day < b.day ? 1 : -1)), when = Object.fromEntries(Object.entries(C.at).map(([k, t]) => [k, londonTime(day, t)]));
   const made = new Map(), get = (x) => { if (!made.has(x.id)) made.set(x.id, facts(x, look.get(x.id), bought.get(x.id) || [], asOf, { noPicture, config: C })); return made.get(x.id); };
@@ -160,8 +160,8 @@ export function pickDay({ day, items, looks, sales, history = [], noPicture, con
   if (!quiz) held.quiz = "no freshly priced card's last sale was clearly above or below the ones before it";
 
   // Yesterday's question, answered with the figures it was asked with. Only if it was yesterday's.
-  const answer = past[0]?.day === addDays(day, -1) ? past[0].payload?.quiz || null : null;
-  if (!answer) held.answer = "there was no question yesterday";
+  const question = past[0]?.day === addDays(day, -1) ? past[0].payload?.quiz || null : null, answer = asked ? question : null;
+  if (!answer) held.answer = question ? "yesterday's question wasn't posted" : "there was no question yesterday";
   const slots = { comp, top, moves, quiz, answer };
   return { day, asOf, ...slots, held, passedOver: top ? tried : [], captions: Object.fromEntries(Object.entries({ comp, top, movers: moves, quiz, answer }).filter(([, v]) => v).map(([k, v]) => [k, CAPTIONS[k](v)])) };
 }

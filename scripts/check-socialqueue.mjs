@@ -70,5 +70,12 @@ assert.ok(route.indexOf("status: 503") < route.indexOf("hookSecret(key)") && rou
 assert.match(pub, /status=eq\.approved&until_at=gt\./, "taken only while it is approved and in time");
 assert.equal((pub.match(/sendPost\(/g) || []).length, 1); assert.ok(pub.indexOf("if (!mine) continue;") < pub.indexOf("sendPost(meta"));
 assert.match(read(".github/workflows/social-publish.yml"), /group: social-publish\n  cancel-in-progress: false/);
+// GitHub's timer runs hours late, so Postgres starts the jobs (060) and a late timer changes nothing.
+{ const day = read(".github/workflows/social-day.yml"), timer = read("supabase/migrations/060_job_timer.sql"), steps = day.split("      - ").slice(1);
+  for (const s of steps.filter((x) => /npx playwright|track-sold\.mjs|--out posts/.test(x))) assert.match(s, /if: .*!inputs\.only_print && !steps\.day\.outputs\.made/, "a day already made is left alone");
+  assert.match(timer, /social-publish\.yml', '\{"connect":"false"\}'/, "or Telegram says Connected every ten minutes");
+  for (const f of ["market", "track-sold"]) assert.ok(timer.includes(`start_job('${f}.yml', '{"dry_run":"false"}')`), "its default is to only look");
+  for (const [, f] of timer.matchAll(/start_job\('([\w-]+\.yml)'/g)) assert.match(read(`.github/workflows/${f}`), /workflow_dispatch:/);
+  assert.ok(!/gh[pousr]_|github_pat_/.test(timer)); assert.match(timer, /revoke all on function private\.start_job/); }
 for (const f of ["scripts/queue-social.mjs", "scripts/build-social-day.mjs"]) assert.ok(!read(f).includes("makeMeta"), `${f} can't post`);
 console.log("social queue: ok");

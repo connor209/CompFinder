@@ -6,10 +6,16 @@
 # does nothing and says which is missing. Needs migration 059.
 name: Post what's approved
 
+# Started on time by Postgres (migration 060). GitHub's own timer runs hours late.
 on:
   schedule:
     - cron: '7,17,27,37,47,57 6-21 * * *'
   workflow_dispatch:
+    inputs:
+      connect:
+        description: "Also connect Telegram and say which accounts it would post to"
+        type: boolean
+        default: true
 
 permissions:
   contents: read
@@ -35,7 +41,7 @@ jobs:
       - uses: actions/setup-node@v5
         with:
           node-version: '22'
-      - run: node scripts/publish-social.mjs ${{ github.event_name == 'workflow_dispatch' && '--connect' || '' }}
+      - run: node scripts/publish-social.mjs ${{ inputs.connect && '--connect' || '' }}
       - if: failure()
         env:
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}

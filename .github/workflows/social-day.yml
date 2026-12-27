@@ -6,6 +6,9 @@
 # top of them. The pictures are kept a week, under the run's Artifacts, and the
 # run's Summary says what each post is or why it was held.
 #
+# Started on time by Postgres (migration 060); GitHub's own timer runs hours late,
+# and a late one stops at once because the day is already made.
+#
 # Needs migrations 054, 058 (yesterday's answer) and 059 (approving).
 name: Build today's social posts
 
@@ -18,6 +21,14 @@ on:
         description: "Look up tonight's set first (up to 60 SoldComps requests)"
         type: boolean
         default: true
+      again:
+        description: "Draw today's again if they're already made. Anything approved has to be approved again"
+        type: boolean
+        default: false
+      only_print:
+        description: "Only print what a day would be, saving and sending nothing: a date like 2026-12-30"
+        type: string
+        default: ''
 
 permissions:
   contents: read
@@ -40,14 +51,26 @@ jobs:
         with:
           node-version: '22'
           cache: npm
+      - name: Print only
+        if: ${{ inputs.only_print }}
+        env:
+          DAY: ${{ inputs.only_print }}
+        run: |
+          npm ci --no-audit --no-fund
+          node scripts/build-social-day.mjs --dry-run --day "$DAY"
+      - name: Already made?
+        id: day
+        if: ${{ !inputs.only_print && !inputs.again }}
+        run: node scripts/queue-social.mjs --made
       - name: Install
+        if: ${{ !inputs.only_print && !steps.day.outputs.made }}
         run: |
           npm ci --no-audit --no-fund
           npm install --no-save --no-audit --no-fund playwright@1.63.0
           npx playwright install --with-deps chromium
           command -v ffprobe || sudo apt-get install -y -q ffmpeg
       - name: Look up tonight's set
-        if: ${{ github.event_name == 'schedule' || inputs.look_up }}
+        if: ${{ !inputs.only_print && !steps.day.outputs.made && (github.event_name == 'schedule' || inputs.look_up) }}
         # A few cards that won't look up is ordinary, and what is missing is held.
         continue-on-error: true
         env:
@@ -55,8 +78,10 @@ jobs:
           PUBLIC_SITE_URL: ${{ vars.PUBLIC_SITE_URL }}
         run: node scripts/track-sold.mjs --social
       - name: Pick and draw
+        if: ${{ !inputs.only_print && !steps.day.outputs.made }}
         run: node scripts/build-social-day.mjs --out posts
       - name: Ask for approval
+        if: ${{ !inputs.only_print && !steps.day.outputs.made }}
         env:
           AUDIT_TOKEN: ${{ secrets.AUDIT_TOKEN }}
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
