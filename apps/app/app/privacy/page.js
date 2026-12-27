@@ -3,7 +3,7 @@ export const metadata = {
   description: "How CompFinder handles your data"
 };
 
-const UPDATED = "21 August 2026";
+const UPDATED = "27 December 2026";
 
 export default function PrivacyPage() {
   return (
@@ -43,9 +43,16 @@ export default function PrivacyPage() {
           </li>
           <li>
             <strong>eBay account data (only if you connect eBay).</strong> If you choose to connect your eBay account,
-            CompFinder requests <strong>read-only</strong> access and retrieves your active listings (title, price,
+            CompFinder retrieves your active listings (title, price,
             quantity, image, and item link) to display them and to flag items you already have listed. We store the
             OAuth tokens eBay issues so the connection can refresh without asking you to sign in again.
+          </li>
+          <li>
+            <strong>eBay messages (only if you turn this on).</strong> If you allow it on eBay and connect a Telegram
+            bot in Settings, CompFinder reads new messages from buyers and sends them, with the order they are about, to
+            the Telegram chat you choose. It sends a buyer a reply only when you press Send. CompFinder keeps message
+            numbers for 90 days so nothing is passed on twice, not what buyers wrote. Your own reply and the
+            buyer&apos;s username are kept until you send or cancel it. What is in the chat is held by Telegram.
           </li>
         </ul>
 
@@ -61,7 +68,7 @@ export default function PrivacyPage() {
         <p>
           CompFinder does <strong>not</strong> sell your data, use it for advertising, or share it with third parties
           except the service providers needed to run the app (see below). eBay data is used solely to provide the
-          features you enabled and is never shared onward.
+          features you enabled. It is shared onward only with Telegram, and only if you turn on eBay messages.
         </p>
 
         <h2>Where your data is stored</h2>
@@ -81,8 +88,8 @@ export default function PrivacyPage() {
 
         <h2>eBay data and your choices</h2>
         <p>
-          Connecting eBay is optional. CompFinder only ever requests read-only scopes — it cannot change your listings,
-          prices, or account. You can disconnect at any time from <strong>Settings → eBay account → Disconnect</strong>,
+          Connecting eBay is optional. CompFinder changes a listing, a price or a quantity only as part of something you
+          do or set up in the app. You can disconnect at any time from <strong>Settings → eBay account → Disconnect</strong>,
           which deletes the stored tokens and your cached listings from CompFinder. You can also revoke CompFinder&apos;s
           access directly from your eBay account&apos;s connected-apps settings.
         </p>

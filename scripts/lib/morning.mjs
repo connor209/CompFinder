@@ -1,0 +1,93 @@
+/** What the morning message says. No network and no clock, so check-morning.mjs can pin it. */
+import { money, pctText } from "../../apps/public/lib/market/format.js";
+import { costIndex, saleCost } from "../../apps/app/lib/card-costs.js";
+import { addDays, londonDay } from "../../tools/social/pick.mjs";
+
+const MIN = 60000, DAY = 86400000;
+export const FEE_PCT = 12.8; // the Sales screen's own starting figure
+const n = (count, one, many = `${one}s`) => `${count.toLocaleString("en-GB")} ${count === 1 ? one : many}`;
+const pounds = (p) => `${p < 0 ? "-" : ""}£${(Math.abs(p) / 100).toLocaleString("en-GB", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+
+/**
+ * When each job starts (UTC) and how long to give it. `grace` covers Vercel,
+ * which may start one up to an hour late. A job still inside it is judged on
+ * the day before. The daily posts look up prices in the tracker's table too, so
+ * the tracker's looks only count within `within` hours of its own start.
+ */
+export const JOBS = {
+  sync: { name: "The eBay sync", due: "03:00", grace: 90 },
+  lab: { name: "The lab's sale check", due: "03:45", grace: 90 },
+  prices: { name: "The Cardmarket prices", due: "04:30", grace: 85 },
+  posts: { name: "Today's posts", due: "02:00", grace: 90 },
+  market: { name: "The market pages", due: "05:20", grace: 35 },
+  tracker: { name: "The eBay sold tracker", due: "06:40", grace: 120, within: 16 }
+};
+
+/** The last start this job should have finished from. */
+export function lastDue(job, now) {
+  let at = Date.parse(`${new Date(now).toISOString().slice(0, 10)}T${job.due}:00Z`);
+  while (at + job.grace * MIN > now) at -= DAY;
+  return at;
+}
+export function ran(job, times, now) {
+  const due = lastDue(job, now);
+  return times.some((t) => { const at = Date.parse(t); return at >= due - 5 * MIN && (!job.within || at <= due + job.within * 60 * MIN); });
+}
+
+const STEP = { listings: "listings", stacks: "adding cards to stacks", sales: "sales" };
+
+/** Everything that went wrong overnight, in words. `times` is { job: [when it last finished] }. */
+export function problems({ now, times, reports = {}, user, priceErrors = [], timer = null }) {
+  const out = [];
+  for (const [key, job] of Object.entries(JOBS)) if (times[key] && !ran(job, times[key], now)) out.push(`${job.name} didn't run or didn't finish.`);
+  const { sync, lab } = reports;
+  for (const f of sync?.detail?.failures || []) if (f.user === user) out.push(`eBay sync, ${STEP[f.step] || f.step}: ${f.error}`);
+  if ((sync?.detail?.incomplete || []).some((i) => i.user === user)) out.push("eBay only gave us part of the listings, so ended ones weren't cleared.");
+  if (lab?.note) out.push(`Lab sale check: ${lab.note}`);
+  for (const r of lab?.detail?.results || []) if (r.userId === user) {
+    if (!r.ok) out.push(`Lab sale check: ${r.error || "it failed"}`);
+    const over = Array.isArray(r.oversold) ? r.oversold.length : Number(r.oversold) || 0;
+    if (over) out.push(`${n(over, "lab sale")} with no copy left to send. Look at these first.`);
+  }
+  for (const p of priceErrors) out.push(`Cardmarket prices, ${p.game}: ${p.last_error}`);
+  if (timer) {
+    const ends = /^\d{4}-\d\d-\d\d/.exec(timer.expires || "")?.[0], left = ends ? Math.floor((Date.parse(ends) - now) / DAY) : null;
+    if (timer.key === false) out.push("The timer has no GitHub key, so jobs start hours late.");
+    else if (timer.status && (timer.status < 200 || timer.status > 299)) out.push(`GitHub is turning the timer away (${timer.status}), so jobs start hours late. Its key has probably run out.`);
+    else if (left != null && left <= 14) out.push(`The timer's GitHub key runs out ${left <= 0 ? "today" : `in ${n(left, "day")}`}. Make a new one before then.`);
+  }
+  return out;
+}
+
+/** Yesterday's eBay sales. Profit only over sales whose cost we know, as on the Sales screen. */
+export function salesTotals(sales, { listingCosts, cards, feePct = FEE_PCT }) {
+  const index = costIndex({ listingCosts, cards }), t = { sales: sales.length, cards: 0, revenue: 0, profit: 0, costed: 0 };
+  for (const s of sales) {
+    t.cards += Math.max(1, Number(s.quantity) || 1);
+    if (s.sold_pence == null) continue;
+    t.revenue += s.sold_pence;
+    const cost = saleCost(s, index).pence;
+    if (cost != null) { t.costed++; t.profit += s.sold_pence - Math.round(s.sold_pence * feePct / 100) - cost; }
+  }
+  return t;
+}
+
+const move = (r) => `${pctText(r.pct)}  ${[r.name, r.number].filter(Boolean).join(" ")}, ${r.set}: ${money(r.wasPence)} to ${money(r.pence)}`;
+
+/** `null` for a part we couldn't read, and why is in `unread`. */
+export function message({ now, orders, sales, showMoney, catalogue, market, wrong, unread = [], late = false }) {
+  const today = londonDay(now), out = [];
+  const p = (...lines) => out.push(lines.filter(Boolean).join("\n"));
+  p(`Good morning. ${new Date(`${today}T12:00:00Z`).toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long", timeZone: "UTC" })}`, late && "This should have come at 7. Jobs are starting late.");
+  if (wrong.length) p("⚠️ Needs a look", ...wrong.map((w) => `• ${w}`));
+  if (orders) p(orders.orders ? `📦 ${n(orders.orders, "order")} to pack, ${n(orders.cards, "card")}` : "📦 No orders waiting", orders.labelled > 0 && `${n(orders.labelled, "label")} already printed`, orders.partial && "Orders with a label already printed may be missing from this.");
+  if (sales) p(sales.sales ? `💷 Yesterday: ${n(sales.sales, "sale")}, ${n(sales.cards, "card")}${showMoney ? `, ${pounds(sales.revenue)}` : ""}` : "💷 No eBay sales yesterday",
+    showMoney && sales.sales > 0 && (sales.costed ? `Est. profit after eBay fees: ${pounds(sales.profit)}${sales.costed < sales.sales ? `, on the ${sales.costed} with a cost saved` : ""}` : "No costs saved for these, so no profit figure."),
+    !showMoney && "This is a group chat, so the money is left out.");
+  if (catalogue?.added || catalogue?.left) p(`🃏 ${n(catalogue.added, "new card")} added to Last Comp`, catalogue.left > 0 && `${n(catalogue.left, "more", "more")} it wasn't sure of`);
+  const b = market && market.asOf >= addDays(today, -2) ? market.boards?.all?.week : null;
+  if (b?.up?.length || b?.down?.length) p("📈 Biggest moves this week (Cardmarket averages)", ...b.up.slice(0, 3).map(move), ...b.down.slice(0, 2).map(move));
+  if (unread.length) p(`I couldn't read: ${unread.join(", ")}.`);
+  if (!wrong.length && !unread.length) p("✅ Everything ran overnight");
+  return out.join("\n\n");
+}

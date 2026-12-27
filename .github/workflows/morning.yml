@@ -1,0 +1,52 @@
+# The morning message in Telegram, at 7 in London: orders to pack, yesterday's
+# sales, new cards, the week's moves, and anything that didn't run overnight.
+#
+# Started by Postgres (migration 061). GitHub's own timer is the spare, and hours
+# late, so if that is what sends it the message says jobs are starting late.
+#
+# TELEGRAM_PRIVATE_CHAT_ID (secret, optional): send it there instead. Needed for
+#   sales money if TELEGRAM_CHAT_ID is a group.
+# MORNING_EBAY_USER (variable, optional): our eBay username, needed only if
+#   somebody else connects an eBay account to the app.
+name: Morning message
+
+on:
+  schedule:
+    - cron: '5 7 * * *'
+  workflow_dispatch:
+    inputs:
+      now:
+        description: "Send it now, even if today's has gone"
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: morning
+  cancel-in-progress: false
+
+jobs:
+  send:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+      TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: '22'
+      # What it says stays out of the log.
+      - run: node scripts/morning.mjs ${{ inputs.now && '--now' || '' }}
+        env:
+          NEXT_PUBLIC_SUPABASE_URL: ${{ secrets.NEXT_PUBLIC_SUPABASE_URL }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+          TELEGRAM_PRIVATE_CHAT_ID: ${{ secrets.TELEGRAM_PRIVATE_CHAT_ID }}
+          MORNING_EBAY_USER: ${{ vars.MORNING_EBAY_USER }}
+      - if: ${{ failure() || cancelled() }}
+        env:
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: node scripts/tell-social.mjs "The morning message couldn't be sent."

@@ -1,6 +1,7 @@
 import { createClient } from "@/lib/supabase/server";
 import SettingsForm from "./SettingsForm";
 import EbayConnect from "./EbayConnect";
+import EbayMessages from "./EbayMessages";
 import AccountData from "./AccountData";
 import DashboardPrefs from "./DashboardPrefs";
 import ListingPolicies from "./ListingPolicies";
@@ -50,6 +51,7 @@ export default async function SettingsPage({ searchParams }) {
       <div style={{ maxWidth: 560 }}>
         <SettingsForm initialApiKey={profile?.soldcomps_api_key || ""} initialSettings={settings} />
         <EbayConnect flash={flash} />
+        <EbayMessages />
         <ListingPolicies initialSettings={settings} />
         <DashboardPrefs initialSettings={settings} />
         <PriceSync />

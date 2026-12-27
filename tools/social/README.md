@@ -46,6 +46,25 @@ minutes, **Post what's approved**) posts rows that say approved and are due.
 - **The Meta app must be in Live mode**, or its posts are only visible to us.
 - Instagram's API can't add a poll to a Story, so the quiz asks in the picture.
 
+## The morning message, and jobs that fail
+
+`scripts/morning.mjs` sends one message at 7 in London (**Morning message**):
+orders to pack, yesterday's sales, new cards, the week's moves, and whatever
+didn't run. Needs migration 061, where each nightly job says how it went.
+
+- **It judges a job by what it left behind**, not by GitHub's list of runs, so
+  the app's own jobs on Vercel are covered too.
+- **Money never goes to a group chat.** Save our own chat's ID as the secret
+  `TELEGRAM_PRIVATE_CHAT_ID` and the whole message goes there instead.
+- **Anyone can sign up to the app and connect eBay.** With more than one account
+  it leaves sales and orders out until the repository variable
+  `MORNING_EBAY_USER` says which is ours.
+- **The logs are public, because the repo is.** Never print the message there.
+- A job that fails says so itself, with `tell-social.mjs`. A new timed job needs
+  that step (`check-morning.mjs` looks) and a line in `JOBS`.
+
+## What it won't post
+
 Rules it keeps, and `check-socialday.mjs` pins:
 
 - **A top 5 with a card held back is not a top 5.** If a card that could rank
