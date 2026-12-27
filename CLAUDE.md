@@ -40,6 +40,7 @@ apps/app/        the business tool — eBay OAuth, the lab, inventory, stacks, s
 apps/public/     the free price page — no accounts, shared key, cached
 tools/           stream-relay: a local server OBS points at during an eBay Live
                  auction. Not deployed, no dependencies, not a workspace.
+                 social: Last Comp's daily posts, drawn by Playwright. Same.
 Start Stream…    double-click launchers for the relay, at the root because the
                  point of them is not having to find a folder
 supabase/        migrations, shared by both
@@ -495,6 +496,11 @@ stream` (the relay, only while streaming).
 
 - `scripts/check-vercelignore.mjs` — the public page's Vercel ignoreCommand only
   ever exits 0 or 1: a previous SHA missing from the shallow clone means build.
+
+- `scripts/check-social.mjs` — the daily posts (`tools/social`): a post with any
+  figure, name or picture missing is held rather than drawn, a price always has
+  its pence, the black bar is the last counted sale, and junk is only mentioned
+  when some is drawn.
 
 Every case in the first two is a real expansion code or a real sold-listing title. The
 false-positive cases matter more than the true ones: each is something a draft
