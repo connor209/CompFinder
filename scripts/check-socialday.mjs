@@ -102,6 +102,7 @@ assert.equal(some([{ day: "2026-12-26", payload: { comp: { id: 1, setSlug: "s4" 
 assert.equal(some([], [...four.slice(0, 3), { i: four[3].i, s: [...sold(24, [9800, ...Array(8).fill(9900)]), ...sold(24, [29000], { back: 12 })] }]).comp.id, 21, "Umbreon VMAX 215 at a £1,102 median with a £2,926 sale in its chart");
 const asked = { id: 5, name: "Eevee ex", linePence: 9499, lastPence: 10999 };
 assert.deepEqual(some([{ day: "2026-12-27", payload: { quiz: asked } }]).answer, asked, "answered with the figures it was asked with");
+assert.match(pickDay({ day: DAY, items: [], looks: [], sales: [], asked: false, history: [{ day: "2026-12-27", payload: { quiz: asked } }] }).held.answer, /wasn't posted/, "no answer to a question nobody was asked");
 assert.match(some([{ day: "2026-12-26", payload: { quiz: asked } }]).held.answer, /no question yesterday/);
 for (const text of Object.values(some([{ day: "2026-12-27", payload: { quiz: asked } }]).captions)) assert.ok(!/undefined|NaN|null|—|dearest|circle back/i.test(text), text);
 assert.ok(!some().captions.quiz.includes("90.00"), "the question doesn't give the answer away");

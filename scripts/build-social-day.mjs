@@ -34,6 +34,8 @@ catch (err) {
   canSave = false;
   console.log("::warning::social_days doesn't exist yet: run supabase/migrations/058_social_days.sql in Supabase. The day can't be saved, so tomorrow won't have an answer to today's question.");
 }
+// A question that never went out has no answer to give.
+const asked = await call(`social_posts?select=status,results&slot=eq.quiz&day=eq.${addDays(day, -1)}`).then(([r]) => !r || r.status === "posted" || Object.keys(r.results || {}).length > 0).catch((err) => { if (!err.missing) throw err; return true; });
 const items = (await keyset("post_items", "id,q,name,number,set_name,set_slug,rarity,image,released,pence", "kind=eq.card&lang=eq.en&pence=gte.100&q=not.is.null", "id")).map((r) => ({ ...r, id: Number(r.id) }));
 const looks = (await keyset("sold_cards", "id,looked_at", `looked_at=gte.${addDays(day, -2)}`, "id")).map((r) => ({ ...r, id: Number(r.id) }));
 
@@ -71,7 +73,7 @@ const cardsOn = (d) => [d.comp, ...(d.top?.cards || []), ...(d.moves?.up || []),
 const noPicture = new Set();
 let picked;
 for (let go = 0; ; go++) {
-  picked = pickDay({ day, items, looks, sales, history, noPicture });
+  picked = pickDay({ day, items, looks, sales, history, asked, noPicture });
   const bad = (await pool(cardsOn(picked), 4, async (c) => ((await picture(c.image)) ? null : c.id))).filter(Boolean).filter((id) => !noPicture.has(id));
   if (!bad.length) break;
   if (go === 8) { console.log("::error::Too many pictures won't load. Is the picture site down?"); process.exit(1); }

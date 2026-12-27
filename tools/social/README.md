@@ -39,6 +39,10 @@ minutes, **Post what's approved**) posts rows that say approved and are due.
 - Secrets, in GitHub only: `TELEGRAM_BOT_TOKEN`, `TELEGRAM_CHAT_ID`,
   `META_PAGE_TOKEN` (a system user's token that never expires, given Last Comp's
   Page and nothing else; a Page's own token works too). `AUDIT_TOKEN` must be the same there and on Vercel.
+- **Postgres starts the jobs** (migration 060), because GitHub's own timer ran 5 to
+  16 hours late. It uses a key in Supabase's Vault called `github_timer`. If posts
+  stop arriving, check that key hasn't expired. A day already made isn't made again
+  unless `again` is ticked, since that would undo what was approved.
 - **The Meta app must be in Live mode**, or its posts are only visible to us.
 - Instagram's API can't add a poll to a Story, so the quiz asks in the picture.
 

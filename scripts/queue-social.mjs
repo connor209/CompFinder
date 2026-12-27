@@ -3,22 +3,30 @@
  * build-social-day.mjs. Publishes nothing: that needs a press.
  *
  *   node scripts/queue-social.mjs --out posts
+ *   node scripts/queue-social.mjs --made        # only says whether today's are already made
  *
  * A post already going out or posted today is left alone. Anything else drawn
  * again starts from pending, because what was approved isn't what is there now.
  */
 import { spawnSync } from "node:child_process";
 import { randomBytes } from "node:crypto";
-import { existsSync, readFileSync, readdirSync } from "node:fs";
+import { appendFileSync, existsSync, readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import { HOOK_URL, NAMES, buttons, hookSecret } from "../apps/public/lib/social/queue.js";
 import { CONFIG } from "../tools/social/config.mjs";
-import { addDays, londonTime } from "../tools/social/pick.mjs";
+import { addDays, londonDay, londonTime } from "../tools/social/pick.mjs";
 import { makeTelegram } from "../tools/social/telegram.mjs";
 import { makeRest } from "./lib/rest.mjs";
 
 const i = process.argv.indexOf("--out"), out = i > 0 ? process.argv[i + 1] : "posts", E = process.env;
 const url = (E.NEXT_PUBLIC_SUPABASE_URL || "").replace(/\/+$/, ""), key = E.SUPABASE_SERVICE_ROLE_KEY, token = E.AUDIT_TOKEN, chat = E.TELEGRAM_CHAT_ID;
+if (process.argv.includes("--made")) {
+  // Drawing a day again undoes its approvals, so a timer that goes off late must find it done.
+  const day = londonDay(Date.now()), late = Date.now() >= londonTime(day, CONFIG.closes);
+  const had = late ? [] : await makeRest(url, key).call(`social_posts?select=slot&day=eq.${day}&limit=1`).catch((err) => { if (!err.missing) throw err; return []; });
+  if (late || had.length) { console.log(late ? "Too late today for anything to go out." : "Today's posts are already made."); if (E.GITHUB_OUTPUT) appendFileSync(E.GITHUB_OUTPUT, "made=true\n"); }
+  process.exit(0);
+}
 const tg = makeTelegram(E.TELEGRAM_BOT_TOKEN, chat), BUCKET = "social-posts";
 if (!tg?.ready || !token) { console.log("::notice::Telegram isn't connected yet, so nobody was asked to approve these."); process.exit(0); }
 if (!existsSync(join(out, "day.json"))) { console.error("No day.json: nothing was built."); process.exit(1); }
