@@ -37,29 +37,41 @@ for (const r of rows) { const l = facts(r).lane; const c = cardFromRow(r); if (l
 
 const n = (v) => (Number(v) > 0 ? Number(v) : NaN);
 const med = (xs) => { const s = xs.filter(Number.isFinite).sort((a, b) => a - b); return s.length ? s[s.length >> 1] : NaN; };
-const pc = (v) => (Number.isFinite(v) ? (v * 100).toFixed(0) : "-").padStart(5);
+
+/** Copies on sale near the average: below this the average is a mix of conditions. */
+const sane = (r, f) => n(r?.low) >= n(r?.[f]) * 0.3 && n(r?.low) <= n(r?.[f]) * 2;
+const geo = (xs) => { const t = trimmedMean(xs.filter(Number.isFinite).map(Math.log), 0.15); return t == null ? NaN : Math.exp(t); };
 
 for (const [lane, members] of Object.entries(groups)) {
+  if (lane === "magic" && !process.argv.includes("--magic")) continue;
   const base = weekly[0];
   const got = new Map();
   const load = async (ds, ids) => { await pool(ds.flatMap((d) => chunks(ids, 150).map((c) => [d, c])), 8, async ([d, c]) => {
     for (const r of await call(`cm_price_history?select=cardmarket_id,trend,avg7,low&as_of=eq.${d}&cardmarket_id=in.(${c})`)) got.set(`${r.cardmarket_id}|${d}`, r);
   }); };
   const at = (id, d) => got.get(`${id}|${d}`);
-  await load([base], members.map((m) => m.id));
-  const basket = members.filter((m) => n(at(m.id, base)?.avg7) >= 20).sort((a, b) => n(at(b.id, base).avg7) - n(at(a.id, base).avg7)).slice(0, 150);
-  await load(dates, basket.map((m) => m.id));
-  const ratio = (d, f, from = base) => basket.map((m) => n(at(m.id, d)?.[f]) / n(at(m.id, from)?.[f]));
-  console.log(`\n=== ${lane}: ${basket.length} cards, dearest ${basket.slice(0, 3).map((m) => m.label).join("; ")}`);
-  console.log("date       avg7trim avg7mid trendmid lowmid | same as day before: avg7 trend low | has avg7");
-  dates.forEach((d, i) => {
-    const prev = dates[i - 1];
-    const same = (f) => (prev ? basket.filter((m) => at(m.id, d) && at(m.id, prev) && n(at(m.id, d)[f]) === n(at(m.id, prev)[f])).length : 0);
-    console.log(`${d}  ${pc(trimmedMean(ratio(d, "avg7")))} ${pc(med(ratio(d, "avg7")))} ${pc(med(ratio(d, "trend")))} ${pc(med(ratio(d, "low")))} | ${same("avg7")} ${same("trend")} ${same("low")} | ${basket.filter((m) => n(at(m.id, d)?.avg7) > 0).length}`);
-  });
-  if (lane === "magic") continue;
-  const peak = weekly.reduce((a, d) => (trimmedMean(ratio(d, "avg7")) > trimmedMean(ratio(a, "avg7")) ? d : a));
-  const bySet = {}; basket.forEach((m, i) => (bySet[m.set] ||= []).push(ratio(peak, "avg7")[i]));
-  console.log(`at the peak (${peak}) by set: ${Object.entries(bySet).sort((a, b) => b[1].length - a[1].length).slice(0, 14).map(([s, r]) => `${s} ${pc(med(r)).trim()} (${r.length})`).join(", ")}`);
-  for (const m of [...basket.slice(0, 10), ...basket.filter((_, i) => i >= 10 && i % 9 === 0)]) console.log(`${m.label.slice(0, 44).padEnd(44)} avg7 ${weekly.map((d) => at(m.id, d)?.avg7 ?? "-").join(" ")}\n${"".padEnd(44)} trnd ${weekly.map((d) => at(m.id, d)?.trend ?? "-").join(" ")}\n${"".padEnd(44)} low  ${weekly.map((d) => at(m.id, d)?.low ?? "-").join(" ")}`);
+  await load(weekly, members.map((m) => m.id));
+  const all = members.filter((m) => n(at(m.id, base)?.avg7) >= 20).sort((a, b) => n(at(b.id, base).avg7) - n(at(a.id, base).avg7));
+  const variants = {
+    "today's: 150 dearest, mean": [all.slice(0, 150), "avg7", trimmedMean, () => true],
+    "150, geometric": [all.slice(0, 150), "avg7", geo, () => true],
+    "all, geometric": [all, "avg7", geo, () => true],
+    "all, middle card": [all, "avg7", med, () => true],
+    "all, trend, geometric": [all, "trend", geo, () => true],
+    "all, cheapest copy": [all, "low", geo, () => true],
+    "backed both days, geo": [all, "avg7", geo, (a, b) => sane(a, "avg7") && sane(b, "avg7")],
+    "backed both days, trend": [all, "trend", geo, (a, b) => sane(a, "trend") && sane(b, "trend")],
+    "NOT backed at start, geo": [all, "avg7", geo, (a) => !sane(a, "avg7")],
+    "backed at start, geo": [all, "avg7", geo, (a) => sane(a, "avg7")]
+  };
+  console.log(`\n=== ${lane}: ${all.length} cards over 20 euros on ${base}\n${"".padEnd(28)}${weekly.map((d) => d.slice(5).padStart(6)).join("")}   cards used`);
+  for (const [name, [basket, f, avg, ok]] of Object.entries(variants)) {
+    const used = [];
+    const line = weekly.map((d) => {
+      const r = basket.filter((m) => at(m.id, d) && ok(at(m.id, base), at(m.id, d))).map((m) => n(at(m.id, d)[f]) / n(at(m.id, base)[f])).filter(Number.isFinite);
+      used.push(r.length);
+      return r.length ? (avg(r) * 100).toFixed(1).padStart(6) : "     -";
+    });
+    console.log(name.padEnd(28) + line.join("") + `   ${Math.min(...used)}-${Math.max(...used)}`);
+  }
 }
