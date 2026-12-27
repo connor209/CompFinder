@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { turnOff } from "@/lib/messages-run.js";
 
 /** Forget the user's eBay connection: drop cached listings + stored tokens. */
 export async function POST() {
@@ -12,6 +13,8 @@ export async function POST() {
 
   try {
     const admin = createAdminClient();
+    // Fails only when messages were never set up (migration 062).
+    await turnOff(admin, user.id).catch(() => {});
     await admin.from("ebay_listings").delete().eq("user_id", user.id);
     await admin.from("ebay_accounts").delete().eq("user_id", user.id);
     return NextResponse.json({ ok: true });

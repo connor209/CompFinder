@@ -91,7 +91,8 @@ const MIGRATIONS = [
   ["057", "pictures added by hand in the Studio", [["table", "hand_pictures"]]],
   ["058", "what each day's social posts said", [["table", "social_days"]]],
   ["059", "daily posts waiting to be approved", [["table", "social_posts"]]],
-  ["061", "the morning message in Telegram", [["table", "job_reports"]]]
+  ["061", "the morning message in Telegram", [["table", "job_reports"]]],
+  ["062", "eBay messages in Telegram", [["table", "message_links"], ["table", "ebay_messages"], ["table", "message_replies"], ["column", "ebay_accounts", "message_scope"]]]
 ];
 
 /**

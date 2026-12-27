@@ -39,6 +39,14 @@ export const EBAY_SCOPES = [
   "https://api.ebay.com/oauth/api_scope/commerce.identity.readonly"
 ];
 
+// Reading and answering buyers' messages (lib/messages-run.js). Only asked for
+// by "Allow messages" in Settings, and only named on a refresh for a connection
+// that was given it (ebay_accounts.message_scope, migration 062): eBay refuses
+// the whole refresh when asked for a permission it never gave, and that would
+// stop every sync.
+export const MESSAGE_SCOPE = "https://api.ebay.com/oauth/api_scope/commerce.message";
+export const scopesFor = (messages) => (messages ? [...EBAY_SCOPES, MESSAGE_SCOPE] : EBAY_SCOPES);
+
 function basicAuthHeader() {
   const basic = Buffer.from(`${process.env.EBAY_CLIENT_ID}:${process.env.EBAY_CLIENT_SECRET}`).toString("base64");
   return `Basic ${basic}`;
@@ -164,12 +172,12 @@ export async function browseComps({ q, limit = 50, marketplace = "EBAY_GB", ukOn
 }
 
 /** Build the consent URL we send the user to. `state` guards against CSRF. */
-export function getAuthorizeUrl(state) {
+export function getAuthorizeUrl(state, { messages = false } = {}) {
   const params = new URLSearchParams({
     client_id: process.env.EBAY_CLIENT_ID,
     redirect_uri: process.env.EBAY_RU_NAME,
     response_type: "code",
-    scope: EBAY_SCOPES.join(" "),
+    scope: scopesFor(messages).join(" "),
     state
   });
   return `${OAUTH_AUTHORIZE}?${params}`;
@@ -194,14 +202,14 @@ export async function exchangeCodeForTokens(code) {
 }
 
 /** Mint a fresh access token from a stored refresh token. */
-export async function refreshAccessToken(refreshToken) {
+export async function refreshAccessToken(refreshToken, { messages = false } = {}) {
   const res = await fetch(OAUTH_TOKEN, {
     method: "POST",
     headers: { Authorization: basicAuthHeader(), "Content-Type": "application/x-www-form-urlencoded" },
     body: new URLSearchParams({
       grant_type: "refresh_token",
       refresh_token: refreshToken,
-      scope: EBAY_SCOPES.join(" ")
+      scope: scopesFor(messages).join(" ")
     })
   });
   const json = await res.json().catch(() => ({}));
@@ -225,7 +233,7 @@ export async function getValidUserAccessToken(admin, userId) {
     return acct.access_token;
   }
 
-  const refreshed = await refreshAccessToken(acct.refresh_token);
+  const refreshed = await refreshAccessToken(acct.refresh_token, { messages: acct.message_scope === true });
   const access_expires_at = new Date(Date.now() + (refreshed.expires_in || 7200) * 1000).toISOString();
   await admin
     .from("ebay_accounts")
@@ -938,7 +946,7 @@ export async function fetchRecentOrders(accessToken, daysBack = 90) {
 }
 
 /** Every order matching one getOrders filter, paged until eBay stops. */
-async function fetchOrdersWhere(accessToken, filter) {
+export async function fetchOrdersWhere(accessToken, filter) {
   // getOrders returns at most 200 orders a page. One page was all this ever
   // read, so after a big night every order past the 200th was simply not on
   // the pull sheet. Every page is read — and since the first answer says how

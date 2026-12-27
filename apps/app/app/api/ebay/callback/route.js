@@ -15,6 +15,7 @@ export const maxDuration = 300;
 function back(request, status) {
   const res = NextResponse.redirect(new URL(`/settings?ebay=${status}`, request.url));
   res.cookies.delete("ebay_oauth_state");
+  res.cookies.delete("ebay_oauth_messages");
   return res;
 }
 
@@ -59,6 +60,11 @@ export async function GET(request) {
       },
       { onConflict: "user_id" }
     );
+
+    // Its own write, so connecting still works before migration 062 is run.
+    const messages = request.cookies.get("ebay_oauth_messages")?.value === "1";
+    const { error: scopeErr } = await admin.from("ebay_accounts").update({ message_scope: messages }).eq("user_id", user.id);
+    if (scopeErr && messages) console.warn("[ebay] message permission not saved:", scopeErr.message);
 
     // Initial inventory pull — best-effort; the user can re-sync from Settings
     // if this hiccups.

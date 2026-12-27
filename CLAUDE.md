@@ -529,6 +529,12 @@ stream` (the relay, only while streaming).
   the app's order count opens to a fresh key once and gives numbers only, and
   that every timed job tells Telegram when it fails.
 
+- `scripts/check-messages.mjs` — buyers' eBay messages in Telegram, run through
+  the real code: nothing reaches a buyer without Send, nothing goes twice, an
+  order is never guessed, only the connected chat is listened to, what a buyer
+  wrote is never kept, and a connection is never asked for a permission it
+  wasn't given.
+
 Every case in the first two is a real expansion code or a real sold-listing title. The
 false-positive cases matter more than the true ones: each is something a draft
 rule wrongly excluded, kept so a later "obvious" widening of a pattern fails
@@ -3563,6 +3569,35 @@ The width is a **preference about stationery**, remembered in `localStorage` —
 Short 20, Medium 30, Long 44 characters — and the sticker panel lists the cut
 text with a count of how many were shortened, so a wrong choice is visible
 before a hundred labels come off the roll.
+
+## eBay messages in Telegram (2026-12-27)
+
+A buyer's message arrives in Telegram with the order it is about; reply to it,
+see the reply back, press Send. Settings → **eBay messages in Telegram** sets it
+up. Migration 062; `lib/messages.js` is the words and the rules,
+`lib/messages-run.js` the moving parts and the only file naming its tables,
+`lib/ebay-messages.js` eBay's Message API.
+
+- **Its own bot, straight to the app.** The daily posts' bot answers to Last
+  Comp, and a bot can only answer to one place; buyers' details don't go through
+  the public page or GitHub's public logs. `connectBot()` refuses a bot that is
+  already in use.
+- **The permission is asked for apart** (`MESSAGE_SCOPE`,
+  `ebay_accounts.message_scope`). eBay refuses a whole token refresh that names
+  a permission it never gave, which would stop every sync. Never add it to
+  `EBAY_SCOPES`.
+- **Postgres asks every 3 minutes** with a key made for that account, so there
+  is no secret to set up. eBay can push messages instead (`NEW_MESSAGE`), which
+  would be quicker and isn't built.
+- **An order is "THIS ORDER" only when it holds the listing the message names.**
+  Otherwise it is their latest order and says so; orders we couldn't read are
+  never "no orders".
+- **A reply can be claimed once.** A send eBay never confirmed is looked for in
+  the conversation, then left as "may or may not have gone". Never retried by
+  itself.
+- **What a buyer wrote is not saved**, nor their name, past a draft waiting for
+  Send. Only message numbers, for 90 days.
+- eBay's own messages (cases, notices) are not passed on.
 
 ## Every migration is applied by hand, so ask before assuming
 
