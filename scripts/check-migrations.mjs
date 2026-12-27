@@ -89,7 +89,8 @@ const MIGRATIONS = [
   ["055", "price builds in the Studio", [["table", "sold_builds"], ["column", "sold_cards", "tried_at"]]],
   ["056", "price builds of the dearest few of each set", [["column", "sold_builds", "per_set"]]],
   ["057", "pictures added by hand in the Studio", [["table", "hand_pictures"]]],
-  ["058", "what each day's social posts said", [["table", "social_days"]]]
+  ["058", "what each day's social posts said", [["table", "social_days"]]],
+  ["059", "daily posts waiting to be approved", [["table", "social_posts"]]]
 ];
 
 /**

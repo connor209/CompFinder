@@ -1,0 +1,67 @@
+/**
+ * Puts out the posts that have been approved and are due. Every ten minutes in
+ * the day (Actions → Post what's approved). A post nobody approved is never
+ * touched, and neither is another day's.
+ *
+ *   node scripts/publish-social.mjs             # what is due now, or in the next few minutes
+ *   node scripts/publish-social.mjs --connect   # point Telegram's buttons at the site, and say who we'd post as
+ */
+import { HOOK_URL, NAMES, buttons, hookSecret } from "../apps/public/lib/social/queue.js";
+import { makeMeta, sendPost } from "../tools/social/meta.mjs";
+import { londonDay, londonTime } from "../tools/social/pick.mjs";
+import { makeTelegram } from "../tools/social/telegram.mjs";
+import { makeRest } from "./lib/rest.mjs";
+
+const E = process.env, token = E.AUDIT_TOKEN, chat = E.TELEGRAM_CHAT_ID, WAIT = 11 * 60000;
+const tg = makeTelegram(E.TELEGRAM_BOT_TOKEN, chat), meta = E.META_PAGE_TOKEN ? makeMeta(E.META_PAGE_TOKEN) : null;
+// A message that won't send must never stop a post being recorded.
+const say = async (text, markup) => { console.log(text); if (tg?.ready) await tg.say(text, markup).catch((e) => console.log(`::warning::${e.message}`)); };
+
+if (process.argv.includes("--connect")) {
+  if (!tg) console.log("::notice::TELEGRAM_BOT_TOKEN isn't saved yet.");
+  else {
+    await tg.call("setWebhook", { url: HOOK_URL, secret_token: hookSecret(token), allowed_updates: ["message", "callback_query"] });
+    if (tg.ready) await tg.say("Connected. Each day's posts will arrive here for you to approve.");
+    else console.log("::notice::Telegram's buttons are connected. Now send your bot /start and it will tell you the chat ID to save as TELEGRAM_CHAT_ID.");
+  }
+  if (!meta) console.log("::notice::META_PAGE_TOKEN isn't saved yet, so nothing can be posted.");
+  else { const w = await meta.who(); await say(`Ready to post to the Facebook Page ${w.pageName} and ${w.ig ? `Instagram @${w.igName}` : "NO Instagram: none is linked to that Page"}.`); }
+}
+
+const { call, patch } = makeRest(E.NEXT_PUBLIC_SUPABASE_URL, E.SUPABASE_SERVICE_ROLE_KEY), day = londonDay(Date.now());
+let rows;
+try { rows = await call(`social_posts?select=*&day=eq.${day}&order=due_at.asc,slot.asc`); }
+catch (err) { if (!err.missing) throw err; console.log("::warning::Run supabase/migrations/059_social_posts.sql in Supabase first."); process.exit(0); }
+const at = (r) => `social_posts?day=eq.${r.day}&slot=eq.${r.slot}&rev=eq.${r.rev}`;
+const failed = (r, why) => patch(at(r), { status: "failed", why }).then(() => say(`${NAMES[r.slot]} didn't go out everywhere.\n${why}`, token && buttons(token, chat, { ...r, status: "failed" })));
+
+// Runs never overlap, so a post still marked as going out was dropped by one that died.
+for (const r of rows.filter((x) => x.status === "posting")) {
+  const maybe = Object.entries(r.results || {}).filter(([, v]) => v.unsure).map(([k]) => k);
+  await failed(r, `The job stopped part way.${maybe.length ? ` It may already be on ${maybe.join(" and ")}, so look there. I won't try it there again.` : ""}`);
+}
+
+const waiting = rows.filter((r) => r.status === "pending" && !r.nudged_at && Date.now() < Date.parse(r.until_at));
+if (waiting.length && tg?.ready && Date.now() >= londonTime(day, "07:00")) {
+  const mine = await patch(`social_posts?day=eq.${day}&status=eq.pending&nudged_at=is.null`, { nudged_at: new Date().toISOString() });
+  if (mine.length) await say(`Morning. ${mine.length} ${mine.length === 1 ? "post is" : "posts are"} waiting for you above. The first is due at 08:00.`);
+}
+
+const soon = rows.filter((r) => ["approved", "pending"].includes(r.status) && Date.parse(r.due_at) <= Date.now() + WAIT);
+if (!meta) { if (rows.some((r) => r.status === "approved")) console.log("::notice::Posts are approved, but META_PAGE_TOKEN isn't saved yet."); process.exit(0); }
+let who, bad = 0;
+for (const r of soon) {
+  // GitHub starts jobs late, so one that is early waits and the post lands on time.
+  const wait = Date.parse(r.due_at) - Date.now();
+  if (wait > 0) await new Promise((ok) => setTimeout(ok, wait));
+  // Taken only if it is still approved now, whatever it said when we looked.
+  const [mine] = await patch(`${at(r)}&status=eq.approved&until_at=gt.${new Date().toISOString()}`, { status: "posting" });
+  if (!mine) continue;
+  try {
+    who ||= await meta.who();
+    const { results, wrong } = await sendPost(meta, who, mine, (results) => patch(at(mine), { results }));
+    if (wrong.length) { bad++; await failed({ ...mine, results }, wrong.join("\n")); }
+    else { await patch(at(mine), { status: "posted", posted_at: new Date().toISOString(), why: null }); await say(`Posted: ${NAMES[mine.slot]}, on Instagram and Facebook.`); }
+  } catch (err) { bad++; await failed(mine, err.message); }
+}
+console.log(`${soon.length} looked at, ${bad} with something wrong`);
