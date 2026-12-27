@@ -449,6 +449,12 @@ stream` (the relay, only while streaming).
   the start and a change of hands resets it, one row per job per stage, and
   the table named in its store alone.
 
+- `scripts/check-catalogue.mjs` — new cards for the catalogue
+  (`scripts/lib/new-cards.mjs`): which number and set a card gets, mostly the
+  refusals (a count that differs, copies added out of order, another
+  language's print of the same set, a name or code we hold already), and that
+  the job only ever adds.
+
 - `scripts/check-market.mjs` — Last Comp's market section
   (`apps/public/lib/market`): which price moves count and why the rest don't,
   the eras and their index, the boards, sleepers, that a post is dated, fits
@@ -1141,6 +1147,31 @@ side against live data, and re-running it inside 24 hours is free.
 comps for a Weedle, almost none are single-card sales — eBay's market for a 1p
 common is "Choose Your Card" pick-lists, correctly excluded. No rule change
 conjures sold data that doesn't exist.
+
+## New cards arrive by themselves (2026-12-27)
+
+The catalogue was a file loaded by hand. It stopped in August 2026 and by
+December was 4,120 Pokémon cards short, while the nightly prices kept arriving
+for cards nothing could name. `scripts/update-catalogue.mjs` now runs first in
+**Build the market pages**, every morning, and adds what Cardmarket has and we
+don't.
+
+- **Cardmarket's list has no numbers, set names or rarities**, only a name and
+  a set id. Those come from TCGplayer's copy of the same set (tcgcsv).
+- **Several of one name are told apart by order**: Cardmarket gives out ids in
+  number order. Tested on 235 sets we already held, 0.2% came out different,
+  and several of those look like our own rows swapped. `--check` runs that
+  test again. It refuses when the counts differ or two copies are out of place.
+- **It only adds.** A row we hold is never written to, whatever Cardmarket or
+  TCGplayer now say.
+- **A Japanese set that shares an English name gets " JP"**, as they always
+  have here, and codes keep the small letter `languageOf()` reads them by.
+- **Chinese, Thai and Indonesian sets are not added**, because TCGplayer
+  doesn't list them. Nor are Prize Packs, "Additionals", patterned copies or
+  promos that share a name. All of them are in the run's **catalogue-report**
+  download, most expensive first: fill in `cards-to-add.csv` and load it with
+  `import-catalog.mjs`.
+- Pokémon only. The other games are still loaded by hand.
 
 ## Card images
 

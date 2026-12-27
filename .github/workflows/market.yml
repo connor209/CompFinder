@@ -1,5 +1,9 @@
 # Last Comp's market pages, rebuilt once a day.
 #
+# First, update-catalogue.mjs adds the cards Cardmarket has and we don't, so a
+# new set is on the pages the morning after it is listed. What it can't be sure
+# of is in the catalogue-report download on the run's page.
+#
 # The app's own cron stores Cardmarket's price guide at 04:30 UTC. This reads
 # what it stored and writes the day's boards. No SoldComps requests.
 #
@@ -29,7 +33,7 @@ on:
         type: boolean
         default: false
       catalogue_check:
-        description: "Only test the new-card matching against cards we already hold, save nothing"
+        description: "Only try the new cards, and test the matching on cards we hold. Saves nothing"
         type: boolean
         default: false
 
@@ -52,18 +56,29 @@ jobs:
           cache: npm
       - name: Install
         run: npm ci --no-audit --no-fund
-      - name: Catalogue check
-        if: ${{ inputs.catalogue_check }}
+      - name: New cards
+        if: ${{ !inputs.index_check }}
+        continue-on-error: true
         env:
           NEXT_PUBLIC_SUPABASE_URL: ${{ secrets.NEXT_PUBLIC_SUPABASE_URL }}
           SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
-        run: node scripts/update-catalogue.mjs --check | tee run.log
-      - uses: actions/upload-artifact@v4
-        if: ${{ inputs.catalogue_check }}
+          DRY_RUN: ${{ inputs.dry_run }}
+          CHECK: ${{ inputs.catalogue_check }}
+        run: |
+          set -o pipefail
+          args=()
+          [ "$DRY_RUN" = "true" ] && args+=(--dry-run)
+          [ "$CHECK" = "true" ] && args+=(--check)
+          node scripts/update-catalogue.mjs "${args[@]}" | tee cards.log
+      - name: Cards it left for us
+        if: ${{ !inputs.index_check }}
+        continue-on-error: true
+        uses: actions/upload-artifact@v4
         with:
           name: catalogue-report
           path: catalogue-report
-          retention-days: 3
+          if-no-files-found: ignore
+          retention-days: 14
       - name: Index check
         if: ${{ inputs.index_check }}
         env:
@@ -97,4 +112,4 @@ jobs:
       - name: Summary
         if: always()
         run: |
-          { echo '```'; cat run.log items.log 2>/dev/null || echo "(no output)"; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+          { echo '```'; cat cards.log run.log items.log 2>/dev/null || echo "(no output)"; echo '```'; } >> "$GITHUB_STEP_SUMMARY"

@@ -57,6 +57,7 @@ const CASES = [
   ["CS4aC", "Nine Colors Gathering - Friends", "Chinese"],
   ["CBB2C", "Gem Pack Vol. 2", "Chinese"],
   ["151C", "Collect 151", "Chinese"],
+  ["30C", "30th Celebration", "English"],
 
   // Named in the set title — handled by core's detectLanguage, not the code.
   ["", "Journey Together (Japanese)", "Japanese"],
