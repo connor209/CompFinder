@@ -16,7 +16,7 @@ import { basename, join } from "node:path";
 import { allowedPicture } from "../apps/public/lib/studio/pictures.js";
 import { CONFIG } from "../tools/social/config.mjs";
 import { CAPTIONS, addDays, chase, facts, londonDay, pickDay, redraw, rotation, topFive } from "../tools/social/pick.mjs";
-import { GUESS_VIDEO, makeVideo } from "../tools/social/video.mjs";
+import { CLEAN_VIDEO, GUESS_VIDEO, makeVideo } from "../tools/social/video.mjs";
 import { daySet } from "../tools/social/templates.mjs";
 import { setSize } from "./lib/image-sources.mjs";
 import { chunks, makeRest, pool } from "./lib/rest.mjs";
@@ -133,7 +133,7 @@ if (!dry) {
   }
   const drawn = made.filter((f) => !picked.held[slotOf(basename(f, ".png"))] || (rmSync(f), false));
   mkdirSync(out, { recursive: true });
-  if (picked.top && !picked.held.video) { const v = makeVideo(out); if (v.why) picked.held.video = v.why; else picked.captions.video = picked.captions.top; }
+  if (picked.top && !picked.held.video) { const v = [CLEAN_VIDEO, undefined].map((which) => makeVideo(out, which)).sort((a, b) => !!b.why - !!a.why)[0]; if (v.why) picked.held.video = v.why; else picked.captions.video = picked.captions.top; }
   if (picked.held.video) drawn.filter((f) => slotOf(basename(f)) === "video").forEach((f) => rmSync(f, { force: true }));
   if (picked.guess) { const v = makeVideo(out, GUESS_VIDEO); if (v.why) { picked.held.guess = v.why; picked.guess = null; delete picked.captions.guess; } }
   if (picked.held.guess) drawn.filter((f) => slotOf(basename(f)) === "guess").forEach((f) => rmSync(f, { force: true }));
