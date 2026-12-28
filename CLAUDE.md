@@ -1699,6 +1699,10 @@ cards or sealed. It is ours, behind `STUDIO_PASSWORD` on `compfinder-public`
   unfurl. `layout()` picks whichever grid makes the pictures biggest. Pictures
   come through `lib/studio/art.js`, which only fetches from the picture hosts
   our table uses.
+- **A feed picture is 1080x1350 with 34px a side it can afford to lose.**
+  Instagram shows posts in 3:4 frames and enlarges a 4:5 picture to fill one.
+  `sideTrim()` is that strip, and both renderers add it to their margin. Not
+  3:4 itself: Meta's posting API is reported to refuse it.
 - **The picture sends people to the site.** Every post has a typeable address
   (`lastcomp.co.uk/p/gengar`) printed on it with a QR drawn locally. That page
   is the same list, tappable, with today's prices, a card page behind each and

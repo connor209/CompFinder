@@ -7,6 +7,7 @@ import { longDate, pctText, tone } from "@/lib/market/format";
 import { fit } from "@/lib/share-card";
 import { OG as C, OG_FACE, ogFonts } from "@/lib/og";
 import { loadArt } from "@/lib/studio/art";
+import { sideTrim } from "@/lib/studio/post";
 import { Lockup, Mark } from "../../../../Brand";
 
 /**
@@ -41,7 +42,7 @@ export async function GET(request, { params }) {
   const [W, H, k] = size;
   const px = (n) => Math.round(n * k);
   const wide = shape === "landscape";
-  const side = wide ? 56 : 60;
+  const side = (wide ? 56 : 40) + (shape === "story" ? 20 : sideTrim(size));
   // The scoreboard's rows are eras, and an era has no picture.
   const withArt = post.rows.some((r) => r.image);
   const artH = wide ? 72 : shape === "story" ? 178 : 158;
