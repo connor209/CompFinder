@@ -27,7 +27,7 @@ if (dry) {
   for (const b of all.filter((x) => show.includes(x.slug))) {
     console.log(`\n${b.name}`);
     b.top.forEach((c, i) => console.log(`  ${String(i + 1).padStart(2)} ${gbp(c.pence).padStart(9)} on ${c.used}, guide ${gbp(c.guidePence)}  ${c.name} ${c.number}`));
-    b.waiting.forEach((c) => console.log(`   - guide ${gbp(c.guidePence)}, ${c.looked ? "too few sales or too far out" : "not looked up"}  ${c.name} ${c.number}`));
+    b.waiting.forEach((c) => console.log(`   - guide ${gbp(c.guidePence)}, ${c.name} ${c.number}`));
   }
   console.log("dry run: nothing saved."); process.exit(0);
 }

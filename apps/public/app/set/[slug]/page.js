@@ -70,7 +70,7 @@ export default async function SetPage({ params }) {
 
       {ranked ? (
         <PageHead title={`Most expensive ${set.name} cards`}>
-          {label(first)} is top, at about {gbp(first.pence)} from {sales(first.used)}. These {cards.length} are in order of what they really
+          {label(first)} is {set.unsure ? "the most expensive we can price" : "top"}, at about {gbp(first.pence)} from {sales(first.used)}. These {cards.length} are in order of what they really
           sell for on eBay UK, and come to about {totalGbp(set.totalPence)} together. Tap one for every sale behind its price.
         </PageHead>
       ) : (

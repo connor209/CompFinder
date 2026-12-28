@@ -500,6 +500,10 @@ stream` (the relay, only while streaming).
   card page's price and only raw counted sales, and that it spends nothing
   before checking it can save.
 
+- `scripts/check-setboard.mjs` — set pages: ranked on eBay UK sold prices with
+  three sales or more, which prices are refused, that a card we can't price is
+  named, that a failed read is never a 404, and that nothing there spends a lookup.
+
 - `scripts/check-budget.mjs` — who gets the month's price lookups: a month with
   no visitors and one where they use all of theirs both last, a busy day can't
   take more than its share, not knowing what's left changes nothing, and the
@@ -647,6 +651,8 @@ arrives, not when the code ships, which is why a set page that had been live
 for days went down without anyone touching it. The formatter now lives in
 `lib/money.js`, ui.js re-exports it for the client screens, and
 `check-clientboundary.mjs` greps every server file under `app/`.
+
+(`/sets` and set pages changed on 2026-12-28: see "Set pages rank the set".)
 
 **`/sets` is the only way to browse.** Set pages carried the internal linking
 from the day they shipped, but it ran one way only: a card page linked up to
@@ -1766,10 +1772,31 @@ cards or sealed. It is ours, behind `STUDIO_PASSWORD` on `compfinder-public`
   one.** eBay lists "Ad:" as accepted wording and "Affiliate link" as not. The
   old line was the second. `check-epn-tag.mjs` holds every page to it.
 - **Pokémon pages carry no eBay link**, by an earlier decision. Set pages have one.
-- **A set page may not claim to rank its set.** The 455 published cards weren't
-  picked by price, so 151 has no Charizard ex.
+- **Only a ranked set page may claim to rank its set** (next section). The 455
+  published cards weren't picked by price: 151's had no Charizard ex.
 - **`/links` is the bio address**: `lib/social/daily.js` puts the last two days'
   daily posts on it, only once they have gone out.
+
+## Set pages rank the set (Last Comp, 2026-12-28)
+
+`/set/<slug>` is up to 20 cards in order of eBay UK sold price, off the prices
+the tracker keeps (`sold_cards`), so it costs no lookups. `lib/set-board.js`
+decides, `lib/set-board-store.js` reads, `set/[slug]/view.js` is shared by the
+page and its picture.
+
+- **Cardmarket picks who gets looked up, eBay sets the order.** The page says so.
+- **Not ranked**: under 3 sales, under 5 when it is over 3x off Cardmarket's
+  average (a Treecko at £1,560 on 3), matched on the name alone, over 60 days old.
+- **The list stops where a card never looked up is likelier to belong**, guessed
+  from that set's own gap between the two prices. £1.96 had come 20th in Surging
+  Sparks. Base Set's averages hold 1st Editions, so a fixed rule would empty it.
+- **A card that might belong but can't be priced is named under the list**, on
+  Cardmarket's average, labelled.
+- **Five ranked cards make a ranking.** 113 sets had one on the day, 45 of them
+  with no page before. A published set without one keeps its old page.
+- **`/sets` and the sitemap read row 3 of `post_facets`**, written by
+  `build-set-boards.mjs` at the end of the tracker's run. Until it has run,
+  `/sets` is what it was. `loadAllSets()` is now `/grading`'s.
 
 ## Visitors get the lookups first (Last Comp, 2026-12-28)
 

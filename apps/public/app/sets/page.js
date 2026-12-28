@@ -93,7 +93,7 @@ export default async function SetsPage() {
               {/* What the figure IS, on every one. A total with no label is the
                   kind of number people quote back at you as one card's price. */}
               <span>
-                {s.totalPence == null ? "Prices coming" : `for ${ranked ? "its top " : ""}${s.priced} ${s.priced === 1 ? "card" : "cards together"}`}
+                {s.totalPence == null ? (ranked ? `${s.cards} ${s.cards === 1 ? "card" : "cards"}, not ranked yet` : "Prices coming") : `for ${ranked ? "its top " : ""}${s.priced} ${s.priced === 1 ? "card" : "cards together"}`}
                 {s.priced < s.cards && s.totalPence != null ? ` of ${s.cards}` : ""}
               </span>
               {s.top && <span>Top card: {s.top.name}, {gbp(s.top.pence)}</span>}
@@ -105,7 +105,7 @@ export default async function SetsPage() {
           Each figure is what {ranked ? <>that set&rsquo;s most expensive cards come</> : <>that set&rsquo;s cards come</>} to together, added up from what each one
           actually sold for on eBay UK. That isn&rsquo;t a catalogue value, or what a sealed box costs.
           Bundles, &ldquo;choose your card&rdquo; pick-lists, proxies, damaged copies and graded slabs are
-          taken out before anything is counted. {priced.length < sets.length
+          taken out before anything is counted. {!ranked && priced.length < sets.length
             ? `${sets.length - priced.length} ${sets.length - priced.length === 1 ? "set is" : "sets are"} waiting on their next refresh${complete ? "" : ", so check back shortly"}.`
             : ""}
         </p>

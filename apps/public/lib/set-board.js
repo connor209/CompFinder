@@ -30,10 +30,10 @@ export function setBoard(items, looks, now = Date.now()) {
   // Cardmarket lists some cards twice, and both are priced from the same sales.
   const byQ = new Map();
   for (const x of [...items].sort((a, b) => b.pence - a.pence || a.id - b.id)) if (x.q && !byQ.has(x.q)) byQ.set(x.q, x);
-  const cards = [...byQ.values()].map((x, i) => {
+  const cards = [...byQ.values()].map((x) => {
     const look = looks.get(x.id), p = priceOf(x, look, now);
     return { id: x.id, q: x.q, name: x.name, number: x.number, rarity: x.rarity, image: x.image, guidePence: x.pence, pence: p?.pence ?? null, used: p?.used ?? 0,
-      looked: !!look?.looked_at, lookedAt: p ? String(look.looked_at).slice(0, 10) : null, guideRank: i + 1 };
+      looked: !!look?.looked_at, lookedAt: p ? String(look.looked_at).slice(0, 10) : null };
   });
   const priced = cards.filter((c) => c.pence != null).sort((a, b) => b.pence - a.pence || b.used - a.used || a.id - b.id);
   // Nothing goes in the list if a card we never looked up is likelier to belong.
@@ -42,8 +42,12 @@ export function setBoard(items, looks, now = Date.now()) {
   const gap = middle(priced.map((c) => c.pence / c.guidePence)) || 1;
   const unseen = Math.max(0, ...cards.filter((c) => !c.looked).map((c) => c.guidePence)) * gap;
   const top = priced.slice(0, TOP).filter((c) => c.pence >= unseen), shown = new Set(top.map((c) => c.id)), days = top.map((c) => c.lookedAt).sort();
+  // Looked up, with nothing we can stand behind, and dear enough to have made it.
+  const last = top.at(-1)?.pence ?? 0, waiting = cards.filter((c) => c.pence == null && c.looked && c.guidePence * gap >= last).slice(0, 10);
   return {
-    top, more: priced.filter((c) => !shown.has(c.id)), waiting: cards.filter((c) => c.pence == null && c.guideRank <= TOP).slice(0, 10),
+    top, more: priced.filter((c) => !shown.has(c.id)), waiting,
+    // The real number one may be a card we couldn't price, and the page has to say so.
+    unsure: waiting.some((c) => c.guidePence * gap > (top[0]?.pence ?? 0)),
     ready: top.length >= MIN_RANKED, from: days[0] || null, to: days.at(-1) || null, totalPence: top.reduce((n, c) => n + c.pence, 0)
   };
 }

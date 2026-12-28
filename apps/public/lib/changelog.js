@@ -27,8 +27,9 @@ export const CHANGELOG = [
   {
     date: "2026-12-28",
     changes: [
+      "Set pages now list a set's most expensive cards, up to 20, in order of what they sell for on eBay UK. 151 starts with Charizard ex, as it should. 45 sets have a page for the first time, Base Set included.",
       "Card pages now say what day we looked the sales up. If eBay's sold prices can't be reached, you get the last ones we had instead of an error.",
-      "Set pages said \"dearest first\", but some were missing their most expensive cards: 151 didn't have Charizard ex on it. The pages now say they aren't the whole set. Adding the missing cards is next.",
+      "Set pages said \"dearest first\", but some were missing their most expensive cards: 151 didn't have Charizard ex on it. That's fixed too.",
       "Our eBay links are now marked \"Ad\" above the links, because eBay pays us commission if you buy through them. The privacy page was also wrong about this: eBay can tell us which item sold through a link, though not who bought it.",
       "The price move on a card could look like it contradicted the price, such as \"£1,248, down 11% from £1,235\". It now gives the last 30 days' own figure.",
       "One reason for leaving a sale out showed as computer code. It now says the postage was out of line with the item.",
