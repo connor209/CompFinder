@@ -22,6 +22,8 @@ import { compVariants, detectVariants, nameWithoutVariants, variantExclusion } f
 import { housePrice, percentileOf, resolveRules, roundUpToLadder, rulesForGame, gameCode, decide, spreadTooWide, HOUSE_RULES } from "../apps/app/lib/house-pricing.js";
 import { cardsFromCsv, distinctiveSetWords, coreNameOf, engineTitle, evaluateCard, languageMarker, parseJpPromo, searchLadder, listsOtherCards, normaliseCard, planCard, priceDiffers, resultsCsv, unpricedSkus } from "../apps/app/lib/batch-comps.js";
 import { settingsForText } from "../apps/app/lib/matching.js";
+import { guardFor, isUnreadSlab } from "../apps/app/lib/sale-guards.js";
+import { REASON_SHORT } from "../apps/app/lib/lab-evidence.js";
 
 let failed = 0;
 const fail = (m) => { failed++; console.error("FAIL", m); };
@@ -451,6 +453,86 @@ eq("a year either side is still the card (Japanese and English releases straddle
 eq("a Ditto sticker is still a Peelable Ditto", evaluateCard(numel, [comp("Pokemon GO Numel 013/078 Ditto sticker", 10, 2.5)]).n_comps, 1);
 eq("…but a Sealdass sticker never is", evaluateCard(numel, [comp("Numel 013/078 Ditto Sealdass sticker", 3)]).n_comps, 0);
 eq("an English card whose set has no distinctive word is not asked for one", evaluateCard(planCard(normaliseCard({ name: "Charizard", number: "4/102", set: "Base Set" })), [comp("Charizard Base Set Holo #4", 300)]).n_comps, 1);
+
+// --- another set's card, and a slab core reads as raw ------------------------
+// Both came from Last Comp (2026-12-28). A Base Set 2 Charizard is 4/130.
+
+const zard = (over = {}) => planCard(normaliseCard({ name: "Charizard", number: "4", set: "Base Set", game: "Pokemon", ...over }));
+const zardSales = () => [
+  comp("Charizard 4/102 Base Set Holo", 300), comp("Charizard Base Set 4/102 Unlimited LP", 290), comp("Charizard Holo 4 Base Set", 250),
+  comp("Charizard 4/130 Base Set 2 Holo", 120), comp("Charizard Base Set 2 004/130", 110)
+];
+const why = (r) => r.excluded.map((e) => e.reason);
+const other = (over, sales = zardSales()) => why(evaluateCard(zard(over), sales)).filter((x) => x === "otherSet").length;
+{
+  const r = evaluateCard(zard(), zardSales());
+  eq("a bare 4 drops the sales printed 4/130, and keeps one with no total", [r.n_comps, why(r)], [3, ["otherSet", "otherSet"]]);
+  eq("...and says what ours is", r.excluded[0].detail, "ours is 4/102");
+  eq("...in words a screen can show", [r.excluded[0].reason_text, REASON_SHORT.otherSet], ["Same number in a different set", "different set"]);
+}
+eq("4/102 was already covered by the number guards", why(evaluateCard(zard({ number: "4/102" }), zardSales())), ["wrongNumber", "wrongNumber"]);
+eq("nobody prints our total: likelier we're wrong, so nothing goes", other({}, zardSales().slice(2)), 0);
+eq("a set we don't hold a total for says nothing", other({ set: "Celebrations" }), 0);
+eq("a Japanese card is never judged by English totals", other({ language: "Japanese" }), 0);
+eq("nor one whose title says so", other({ title: "Charizard Base Set Japanese" }), 0);
+eq("nor one with a Japanese set code", other({ setCode: "sv2a" }), 0);
+eq("nor when every language counts", evaluateCard(planCard(normaliseCard({ name: "Charizard", number: "4", set: "Base Set", game: "Pokemon", any_language: true })), zardSales()).excluded.length, 0);
+for (const game of ["Magic: The Gathering", "Yu-Gi-Oh!", "One Piece"]) eq(`nor a ${game} card in a set of that name`, other({ game }), 0);
+eq("a lettered number is left alone", other({ number: "SV4" }), 0);
+eq("a file that names no game is Pokemon when the set is one of ours", other({ game: "" }), 2);
+for (const [set, want] of [["SWSH07: Evolving Skies", "Evolving Skies"], ["Black and White", "Black & White"], ["Wisdom of Sea and Sky", "Wisdom of Sea and Sky"], ["Brilliant Stars Trainer Gallery", ""], ["SV: Scarlet & Violet Promo Cards", ""]])
+  eq(`set spelling: ${set}`, guardFor({ name: "X", number: "4", set, game: "pokemon" }).set, want);
+{
+  const ten = planCard(normaliseCard({ name: "Mewtwo", number: "10", set: "Base Set", game: "Pokemon" }));
+  const r = evaluateCard(ten, [comp("Mewtwo 10/102 Base Set Holo", 40), comp("Mewtwo Base Set Holo 10/10 condition", 42), comp("Mewtwo Base Set holo 10/12 post", 41), comp("Mewtwo Base Set 10/1999 holo", 41)]);
+  ok("10/10, a date and a year aren't set totals", !why(r).includes("otherSet"));
+}
+
+const pk = (over = {}) => guardFor({ name: "Umbreon VMAX", number: "215", set: "Evolving Skies", game: "pokemon", ...over });
+for (const t of ["Umbreon VMAX 215/203 Evolving Skies ACE Gem Mint 10", "ACE Grading Umbreon VMAX 215/203", "Umbreon VMAX 215/203 English ACE", "Umbreon VMAX - PG Grading 10 - 215/203", "Umbreon VMAX 215/203 PCG 3", "ACE Gem Mint 10 Umbreon VMAX 215/203 ready to post"])
+  ok(`a slab: ${t}`, isUnreadSlab(t, pk()));
+for (const t of [
+  "Prime Catcher ACE SPEC 157/162", "Reshiram & Charizard GX 20/214 Unbroken Bonds TAG TEAM Ultra Rare", "Umbreon VMAX 215/203 good for ace grading",
+  "Ace Trainer 69/98 Ancient Origins", "Umbreon VMAX 215/203 PSA/ACE ready", "Umbreon VMAX 215/203 ACE worthy, pack fresh", "Umbreon VMAX 215/203 possible ACE 9.5",
+  "Umbreon VMAX 215/203 raw, would send to ACE", "Umbreon VMAX 215/203 ungraded", "Umbreon VMAX 215/203 Grading Contender", "Umbreon VMAX 215/203 from Ace Cards",
+  "Prime Catcher 157/162 ACE Rare", "Umbreon VMAX 215/203 grading 9/10", "Charizard VMAX 074/073 Champion's Path pristine condition", "Umbreon VMAX 215/203 gem mint"
+]) ok(`not a slab: ${t}`, !isUnreadSlab(t, pk()));
+ok("PCG is an era on a Japanese card", !isUnreadSlab("Umbreon PCG 9 Offense and Defense Japanese", pk({ language: "Japanese" })));
+ok("...but an ACE slab of one is still a slab", isUnreadSlab("Umbreon Japanese ACE Gem Mint 10", pk({ language: "Japanese" })));
+ok("One Piece's Ace is a person", !isUnreadSlab("Portgas D. Ace OP02-013 Gem Mint", guardFor({ name: "Portgas.D.Ace", number: "OP02-013", set: "Paramount War", gameGiven: "One Piece" })));
+{
+  const raw = [comp("Umbreon VMAX 215/203 Evolving Skies", 800), comp("Umbreon VMAX 215/203 Evolving Skies NM", 820), comp("Umbreon VMAX 215/203 Alt Art Evolving Skies", 840)];
+  const slab = comp("Umbreon VMAX 215/203 Evolving Skies ACE Gem Mint 10", 1500);
+  const card = (over = {}) => planCard(normaliseCard({ name: "Umbreon VMAX", number: "215/203", set: "Evolving Skies", game: "Pokemon", ...over }));
+  const r = evaluateCard(card(), [...raw, slab]);
+  eq("the slab leaves a raw card's price as graded", [r.n_comps, why(r)], [3, ["graded"]]);
+  const graded = evaluateCard(card({ title: "Umbreon VMAX 215/203 PSA 10" }), [...raw, slab]);
+  ok("a slab of ours stands the rule down", !graded.excluded.some((e) => e.detail === "names a grading company"));
+  const unread = evaluateCard(card({ title: "Umbreon VMAX 215/203 ACE Gem Mint 10" }), [...raw, slab]);
+  ok("...even one core can't read", unread.sales.some((s) => /ACE Gem/.test(s.title)));
+  const ruled = card();
+  ruled.userRule = { kinds: ["graded"], words: ["gem mint"], note: "" };
+  eq("your rule is the reason given when it catches the sale too", why(evaluateCard(ruled, [...raw, slab])), ["yourRule"]);
+  const mtg = evaluateCard(card({ game: "MTG" }), [...raw, slab]);
+  ok("no other game is judged", mtg.sales.some((s) => /ACE Gem/.test(s.title)));
+}
+{
+  const spec = planCard(normaliseCard({ name: "Prime Catcher", number: "157/162", set: "Temporal Forces", game: "Pokemon" }));
+  const r = evaluateCard(spec, [comp("Prime Catcher ACE SPEC 157/162 Temporal Forces", 5), comp("Prime Catcher ACE 157/162 Temporal Forces", 5.5), comp("Prime Catcher 157/162 Temporal Forces", 5)]);
+  eq("an ACE SPEC card's sales may just say ACE", [r.n_comps, why(r)], [3, []]);
+}
+
+// The rules are copies of Last Comp's, because the products never import each
+// other and core is not theirs to change. Changing one alone fails here.
+{
+  const src = (p) => readFileSync(new URL(`../${p}`, import.meta.url), "utf8");
+  for (const [f, from] of [["set-totals.js", "const TOTALS"], ["slabs.js", "import CompFinderPricing"]]) {
+    const [a, b] = ["app", "public"].map((x) => { const t = src(`apps/${x}/lib/${f}`); const i = t.indexOf(from); return i < 0 ? null : t.slice(i); });
+    ok(`apps/app/lib/${f} has drifted from apps/public/lib/${f}: change both`, a !== null && a === b);
+  }
+  for (const f of ["batch-comps.js", "sale-guards.js", "set-totals.js", "slabs.js"]) ok(`${f} must not import the public page`, !/from\s+"[^"]*public/.test(src(`apps/app/lib/${f}`)));
+  ok("Quick Search describes the card the same way", /plan\.guard = guardFor\(/.test(src("apps/app/app/panel/QuickSearch.js")));
+}
 
 // --- 5. output ---------------------------------------------------------------
 

@@ -36,6 +36,7 @@ export const REASON_CODES = Object.freeze({
   nameMismatch: "name_mismatch",
   wrongNumber: "name_mismatch",
   setMismatch: "name_mismatch",
+  otherSet: "name_mismatch",
   variantMismatch: "variant_mismatch",
   wrongVariant: "variant_mismatch",
   missingVariant: "variant_mismatch",

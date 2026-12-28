@@ -1689,7 +1689,7 @@ Sylveon ex 156 read £125.55, between about £25 and about £225.
 ## Other cards and slabs that got into a price (Last Comp, 2026-12-28)
 
 Both public only, both in `priceCard()`, both measured on 553 cards with none
-losing a price. Core has the same two gaps and the app still has them.
+losing a price. Core has the same two gaps. The app has its own copy: next section.
 
 - **Base Set 2's Charizard (4/130) was half of Base Set's price.** The catalogue
   holds "4", never "4/102". `lib/set-totals.js` has each set's total and drops a
@@ -1699,6 +1699,25 @@ losing a price. Core has the same two gaps and the app still has them.
   rule misses. ACE SPEC, "good for ace grading" and Ace Trainer are pinned as raw.
 - **"In 90 days" is only said when it is.** `salesSince()` gives the day a capped
   search really starts, and the page, picture and shared words use it.
+
+## The same two guards in the app's house pricing (2026-12-28)
+
+`apps/app/lib/sale-guards.js`, called by `prefilterComps`, so it covers
+`/api/batch-comps`, the pricing queue and Quick Search. Core is untouched.
+
+- **`set-totals.js` and `slabs.js` are copies of Last Comp's**, because the
+  products never import each other. `check-batchcomps.mjs` fails if the code in
+  either pair differs. `sale-guards.js` is the app's own and decides when to ask.
+- **The set fault only bites on a bare number.** "4/102" was already covered by
+  the number guards. "4" let 4/130 through, and Quick Search's catalogue holds
+  bare numbers. It goes as `otherSet`, and needs a certain English Pokémon card,
+  a plain number and a set we hold a total for.
+- **A slab goes as `graded`**, for Pokémon only. It stands down when ours is a
+  slab, and bare "ACE" stands down when any sale calls the card an ACE SPEC.
+  "PSA/ACE ready", "ACE worthy" and "Ace Cards" stay raw here; Last Comp drops them.
+- **Not measured on real batches yet.** Actions → **Probe: other sets and unread
+  slabs** (`scripts/probe-sale-guards.mjs`, read-only) says which cards move,
+  which way, and which would lose a price.
 
 ## Every card of one Pokémon (2026-12-27)
 
