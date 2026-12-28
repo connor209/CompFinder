@@ -7,6 +7,7 @@
  * platform is left as "not sure" and is never tried again by itself.
  */
 const V = "v27.0", G = `https://graph.facebook.com/${V}`, UP = `https://rupload.facebook.com/video-upload/${V}`;
+export const LABEL = { instagram: "Instagram", facebook: "Facebook", tiktok: "TikTok", youtube: "YouTube Shorts" };
 export const KIND = { comp: "feed", movers: "feed", top: "feed", video: "reel", guess: "reel", quiz: "story", answer: "story" };
 
 export function makeMeta(given, { fetch: get = fetch, sleep = (ms) => new Promise((r) => setTimeout(r, ms)) } = {}) {
@@ -84,19 +85,19 @@ export function makeMeta(given, { fetch: get = fetch, sleep = (ms) => new Promis
 }
 
 /**
- * One post to every platform that hasn't had it. `keep(results)` saves progress
+ * One post to every platform in `to` that hasn't had it. `keep(results)` saves progress
  * and is awaited, so a run that dies leaves a true record. Returns { results, wrong }.
  */
-export async function sendPost(meta, who, row, keep) {
+export async function sendPost(to, who, row, keep) {
   const results = { ...(row.results || {}) }, wrong = [];
-  for (const [name, send] of Object.entries(meta.to)) {
+  for (const [name, send] of Object.entries(to)) {
     if (results[name]) continue;
     let sent = false;
     try {
       const id = await send(who, row.slot, row.files, row.caption, async () => { results[name] = { unsure: true }; await keep(results); sent = true; });
       results[name] = { id: String(id), at: new Date().toISOString() };
     } catch (err) {
-      const label = name === "instagram" ? "Instagram" : "Facebook";
+      const label = LABEL[name];
       if (sent && !err.said) wrong.push(`${label}: ${err.message}. It may have gone up, so look before posting it by hand. I won't try it there again.`);
       else { delete results[name]; wrong.push(`${label}: ${err.message}`); }
     }

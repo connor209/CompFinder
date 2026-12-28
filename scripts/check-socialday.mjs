@@ -144,4 +144,5 @@ assert.ok(!/api\/price|soldcomps_|graph\.facebook/i.test(job), "picking spends n
 assert.ok(/social \? \{ today: forPosts\.today\.slice\(0, Math\.min\(limit, leftToday\(state, allowed\)\)\)/.test(track), "tonight's lookups come out of the day's 260");
 assert.ok(/group: track-sold/.test(flow), "never at the same time as the tracker, which spends the same allowance");
 assert.ok(CONFIG.staleHours * H > 0);
+assert.ok(CONFIG.skipSets.test("30th Celebration") && !CONFIG.skipSets.test("Celebrations"), "never a Top 5 of 30th Celebration: three Mews always win");
 console.log("social day: ok");

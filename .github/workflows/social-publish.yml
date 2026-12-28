@@ -1,9 +1,11 @@
-# Posts what has been approved in Telegram to Instagram and Facebook, when it is
-# due. A post nobody approved never goes out. Run by hand, it also connects
+# Posts what has been approved in Telegram to Instagram and Facebook when it is
+# due, and the video to TikTok and YouTube Shorts too. A post nobody approved
+# never goes out. Run by hand, it also connects
 # Telegram and says which accounts it would post to.
 #
 # Secrets: TELEGRAM_BOT_TOKEN, TELEGRAM_CHAT_ID, META_PAGE_TOKEN. Without them it
 # does nothing and says which is missing. Needs migration 059.
+# BUFFER_API_KEY is what reaches TikTok and YouTube; without it those are skipped.
 name: Post what's approved
 
 # Started on time by Postgres (migration 060). GitHub's own timer runs hours late.
@@ -16,6 +18,10 @@ on:
         description: "Also connect Telegram and say which accounts it would post to"
         type: boolean
         default: true
+      check:
+        description: "Only look: what Buffer has, and what TikTok and YouTube would be sent. Posts nothing"
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -36,12 +42,13 @@ jobs:
       TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
       TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
       META_PAGE_TOKEN: ${{ secrets.META_PAGE_TOKEN }}
+      BUFFER_API_KEY: ${{ secrets.BUFFER_API_KEY }}
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-node@v5
         with:
           node-version: '22'
-      - run: node scripts/publish-social.mjs ${{ inputs.connect && '--connect' || '' }}
+      - run: node scripts/publish-social.mjs ${{ inputs.check && '--check' || inputs.connect && '--connect' || '' }}
       # Says so in Telegram when visitors are using price lookups fast.
       - if: ${{ !cancelled() }}
         run: node scripts/watch-lookups.mjs

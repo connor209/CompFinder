@@ -2,7 +2,8 @@
 
 Last Comp's six daily posts: picks the cards from the sales we keep, draws the
 pictures, makes the two videos, writes the captions, asks for approval in
-Telegram, and posts what was approved to Instagram and Facebook.
+Telegram, and posts what was approved to Instagram and Facebook. The countdown
+also goes to TikTok and YouTube Shorts.
 
 ```
 node scripts/track-sold.mjs --social                    # look up tonight's set (up to 60 requests, out of the day's 260)
@@ -42,6 +43,19 @@ minutes, **Post what's approved**) posts rows that say approved and are due.
 - Secrets, in GitHub only: `TELEGRAM_BOT_TOKEN`, `TELEGRAM_CHAT_ID`,
   `META_PAGE_TOKEN` (a system user's token that never expires, given Last Comp's
   Page and nothing else; a Page's own token works too). `AUDIT_TOKEN` must be the same there and on Vercel.
+- **TikTok and YouTube go through Buffer's free plan** (`buffer.mjs`, chosen 28 Dec
+  2026; Zernio is the spare). Secret `BUFFER_API_KEY`, with Buffer's posts, assets and
+  account permissions. Without it they are skipped. Buffer says yes before the
+  platform has, so we wait for its answer, and only a clear no is ever tried again.
+- **Only the countdown goes there.** The free plan sends one Short in any 24 hours,
+  counted to the second, so a little early is waited for and two a day can't work.
+  Buffer's whole YouTube allowance also runs out some days until 08:00 UTC
+  (status.buffer.com, 27 Dec 2026). Telegram says so, and TikTok still goes.
+- **The key runs out on 28 December 2027.** Telegram says so every morning for the
+  last 30 days. The date is `KEY_ENDS` in `buffer.mjs`.
+- `check` in the workflow only reads: what's connected and what would be sent.
+- **TikTok posts carry its "Promotional content" label**, TikTok's own rule for an
+  account posting about its own site.
 - **Postgres starts the jobs** (migration 060), because GitHub's own timer ran 5 to
   16 hours late. It uses a key in Supabase's Vault called `github_timer`. If posts
   stop arriving, check that key hasn't expired. A day already made isn't made again

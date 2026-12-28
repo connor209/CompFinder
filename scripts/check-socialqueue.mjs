@@ -2,7 +2,8 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { ACTIONS, NAMES, buttons, hookSecret, press, readPress, refusal } from "../apps/public/lib/social/queue.js";
-import { KIND, makeMeta, sendPost } from "../tools/social/meta.mjs";
+import { BUFFER_SLOT, keyWarning, makeBuffer, titleOf, wordsFor } from "../tools/social/buffer.mjs";
+import { KIND, LABEL, makeMeta, sendPost } from "../tools/social/meta.mjs";
 import { makeTelegram } from "../tools/social/telegram.mjs";
 
 const K = "a-key", CHAT = "-1001234567890", row = { day: "2026-12-28", slot: "answer", rev: "0123456789ab", status: "pending", due_at: "2026-12-28T08:00:00Z", until_at: "2999-01-01T00:00:00Z" };
@@ -33,7 +34,7 @@ const fake = (over = {}) => {
   };
   return { calls, meta: makeMeta("SECRET", { fetch: f, sleep: async () => {} }), paths: () => calls.filter((c) => c.init.method === "POST").map((c) => c.path) };
 };
-const go = async (slot, files, over, results = {}) => { const m = fake(over), kept = [], r = await sendPost(m.meta, await m.meta.who(), { slot, files, caption: "words", results }, async (x) => kept.push(structuredClone(x))); return { ...r, kept, m }; };
+const go = async (slot, files, over, results = {}) => { const m = fake(over), kept = [], r = await sendPost(m.meta.to, await m.meta.who(), { slot, files, caption: "words", results }, async (x) => kept.push(structuredClone(x))); return { ...r, kept, m }; };
 assert.deepEqual(Object.keys(KIND).sort(), Object.keys(NAMES).sort());
 
 let r = await go("top", ["a", "b", "c"]);
@@ -48,7 +49,7 @@ r = await go("guess", ["https://x.test/v.mp4", "https://x.test/v.jpg"]); assert.
 r = await go("video", ["https://x.test/v.mp4"]); assert.deepEqual(r.m.paths(), ["I/media", "I/media_publish", "P/video_reels", "video-upload/v27.0/v1", "P/video_reels"]);
 // A system user's key: swapped for its one Page's. Two Pages is a refusal, not a guess.
 const page = (n) => ({ id: `P${n}`, name: `Page ${n}`, access_token: `PAGE${n}`, instagram_business_account: { id: "I", username: "lastcomp" } });
-{ const m = fake({ "me/accounts": { data: [page(1)] } }), w = await m.meta.who(); assert.equal(w.page, "P1"); await sendPost(m.meta, w, { slot: "comp", files: ["a"], caption: "x" }, async () => {});
+{ const m = fake({ "me/accounts": { data: [page(1)] } }), w = await m.meta.who(); assert.equal(w.page, "P1"); await sendPost(m.meta.to, w, { slot: "comp", files: ["a"], caption: "x" }, async () => {});
   assert.ok(m.calls.slice(1).every((c) => c.init.headers.Authorization === "Bearer PAGE1")); }
 await assert.rejects(fake({ "me/accounts": { data: [page(1), page(2)] } }).meta.who(), /2 Pages \(Page 1, Page 2\)/);
 await assert.rejects(fake({ "me/accounts": { data: [] } }).meta.who(), /hasn't been given a Page/);
@@ -63,13 +64,62 @@ assert.ok(r.kept.some((k) => k.facebook?.unsure), "and that was written down bef
 r = await go("comp", ["a"], {}, r.results); assert.deepEqual(r.m.paths(), []);
 r = await go("comp", ["a"], { "status_code": { status_code: "ERROR", status: "bad file" } }); assert.ok(!r.m.paths().includes("I/media_publish"), "a file Instagram couldn't read is never published");
 
+// Buffer, faked: TikTok and YouTube Shorts.
+{
+  const chan = (service, o = {}) => ({ id: `ch-${service}`, name: "lastcomp", service, isDisconnected: false, isLocked: false, isQueuePaused: false, ...o }), both = [chan("tiktok"), chan("youtube"), chan("instagram")];
+  const words = "Top 5 in Evolving Skies, by eBay UK sold median, last 30 days. Which one surprises you?";
+  const run = async ({ channels = both, create = (n) => ({ post: { id: `b${n}` } }), status = () => ({ status: "sent", externalLink: "https://v.test/1" }), upload = { id: "A", status: "ready" }, results = {}, last } = {}) => {
+    const slept = [], T = Date.parse("2026-12-29T16:00:00Z"), calls = [], kept = []; let n = 0;
+    const f = async (url, init) => {
+      const b = JSON.parse(init.body), q = b.query || "upload"; calls.push({ url, b, q, auth: init.headers.Authorization });
+      if (q === "upload") return Response.json(upload);
+      if (q.includes("createPost")) { const r = create(++n, b.variables.input); if (r === "drop") throw new Error("reset"); return Response.json(r.errors ? r : { data: { createPost: r } }); }
+      if (q.includes("organizations")) return Response.json({ data: { account: { organizations: [{ id: "O" }] } } });
+      if (q.includes("channels(")) return Response.json({ data: { channels } });
+      if (q.includes("assets(")) return Response.json({ data: { assets: { edges: [{ node: { id: "A", status: "ready" } }] } } });
+      if (q.includes("posts(")) return Response.json({ data: { posts: { edges: last ? [{ node: { sentAt: last } }] : [] } } });
+      return Response.json({ data: { post: status(b.variables.id) } });
+    };
+    const r = await sendPost(makeBuffer("BKEY", { fetch: f, now: () => T, sleep: async (ms) => slept.push(ms) }).to, null, { slot: "video", files: ["https://x.test/v.mp4"], caption: words, results }, async (x) => kept.push(structuredClone(x)));
+    return { ...r, kept, calls, slept, made: calls.filter((c) => c.q.includes("createPost")).map((c) => c.b.variables.input) };
+  };
+  let v = await run();
+  assert.deepEqual(v.wrong, []); assert.deepEqual(Object.keys(v.results), ["tiktok", "youtube"]); assert.deepEqual(v.made.map((m) => m.channelId), ["ch-tiktok", "ch-youtube"], "never the Instagram in Buffer, which has had it");
+  assert.ok(v.made.every((m) => m.schedulingType === "automatic" && m.mode === "shareNow" && m.assets[0].video.id === "A")); assert.equal(v.calls.filter((c) => c.q === "upload").length, 1, "one upload does both");
+  assert.ok(v.calls.every((c) => c.auth === "Bearer BKEY" && !c.url.includes("BKEY")));
+  assert.equal(v.made[1].metadata.youtube.title, "Top 5 in Evolving Skies, by eBay UK sold median, last 30 days"); assert.equal(v.made[1].metadata.youtube.privacy, "public"); assert.match(v.made[1].text, /Not affiliated/);
+  assert.equal(v.made[0].text, words, "TikTok gets the words that were approved");
+  assert.ok(titleOf(`${"long ".repeat(40)}.`).length <= 100 && !/[<>]/.test(titleOf("a <b> c."))); assert.ok(wordsFor.tiktok(words).metadata.tiktok.isBrandOrganic);
+  v = await run({ upload: { id: "A", status: "processing" } }); assert.deepEqual(v.wrong, []);
+  v = await run({ upload: { id: "A", status: "failed" } }); assert.equal(v.made.length, 0); assert.deepEqual(v.results, {}, "both can be tried again");
+  // Turned down, at once or later: said so, and may be tried again there alone.
+  v = await run({ create: (n) => (n === 1 ? { message: "too long" } : { post: { id: "b" } }) }); assert.deepEqual(v.wrong, ["TikTok: too long"]); assert.deepEqual(Object.keys(v.results), ["youtube"]);
+  v = await run({ status: (id) => (id === "b2" ? { status: "error", error: { message: "bad file" } } : { status: "sent" }) }); assert.deepEqual(v.wrong, ["YouTube Shorts: bad file. Look there before pressing Try again"]); assert.deepEqual(Object.keys(v.results), ["tiktok"]);
+  // Never answered, an error of Buffer's own, or still going: it may be up, so never again by itself.
+  for (const o of [{ create: () => "drop" }, { create: () => ({ __typename: "RestProxyError", message: "gateway" }) }, { create: () => ({ errors: [{ message: "oops", extensions: { code: "UNEXPECTED" } }] }) }, { status: () => ({ status: "sending" }) }]) {
+    v = await run(o); assert.deepEqual(v.results, { tiktok: { unsure: true }, youtube: { unsure: true } }); assert.match(v.wrong[0], /may have gone up/);
+    assert.deepEqual((await run({ results: v.results })).made, []);
+  }
+  v = await run({ create: () => ({ errors: [{ message: "Not authorized", extensions: { code: "UNAUTHORIZED" } }] }) }); assert.deepEqual(v.results, {});
+  // One Short in 24 hours, to the second. TikTok goes either way.
+  v = await run({ last: "2026-12-28T16:02:00Z" }); assert.deepEqual(v.wrong, []); assert.ok(v.slept.includes(150000));
+  v = await run({ last: "2026-12-28T20:00:00Z" }); assert.match(v.wrong[0], /YouTube Shorts: .*24 hours/); assert.deepEqual(Object.keys(v.results), ["tiktok"]);
+  assert.equal(BUFFER_SLOT, "video"); assert.equal(keyWarning("2027-11-27"), null); assert.match(keyWarning("2027-11-28"), /2027-12-28/); assert.match(keyWarning("2028-01-01"), /BUFFER_API_KEY/);
+  // Not connected, dropped off, or two of them: nothing is made there.
+  v = await run({ channels: [chan("youtube"), chan("tiktok", { isDisconnected: true })] }); assert.match(v.wrong[0], /TikTok: it has lost its connection/); assert.deepEqual(v.made.map((m) => m.channelId), ["ch-youtube"]);
+  assert.match((await run({ channels: [chan("youtube")] })).wrong[0], /no account is connected/);
+  assert.equal((await run({ channels: [...both, chan("tiktok", { id: "x" })] })).made.length, 0);
+  assert.ok([...Object.keys(makeMeta("x").to), ...Object.keys(makeBuffer("x").to)].every((k) => LABEL[k]));
+}
+
 // Telegram's address has the token in it, so an error may not.
 await assert.rejects(makeTelegram("SECRET", 1, { fetch: async (u) => { throw new Error(u); } }).call("x", {}), (e) => !e.message.includes("SECRET"));
 
 const read = (p) => readFileSync(new URL(`../${p}`, import.meta.url), "utf8"), route = read("apps/public/app/api/social/telegram/route.js"), pub = read("scripts/publish-social.mjs");
 assert.ok(route.indexOf("status: 503") < route.indexOf("hookSecret(key)") && route.indexOf("status: 401") < route.indexOf("request.json"), "refused before anything is read");
 assert.match(pub, /status=eq\.approved&until_at=gt\./, "taken only while it is approved and in time");
-assert.equal((pub.match(/sendPost\(/g) || []).length, 1); assert.ok(pub.indexOf("if (!mine) continue;") < pub.indexOf("sendPost(meta"));
+assert.equal((pub.match(/sendPost\(/g) || []).length, 1); assert.ok(pub.indexOf("if (!mine) continue;") < pub.indexOf("sendPost({"));
+assert.match(pub, /buffer && mine\.slot === BUFFER_SLOT && buffer\.to/, "only the countdown goes to TikTok and YouTube");
 assert.match(read(".github/workflows/social-publish.yml"), /group: social-publish\n  cancel-in-progress: false/);
 // GitHub's timer runs hours late, so Postgres starts the jobs (060) and a late timer changes nothing.
 { const day = read(".github/workflows/social-day.yml"), timer = read("supabase/migrations/060_job_timer.sql"), steps = day.split("      - ").slice(1);
@@ -78,7 +128,8 @@ assert.match(read(".github/workflows/social-publish.yml"), /group: social-publis
   for (const f of ["market", "track-sold"]) assert.ok(timer.includes(`start_job('${f}.yml', '{"dry_run":"false"}')`), "its default is to only look");
   for (const [, f] of timer.matchAll(/start_job\('([\w-]+\.yml)'/g)) assert.match(read(`.github/workflows/${f}`), /workflow_dispatch:/);
   assert.ok(!/gh[pousr]_|github_pat_/.test(timer)); assert.match(timer, /revoke all on function private\.start_job/); }
-for (const f of ["scripts/queue-social.mjs", "scripts/build-social-day.mjs"]) assert.ok(!read(f).includes("makeMeta"), `${f} can't post`);
+for (const f of ["scripts/queue-social.mjs", "scripts/build-social-day.mjs"]) assert.ok(!/makeMeta|makeBuffer/.test(read(f)), `${f} can't post`);
+{ const look = pub.slice(pub.indexOf('includes("--check")'), pub.indexOf('includes("--connect")')); assert.ok(look.includes("process.exit(0)") && !/sendPost|patch\(|say\(|\.to\b/.test(look), "a check only reads"); }
 console.log("social queue: ok");
 
 // The page the bio link opens: only posts that went out, each with its own cards.
