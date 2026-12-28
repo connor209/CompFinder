@@ -500,6 +500,10 @@ stream` (the relay, only while streaming).
   card page's price and only raw counted sales, and that it spends nothing
   before checking it can save.
 
+- `scripts/check-parse.mjs` — every script and tool at least starts: a merge
+  declared one name twice in `update-catalogue.mjs` and the new cards step died
+  at 05:20 on 2026-12-28, with every other check green.
+
 - `scripts/check-vercelignore.mjs` — the public page's Vercel ignoreCommand only
   ever exits 0 or 1: a previous SHA missing from the shallow clone means build.
 

@@ -106,7 +106,7 @@ const placed = new Map(todo.map((e) => [e, e.held.length ? placeHeldSet(e, group
 for (const same of Map.groupBy([...placed].filter(([e, s]) => !s.why && !e.held.length), ([, s]) => s.group.id).values()) {
   if (same.length > 1) for (const [e, s] of same) placed.set(e, { why: `two of Cardmarket's new sets look like ${s.group.name}` });
 }
-const add = [], left = [], report = [];
+const add = [], left = [], setLines = [];
 for (const [e, set] of placed) {
   const cards = e.cards.filter((c) => !notACard(c.name)), skipped = e.cards.length - cards.length;
   const { found, left: unsure } = set.why ? { found: new Map(), left: cards.map((c) => ({ ...c, why: set.why })) } : numberCards(cards, set.theirs, e.held, { ordered: !isPromoSet(set.expansion) });
@@ -116,13 +116,13 @@ for (const [e, set] of placed) {
   }
   const label = set.expansion || e.held[0]?.expansion || e.sealed[0] || `set ${e.id}`, code = set.code || e.held[0]?.expansion_code || "";
   left.push(...unsure.map((c) => ({ ...c, set: label, code, known: !!(set.expansion || e.held.length) })));
-  report.push({ label, code, lang: set.lang || "", found: found.size, unsure: unsure.length, skipped, why: set.why || [...new Set(unsure.map((c) => c.why))].join("; ") });
+  setLines.push({ label, code, lang: set.lang || "", found: found.size, unsure: unsure.length, skipped, why: set.why || [...new Set(unsure.map((c) => c.why))].join("; ") });
 }
 
 // -- say so ------------------------------------------------------------------
-report.sort((a, b) => b.found - a.found || b.unsure - a.unsure);
+setLines.sort((a, b) => b.found - a.found || b.unsure - a.unsure);
 console.log(`\n${add.length} to add, ${left.length} not certain, ${missing - add.length - left.length} online codes and jumbo cards skipped\n`);
-for (const r of report) console.log(`${String(r.found).padStart(4)} added ${String(r.unsure).padStart(4)} left  ${r.label}${r.code ? ` (${r.code}${r.lang && `, ${r.lang}`})` : ""}${r.why ? `: ${r.why}` : ""}`);
+for (const r of setLines) console.log(`${String(r.found).padStart(4)} added ${String(r.unsure).padStart(4)} left  ${r.label}${r.code ? ` (${r.code}${r.lang && `, ${r.lang}`})` : ""}${r.why ? `: ${r.why}` : ""}`);
 console.log("\nA few of them:");
 for (const r of add.filter((_, i) => i % Math.ceil(add.length / 25 || 1) === 0)) console.log(`  ${r.cardmarket_id} ${r.name} ${r.collector_number} · ${r.expansion} · ${r.rarity || "no rarity"}`);
 if (left.length) {
