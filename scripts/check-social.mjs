@@ -5,11 +5,11 @@
  */
 import assert from "node:assert/strict";
 import { MAX_SECONDS, MIN_SECONDS, PLAN, faults, makeVideo, seconds } from "../tools/social/video.mjs";
-import { PLACEHOLDER, compOfTheDay, daySet, day, gbp, higherLowerAnswer, move, strip, unfilled, videoCard } from "../tools/social/templates.mjs";
+import { PLACEHOLDER, compOfTheDay, daySet, day, gbp, higherLower, higherLowerAnswer, move, strip, unfilled, videoCard } from "../tools/social/templates.mjs";
 
 const pic = "data:image/png;base64,AAAA";
 const card = (o = {}) => ({ name: "Umbreon VMAX", set: "Evolving Skies", number: "215/203", image: pic, medianPence: 102519, loPence: 90000, hiPence: 114065, sales: 9, lastPence: 100000, lastDate: "2026-12-06",
-  linePence: 102000, lineSales: 8, wasPence: 100, nowPence: 120, pct: 0.2, strip: [{ pence: 90000 }, { pence: 900000, junk: true }, { pence: 100000 }], ...o });
+  linePence: 102000, lineSales: 8, wasPence: 100, nowPence: 120, pct: 0.2, strip: [{ pence: 90000, on: "2026-12-02" }, { pence: 900000, junk: true }, { pence: 100000, on: "2026-12-06" }], ...o });
 const full = () => ({ comp: card(), top: { set: "Evolving Skies", cards: [1, 2, 3, 4, 5].map(() => card()), asOf: "2026-12-07" }, moves: { up: [card()], down: [card({ pct: -0.2 })], asOf: "2026-12-07" }, quiz: card(), answer: card() });
 
 for (const [name, html] of daySet(PLACEHOLDER)) if (name !== "4-video-7-outro") assert.ok(unfilled(html).length, `${name} with nothing filled in must be held`);
@@ -29,6 +29,17 @@ const s = strip([{ pence: 100 }, { pence: 110 }, { pence: 900, junk: true }], 20
 assert.equal((s.match(/class="last"/g) || []).length, 1);
 assert.equal((s.match(/<i /g) || []).length, 2, "a sale we left out is never drawn");
 assert.ok(s.includes("£1.10"));
+
+// Previous sales: the three counted ones before the last, each with its day.
+{
+  const run = [500, 100, 200, 300, 777].map((p, i) => ({ pence: p * 100, on: `2026-12-0${i + 1}` })); run.splice(3, 0, { pence: 88800, on: "2026-12-04", junk: true });
+  const list = (html) => [...html.matchAll(/<p><span class="muted">([^<]+)<\/span><b>([^<]+)<\/b><\/p>/g)].map((m) => `${m[1]} ${m[2]}`);
+  for (const draw of [compOfTheDay, higherLower]) {
+    assert.deepEqual(list(draw(card({ strip: run }))), ["2 Dec £100.00", "3 Dec £200.00", "4 Dec £300.00"]);
+    assert.ok(unfilled(draw(card({ strip: run.map(({ on, ...s }) => s) }))).length, "a sale with no day: held");
+  }
+  assert.ok(!higherLower(card({ strip: run })).includes("777.00"), "the question never shows the sale it is asking about");
+}
 
 assert.ok(higherLowerAnswer(card({ lastPence: 110000 })).includes("Higher."));
 assert.ok(higherLowerAnswer(card({ lastPence: 90000 })).includes("Lower."));

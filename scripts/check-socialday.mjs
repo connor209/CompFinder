@@ -21,6 +21,7 @@ const steady = [1000, 1010, 990, 1000, 1020];
 assert.equal(why(sold(1, steady)), null);
 const five = facts(item(1), look(1), [...sold(1, steady), ...sold(1, [9000, 9000, 9000], { uk: false }), ...sold(1, [5000], { back: 30 })], ASOF);
 assert.deepEqual([five.medianPence, five.sales, five.loPence, five.hiPence, five.lastPence], [1000, 5, 990, 1020, 1000], "UK sellers only, inside 30 days");
+assert.deepEqual(five.strip.at(-1), { pence: 1000, on: ASOF }, "each sale keeps its day, for Previous sales");
 assert.match(why(sold(1, [1000, 1000, 1000])), /only 3 UK sales/);
 assert.match(why(sold(1, [2250, 2300, 19500, 22000, 22495])), /too far apart/, "Sylveon ex 156: another printing in with it");
 assert.match(why([...sold(1, [3000, 3000, 3100, 3000, 3000]), ...sold(1, [1700, 1700, 1700, 1700], { back: 31 })]), /moved 76% in a week on 5 sales/, "a jump on thin sales");
