@@ -55,6 +55,7 @@ footer{border-top:2px solid var(--hair);padding-top:26px;margin-top:auto;flex:no
 .strip i{display:block;flex:1;background:var(--bar);position:relative}
 .strip i.last{background:var(--ink)}
 .strip b{position:absolute;right:0;bottom:calc(100% + 12px);font-weight:800;font-size:34px;line-height:1;letter-spacing:-.02em;font-style:normal;white-space:nowrap}
+.prev{margin:auto 0;padding:14px 0}.prev .label{font-size:.72em;padding-bottom:8px}.prev p+p{display:flex;justify-content:space-between;border-top:2px solid var(--hair);padding:.2em 0}.prev b{font-weight:800;letter-spacing:-.02em}
 .stats{display:flex;border-top:2px solid var(--hair)}.stats>div{flex:1;padding-top:20px}
 .stats .label{font-size:16px}.stats strong{display:block;margin-top:6px;font-weight:800;font-size:36px;letter-spacing:-.02em;white-space:nowrap}
 `;
@@ -90,13 +91,20 @@ export function strip(sales, height, { price = true } = {}) {
   return `<div class="strip${blank ? " nosales" : ""}" style="height:${height}px;gap:${Math.round(984 / real.length / 4)}px">${bars.join("")}</div>`;
 }
 
+/** The three counted sales before the last one, dated, oldest first so they run down into it. One without a date holds the post. */
+export function previous(sales, size) {
+  const rows = (sales || []).filter((s) => !s.junk && s.pence > 0).slice(-4, -1);
+  return `<div class="prev" style="font-size:${size}px"><p class="label">Previous sales</p>${rows.map((s) => `<p><span class="muted">${day(s.on)}</span><b>${gbp(s.pence)}</b></p>`).join("")}</div>`;
+}
+
 /* Slot 1 */
 export function compOfTheDay(c) {
   return page(POST, "light", `${head("light", "Comp of the day")}
-<div style="display:flex;gap:40px;margin-top:52px">${scan(c, 380)}
+<div style="display:flex;gap:40px;margin-top:52px">${scan(c, 400)}
 <div style="flex:1;min-width:0;display:flex;flex-direction:column">
 ${fit("h2", name(c), 58, 2)}<p class="muted" style="font-size:24px;margin-top:12px">${setOf(c)} · ${num(c)}</p>
-<p class="label" style="margin-top:auto;color:var(--ink)">Last comp</p>
+${previous(c.strip, 26)}
+<p class="label" style="color:var(--ink)">Last comp</p>
 ${fit("p", gbp(c.lastPence), 136, 1, "font-weight:900;letter-spacing:-.05em;line-height:1;margin:4px 0 0 -5px;white-space:nowrap")}
 <p class="muted" style="font-size:24px;margin-top:14px">Sold ${day(c.lastDate)} on eBay UK, raw card</p>
 </div></div>
@@ -169,8 +177,9 @@ export function higherLower(c) {
   const side = (t, w) => `<div style="flex:1;border:4px solid var(--ink);height:120px;display:flex;align-items:center;justify-content:center;gap:16px;font-weight:800;font-size:46px;letter-spacing:-.02em">${t} ${w}</div>`;
   return page(TALL, "dark", `${head("dark", "")}
 <h1 style="font-size:132px;margin-top:46px">Higher or <span class="box">lower?</span></h1>
-<div style="display:flex;gap:44px;margin-top:52px">${scan(c, 420)}<div style="flex:1;min-width:0;display:flex;flex-direction:column">${fit("h2", name(c), 58, 3)}<p class="muted" style="font-size:28px;margin-top:14px">${setOf(c)}<br>${num(c)}</p>
-<p style="font-size:34px;margin-top:auto">Did the last one sell above or below</p>${fit("p", gbp(c.linePence), 128, 1, "font-weight:900;letter-spacing:-.05em;line-height:1;margin-top:8px;white-space:nowrap")}</div></div>
+<div style="display:flex;gap:44px;margin-top:52px">${scan(c, 440)}<div style="flex:1;min-width:0;display:flex;flex-direction:column">${fit("h2", name(c), 58, 3)}<p class="muted" style="font-size:28px;margin-top:14px">${setOf(c)}<br>${num(c)}</p>
+${previous(c.strip, 30)}
+<p style="font-size:34px">Did the last one sell above or below</p>${fit("p", gbp(c.linePence), 128, 1, "font-weight:900;letter-spacing:-.05em;line-height:1;margin-top:8px;white-space:nowrap")}</div></div>
 <div style="display:flex;gap:28px;margin-top:auto">${side("▲", "Higher")}${side("▼", "Lower")}</div>
 <p class="muted" style="font-size:28px;margin-top:28px">Answer tomorrow morning. That price is the middle of ${count(c.lineSales)} eBay UK sales.</p>`);
 }

@@ -44,7 +44,7 @@ export function facts(item, look, sales, asOf, { noPicture = new Set(), config: 
     id: item.id, q: item.q, name: item.name, set: item.set_name, setSlug: item.set_slug, number: item.number, rarity: item.rarity, image: item.image, guidePence: item.pence ?? null,
     medianPence: now, loPence: pence.length ? Math.min(...pence) : null, hiPence: pence.length ? Math.max(...pence) : null, sales: month.length,
     // eBay's answer gives the day and not the time, so two sales on the last day have no "last".
-    lastPence: tied || !month.length ? null : month.at(-1).pence, lastDate: lastDay || null, strip: month.map((s) => ({ pence: s.pence })),
+    lastPence: tied || !month.length ? null : month.at(-1).pence, lastDate: lastDay || null, strip: month.map((s) => ({ pence: s.pence, on: s.sold_on })),
     thisWeek: between(7, 0).map((s) => s.pence), weekBefore: between(14, 7).map((s) => s.pence), lookedAt: look?.looked_at || null
   };
   c.why = !look?.looked_at ? "not looked up yet"
