@@ -1794,6 +1794,11 @@ page and its picture.
   Cardmarket's average, labelled.
 - **Five ranked cards make a ranking.** 113 sets had one on the day, 45 of them
   with no page before. A published set without one keeps its old page.
+- **A ranked card gets a page for Google** (`lib/ranked-cards.js`, row 4 of
+  `post_facets`, about 1,550 beside the 455 by hand). Cards are only ever added:
+  21st place one week must not flip a page to `noindex`. No current price just
+  takes it out of the sitemap. A list that can't be read is "don't know", so the
+  page says neither canonical nor `noindex`. Read it through `rankedCards()`.
 - **`/sets` and the sitemap read row 3 of `post_facets`**, written by
   `build-set-boards.mjs` at the end of the tracker's run. Until it has run,
   `/sets` is what it was. `loadAllSets()` is now `/grading`'s.

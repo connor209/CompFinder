@@ -347,12 +347,17 @@ export function derive(card, searchText, soldRes, liveRes, windowDays = DEFAULT_
 
   // How often the card sells is about every sale on eBay UK, wherever the
   // seller is, so it doesn't narrow when the price does.
+  // Counted back from the day we looked, not from today: a price held six weeks
+  // knows nothing of the sales since, and read as "Hard to sell, nothing recently".
+  const looked = Date.parse(soldRes.fetchedAt) || Date.now();
+  const missed = windowDays === DEFAULT_SOLD_WINDOW ? 0 : (Date.now() - looked) / 86400000;
   const liquidity = assessLiquidity({
+    now: looked,
     used: (priced.wide.rec && priced.wide.rec.included) || [],
     response: soldRes,
     comps,
     activeCount: (liveRes.comps || []).length ? liveUkCount : null,
-    windowDays
+    windowDays: Math.max(1, windowDays - missed)
   });
   const confidence = assessConfidence({ rec, comps, windowDays });
 

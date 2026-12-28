@@ -94,6 +94,14 @@ if (state.status === "ready") {
   if (!state.fromCache) fail("the state doesn't carry when it was priced");
 }
 
+// A price held for weeks: how fast it sells is counted back from the look, or
+// every card we haven't got round to lately reads as one that never sells.
+{
+  const aged = (days) => ({ ...SOLD, comps: [1, 2, 7, 13, 20, 29].map((d) => comp(80000 + d, d + days)), fetchedAt: new Date(now - days * DAY).toISOString() });
+  const band = (days) => seeded({ card: CARD, sold: aged(days) }, HIT, 90).derived.liquidity.label;
+  eq("a look 50 days old sells as fast as it did", band(50), band(0));
+}
+
 // --- 3. everything else falls through ---------------------------------------
 // These must all return loading so the client path runs exactly as before.
 for (const [label, initial] of [
