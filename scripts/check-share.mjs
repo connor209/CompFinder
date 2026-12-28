@@ -20,6 +20,7 @@ import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { dirname, join } from "node:path";
 import { shareFields, fit, shortDate, drawableArt, DRAWABLE_TYPES } from "../apps/public/lib/share-card.js";
+import { shareBundle, shareLink, shareWords } from "../apps/public/lib/share-link.js";
 import { setShareFields, setsShareFields, totalGbp, TOP_ROWS } from "../apps/public/lib/set-share.js";
 import { setsFromManifest, hubView } from "../apps/public/lib/card-page.js";
 
@@ -223,12 +224,43 @@ const BUTTON = "apps/public/app/ShareButton.js";
 const button = read(BUTTON);
 ok(`${BUTTON} decides on the pointer`, button.includes("(pointer: coarse)"));
 ok(`${BUTTON} only reaches the share sheet behind that`,
-   /touch && navigator\.canShare/.test(button));
+   /if \(touch && navigator\.share\)/.test(button) && (button.match(/navigator\.share\(/g) || []).length === 1);
 ok(`${BUTTON} still has a plain download`, button.includes("a.download"));
 // Passing the blob rather than a promise breaks Safari, which needs the
 // ClipboardItem constructed inside the gesture.
 ok(`${BUTTON} hands the clipboard a promise, not an awaited blob`,
    /ClipboardItem\(\{ "image\/png": png\(\) \}\)/.test(button));
+
+/* -- 9. the link and the words that go with the picture ------------------ */
+const SITE = "https://www.lastcomp.co.uk";
+const Q = "Umbreon VMAX 215/203 Evolving Skies";
+const link = (query, days = 90, q = Q) => decodeURIComponent(shareLink({ site: SITE, query, q, days }));
+eq("a typed search shares the card's proper address", link("umbreon vmax 215"), `${SITE}/card/${Q}`);
+eq("a graded ask is carried", link("umbreon vmax 215 psa 10"), `${SITE}/card/PSA 10 ${Q}`);
+eq("...and so is the window", link(`PSA 10 ${Q}`, 30), `${SITE}/card/PSA 10 ${Q}?days=30`);
+eq("a reverse holo isn't in the proper spelling, so the address stays", link("umbreon 215 reverse holo"), `${SITE}/card/umbreon 215 reverse holo`);
+eq("nor is a stamped copy", link("umbreon 215 prerelease stamped"), `${SITE}/card/umbreon 215 prerelease stamped`);
+eq("a card we couldn't place keeps what was typed", link("odd thing", 90, null), `${SITE}/card/odd thing`);
+
+const said = { ...UMBREON, query: Q, looked: "2026-08-22T06:00:00Z" };
+eq("the words: figure, source, and the day we looked", shareWords(said), "Umbreon VMAX 215 usually sells for £837.48. From 8 eBay UK sales in 90 days, looked up 22 Aug 2026.");
+eq("one sale, looked up now", shareWords({ ...said, used: 1, windowDays: 30, looked: null }), "Umbreon VMAX 215 usually sells for £837.48. From 1 eBay UK sale in 30 days, looked up 25 Aug 2026.");
+ok("a slab's price says it's a slab", shareWords({ ...said, query: `PSA 10 ${Q}` }).startsWith("Umbreon VMAX 215 (PSA 10 slab) usually"));
+ok("a reverse holo's says that", shareWords({ ...said, query: "umbreon 215 reverse holo" }).includes("(reverse holo)"));
+eq("no price, no figure", shareWords({ ...said, marketPence: null }), "Umbreon VMAX 215 on Last Comp");
+for (const term of ["cheapest", "askPence", "listing"]) ok(`the words don't reach for ${term}`, !read("apps/public/lib/share-link.js").includes(term));
+
+const kind = (canShare) => { const b = shareBundle({ file: "F", words: "W", link: "L", canShare }); return b && Object.keys(b).join("+"); };
+eq("picture and link together where the phone takes both", kind(() => true), "files+text");
+ok("...with the link in the words, where it can't be dropped on its own", shareBundle({ file: "F", words: "W", link: "L", canShare: () => true }).text === "W\nL");
+eq("a phone that won't take words with a picture", kind((d) => !(d.files && d.text)), "files+url");
+eq("one or the other: the link wins", kind((d) => !(d.files && (d.text || d.url))), "text+url");
+eq("no pictures at all", kind((d) => !d.files), "text+url");
+eq("only pictures", kind((d) => !d.text && !d.url), "files");
+eq("nothing", kind(() => false), null);
+eq("a phone we can't ask gets the link", kind(undefined), "text+url");
+eq("a phone that throws when asked", kind(() => { throw new TypeError(); }), null);
+ok(`${BUTTON} copies the link on every device`, /\{can\.text && <button/.test(button) && button.includes("writeText(link)"));
 
 if (failed) {
   console.error(`\ncheck-share: ${failed} failed`);

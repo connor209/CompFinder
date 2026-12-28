@@ -98,6 +98,7 @@ button.link { border:0; background:none; padding:0; font-size:inherit; cursor:po
 .btn.ghost:hover, .sharebtn:hover:not(:disabled) { background:var(--side); }
 .btn[aria-pressed="true"] { border-width:3px; }
 .sharebtn { min-height:44px; padding:0 16px; margin-top:12px; font-size:15px; }
+.sharebtns { display:flex; flex-wrap:wrap; gap:0 8px; }
 .sharebtn:disabled { opacity:.6; cursor:default; }
 .keep { display:flex; align-items:center; flex-wrap:wrap; gap:10px; margin-top:12px; }
 .disclosure { margin:10px 0 14px; font-size:14px; line-height:1.45; color:var(--soft); }

@@ -15,6 +15,8 @@ import { remember as rememberHandoff } from "@/lib/card-handoff";
 import { SOLD_WINDOWS, cardHref, windowFromParam } from "@/lib/windows";
 import { VARIANTS, variantQueryTerms } from "@/lib/variants";
 import { CardArt, Crumb, SearchProgress, gbp } from "../../ui";
+import { shareLink, shareWords } from "@/lib/share-link";
+import { siteUrl } from "@/lib/indexing";
 import ShareButton from "../../ShareButton";
 import { TrayButton } from "../../PostTray";
 import KeepButtons from "../../KeepButtons";
@@ -278,6 +280,8 @@ function Answer({ query, card, d, set = null, siblings = [], pokemon = [], pendi
               <h2>Send the price to someone</h2>
               <ShareButton
                 payload={sharePayload}
+                link={shareLink({ site: siteUrl(), query, q: card.q, days })}
+                words={shareWords({ ...sharePayload, looked: lookedUp })}
                 filename={`lastcomp-${name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "") || "card"}.png`}
               />
             </section>
