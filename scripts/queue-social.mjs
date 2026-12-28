@@ -16,6 +16,7 @@ import { join } from "node:path";
 import { HOOK_URL, NAMES, buttons, hookSecret } from "../apps/public/lib/social/queue.js";
 import { CONFIG } from "../tools/social/config.mjs";
 import { addDays, londonDay, londonTime } from "../tools/social/pick.mjs";
+import { KIND } from "../tools/social/meta.mjs";
 import { makeTelegram } from "../tools/social/telegram.mjs";
 import { makeRest } from "./lib/rest.mjs";
 
@@ -77,7 +78,7 @@ await tg.say([`${nice}: ${rows.length} ${rows.length === 1 ? "post" : "posts"} t
   ...(E.META_PAGE_TOKEN ? [] : ["Instagram and Facebook aren't connected yet, so approving only marks a post for now."]),
   ...held.map((h) => `\nHeld: ${NAMES[h.slot]}. ${h.why}`)].join("\n"));
 for (const row of rows) {
-  const text = `${NAMES[row.slot]}, ${CONFIG.at[row.slot] || CONFIG.at.comp}\n\n${row.caption}`, reply_markup = buttons(token, chat, row);
+  const text = `${NAMES[row.slot]}, ${CONFIG.at[row.slot] || CONFIG.at.comp}\n\n${row.caption}${E.BUFFER_API_KEY && KIND[row.slot] === "reel" ? "\n\nAlso goes to TikTok and YouTube Shorts." : ""}`, reply_markup = buttons(token, chat, row);
   if (row.files.length > 1) { await tg.send("sendMediaGroup", { media: row.files.map((media) => ({ type: "photo", media })) }); await tg.say(text, reply_markup); }
   else await tg.send(row.slot === "video" ? "sendVideo" : "sendPhoto", { [row.slot === "video" ? "video" : "photo"]: row.files[0], caption: text.slice(0, 1024), reply_markup, ...(row.slot === "video" && { width: 1080, height: 1920, supports_streaming: true }) });
 }

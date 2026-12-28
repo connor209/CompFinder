@@ -7,13 +7,15 @@
  *   node scripts/publish-social.mjs --connect   # point Telegram's buttons at the site, and say who we'd post as
  */
 import { HOOK_URL, NAMES, buttons, hookSecret } from "../apps/public/lib/social/queue.js";
-import { makeMeta, sendPost } from "../tools/social/meta.mjs";
+import { makeBuffer } from "../tools/social/buffer.mjs";
+import { KIND, LABEL, makeMeta, sendPost } from "../tools/social/meta.mjs";
 import { londonDay, londonTime } from "../tools/social/pick.mjs";
 import { makeTelegram } from "../tools/social/telegram.mjs";
 import { makeRest } from "./lib/rest.mjs";
 
 const E = process.env, token = E.AUDIT_TOKEN, chat = E.TELEGRAM_CHAT_ID, WAIT = 11 * 60000;
-const tg = makeTelegram(E.TELEGRAM_BOT_TOKEN, chat), meta = E.META_PAGE_TOKEN ? makeMeta(E.META_PAGE_TOKEN) : null;
+const tg = makeTelegram(E.TELEGRAM_BOT_TOKEN, chat), meta = E.META_PAGE_TOKEN ? makeMeta(E.META_PAGE_TOKEN) : null, buffer = E.BUFFER_API_KEY ? makeBuffer(E.BUFFER_API_KEY) : null;
+const list = (names) => names.map((n) => LABEL[n]).join(", ").replace(/, ([^,]*)$/, " and $1");
 // A message that won't send must never stop a post being recorded.
 const say = async (text, markup) => { console.log(text); if (tg?.ready) await tg.say(text, markup).catch((e) => console.log(`::warning::${e.message}`)); };
 
@@ -26,6 +28,9 @@ if (process.argv.includes("--connect")) {
   }
   if (!meta) console.log("::notice::META_PAGE_TOKEN isn't saved yet, so nothing can be posted.");
   else { const w = await meta.who(); await say(`Ready to post to the Facebook Page ${w.pageName} and ${w.ig ? `Instagram @${w.igName}` : "NO Instagram: none is linked to that Page"}.`); }
+  if (!buffer) console.log("::notice::BUFFER_API_KEY isn't saved yet, so videos won't go to TikTok or YouTube.");
+  else try { const w = await buffer.who(), on = (n) => (w[n] ? `${LABEL[n]} as ${w[n].name}${w[n].isDisconnected ? " (it needs reconnecting in Buffer)" : ""}` : `NO ${LABEL[n]}: it isn't connected in Buffer`); await say(`Videos also go to ${on("tiktok")}, and to ${on("youtube")}.`); }
+  catch (err) { await say(`Buffer: ${err.message}.`); }
 }
 
 const { call, patch } = makeRest(E.NEXT_PUBLIC_SUPABASE_URL, E.SUPABASE_SERVICE_ROLE_KEY), day = londonDay(Date.now());
@@ -37,7 +42,7 @@ const failed = (r, why) => patch(at(r), { status: "failed", why }).then(() => sa
 
 // Runs never overlap, so a post still marked as going out was dropped by one that died.
 for (const r of rows.filter((x) => x.status === "posting")) {
-  const maybe = Object.entries(r.results || {}).filter(([, v]) => v.unsure).map(([k]) => k);
+  const maybe = Object.entries(r.results || {}).filter(([, v]) => v.unsure).map(([k]) => LABEL[k]);
   await failed(r, `The job stopped part way.${maybe.length ? ` It may already be on ${maybe.join(" and ")}, so look there. I won't try it there again.` : ""}`);
 }
 
@@ -59,9 +64,9 @@ for (const r of soon) {
   if (!mine) continue;
   try {
     who ||= await meta.who();
-    const { results, wrong } = await sendPost(meta, who, mine, (results) => patch(at(mine), { results }));
+    const { results, wrong } = await sendPost({ ...meta.to, ...(buffer && KIND[mine.slot] === "reel" && buffer.to) }, who, mine, (results) => patch(at(mine), { results }));
     if (wrong.length) { bad++; await failed({ ...mine, results }, wrong.join("\n")); }
-    else { await patch(at(mine), { status: "posted", posted_at: new Date().toISOString(), why: null }); await say(`Posted: ${NAMES[mine.slot]}, on Instagram and Facebook.`); }
+    else { await patch(at(mine), { status: "posted", posted_at: new Date().toISOString(), why: null }); await say(`Posted: ${NAMES[mine.slot]}, on ${list(Object.keys(results))}.`); }
   } catch (err) { bad++; await failed(mine, err.message); }
 }
 console.log(`${soon.length} looked at, ${bad} with something wrong`);
