@@ -9,7 +9,8 @@
 # Started on time by Postgres (migration 060); GitHub's own timer runs hours late,
 # and a late one stops at once because the day is already made.
 #
-# Needs migrations 054, 058 (yesterday's answer) and 059 (approving), and 063 for Guess the price.
+# Needs migrations 054, 058 (yesterday's answer) and 059 (approving), 063 for Guess the price
+# and 064 for the explainers.
 name: Build today's social posts
 
 on:

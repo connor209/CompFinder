@@ -44,7 +44,8 @@ catch (err) {
 }
 const gone = new Set(before.filter((r) => r.status === "posting" || r.status === "posted").map((r) => r.slot));
 
-const FILES = { answer: /^5-higher-or-lower-answer\.png$/, comp: /^1-/, top: /^2-/, movers: /^3-/, video: /^4-.*\.mp4$/, guess: /^6-guess-(?:1-ask\.png|the-price\.mp4)$/, quiz: /^5-higher-or-lower\.png$/ };
+const LATER = { guess: "063_guess_the_price.sql", explainer: "064_explainers.sql" };
+const FILES = { answer: /^5-higher-or-lower-answer\.png$/, comp: /^1-/, top: /^2-/, movers: /^3-/, video: /^4-.*\.mp4$/, guess: /^6-guess-(?:1-ask\.png|the-price\.mp4)$/, quiz: /^5-higher-or-lower\.png$/, explainer: /^7-/ };
 const storage = (path, init) => fetch(`${url}/storage/v1/${path}`, { ...init, headers: { apikey: key, Authorization: `Bearer ${key}`, ...init.headers }, signal: AbortSignal.timeout(120000) });
 /** Instagram takes JPEG and nothing else. */
 function asJpeg(file) {
@@ -64,18 +65,18 @@ await tg.call("setWebhook", { url: HOOK_URL, secret_token: hookSecret(token), al
 const names = readdirSync(out).sort(), rows = [], held = []; let unready = null;
 for (const slot of Object.keys(NAMES)) {
   if (gone.has(slot) || (only && slot !== only)) continue;
+  if (slot === "explainer" && !picked.explainer && !picked.held.explainer) continue; // each has had its turn
   const mine = names.filter((f) => FILES[slot].test(f)).sort((a, b) => b.endsWith(".mp4") - a.endsWith(".mp4")), rev = randomBytes(6).toString("hex"), at = CONFIG.at[slot] || CONFIG.at.comp;
   const why = picked.held[slot] || (mine.length && picked.captions[slot] ? null : "it wasn't drawn");
   const files = []; if (!why) for (const [n, f] of mine.entries()) files.push(await put(join(out, f), rev, n + 1));
   const row = { day, slot, rev, status: why ? "held" : "pending", caption: picked.captions[slot] || "", files, why, due_at: new Date(londonTime(day, at)).toISOString(), until_at: new Date(londonTime(day, CONFIG.closes)).toISOString(), results: {}, decided_at: null, nudged_at: null, posted_at: null };
   (why ? held : rows).push(row);
 }
-// Until 063 has been run the table refuses this one, and a refusal takes every row sent with it.
-const g = [...rows, ...held].find((r) => r.slot === "guess");
-if (g) await upsert("social_posts", [g], "day,slot").catch((err) => {
+// Until its migration has been run the table refuses one of these, and a refusal takes every row sent with it.
+for (const g of [...rows, ...held].filter((r) => LATER[r.slot])) await upsert("social_posts", [g], "day,slot").catch((err) => {
   if (!/23514/.test(err.message)) throw err;
   if (rows.includes(g)) rows.splice(rows.indexOf(g), 1); else held.splice(held.indexOf(g), 1);
-  unready = "\nNot sent: Guess the price. It needs migration 063_guess_the_price.sql run in Supabase first.";
+  unready = `${unready || ""}\nNot sent: ${NAMES[g.slot]}. It needs migration ${LATER[g.slot]} run in Supabase first.`;
 });
 // Saved before anybody is asked, or a quick press would find nothing there.
 if (rows.length || held.length) await upsert("social_posts", [...rows, ...held], "day,slot");
