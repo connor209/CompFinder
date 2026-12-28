@@ -54,6 +54,9 @@ minutes, **Post what's approved**) posts rows that say approved and are due.
 - **The key runs out on 28 December 2027.** Telegram says so every morning for the
   last 30 days. The date is `KEY_ENDS` in `buffer.mjs`.
 - `check` in the workflow only reads: what's connected and what would be sent.
+- **TikTok gets its own copy of the countdown** with no logo or address in it or in
+  its words. Its Content Sharing Guidelines forbid both and can close an account for
+  it (read 28 Dec 2026). It is the second file on the post; no second file, no TikTok.
 - **TikTok posts carry its "Promotional content" label**, TikTok's own rule for an
   account posting about its own site.
 - **Postgres starts the jobs** (migration 060), because GitHub's own timer ran 5 to

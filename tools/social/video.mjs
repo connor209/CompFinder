@@ -32,7 +32,9 @@ export const GUESS_PLAN = [
   ["6-guess-6-end", 3.8, "slideup", SLIDE]
 ];
 export const TOP_VIDEO = { plan: PLAN, name: "4-top5-video.mp4", min: MIN_SECONDS, max: MAX_SECONDS };
-export const GUESS_VIDEO = { plan: GUESS_PLAN, name: "6-guess-the-price.mp4", min: 10, max: 16, keep: "6-guess-1-ask" };
+/** The countdown again for TikTok, on frames with no logo or address. Made first, and named to sort second. */
+export const CLEAN_VIDEO = { ...TOP_VIDEO, name: "4-top5b-tiktok.mp4", keep: PLAN.map(([f]) => f), plan: PLAN.map(([f, ...how]) => [{ "4-video-1-intro": "4-video-8-intro-clean", "4-video-7-outro": "4-video-9-outro-clean" }[f] || f, ...how]) };
+export const GUESS_VIDEO = { plan: GUESS_PLAN, name: "6-guess-the-price.mp4", min: 10, max: 16, keep: ["6-guess-1-ask"] };
 export const seconds = (plan = PLAN) => plan.reduce((t, [, s, , over = 0]) => t + s - over, 0);
 
 function args(dir, out, PLAN) {
@@ -61,7 +63,7 @@ export function faults(probe, { plan, min, max } = TOP_VIDEO) {
 
 /** Makes `<dir>/<name>` and clears its frames away. { file } or { why }. */
 export function makeVideo(dir, video = TOP_VIDEO) {
-  const { plan, name, keep } = video, missing = plan.map(([f]) => f).filter((f) => !existsSync(join(dir, `${f}.png`)));
+  const { plan, name, keep = [] } = video, missing = plan.map(([f]) => f).filter((f) => !existsSync(join(dir, `${f}.png`)));
   if (missing.length) return { why: `no frame for ${missing.join(", ")}` };
   const file = join(dir, name), run = spawnSync("ffmpeg", args(dir, file, plan), { encoding: "utf8", timeout: 300000 });
   const fail = (why) => { rmSync(file, { force: true }); return { why }; };
@@ -69,6 +71,6 @@ export function makeVideo(dir, video = TOP_VIDEO) {
   const probe = spawnSync("ffprobe", ["-v", "error", "-of", "json", "-show_streams", "-show_format", file], { encoding: "utf8", timeout: 30000 });
   let bad; try { bad = faults(JSON.parse(probe.stdout), video); } catch { bad = ["it couldn't be read back"]; }
   if (bad.length) return fail(bad.join("; "));
-  plan.filter(([f]) => f !== keep).forEach(([f]) => rmSync(join(dir, `${f}.png`)));
+  plan.filter(([f]) => !keep.includes(f)).forEach(([f]) => rmSync(join(dir, `${f}.png`)));
   return { file };
 }

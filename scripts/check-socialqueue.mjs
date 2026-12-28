@@ -67,8 +67,8 @@ r = await go("comp", ["a"], { "status_code": { status_code: "ERROR", status: "ba
 // Buffer, faked: TikTok and YouTube Shorts.
 {
   const chan = (service, o = {}) => ({ id: `ch-${service}`, name: "lastcomp", service, isDisconnected: false, isLocked: false, isQueuePaused: false, ...o }), both = [chan("tiktok"), chan("youtube"), chan("instagram")];
-  const words = "Top 5 in Evolving Skies, by eBay UK sold median, last 30 days. Which one surprises you?";
-  const run = async ({ channels = both, create = (n) => ({ post: { id: `b${n}` } }), status = () => ({ status: "sent", externalLink: "https://v.test/1" }), upload = { id: "A", status: "ready" }, results = {}, last } = {}) => {
+  const words = "Top 5 in Evolving Skies, by eBay UK sold median, last 30 days. Which one surprises you? Every sale behind them: lastcomp.co.uk/links";
+  const run = async ({ channels = both, create = (n) => ({ post: { id: `b${n}` } }), status = () => ({ status: "sent", externalLink: "https://v.test/1" }), upload = { id: "A", status: "ready" }, results = {}, last, files = ["https://x.test/v.mp4", "https://x.test/clean.mp4"] } = {}) => {
     const slept = [], T = Date.parse("2026-12-29T16:00:00Z"), calls = [], kept = []; let n = 0;
     const f = async (url, init) => {
       const b = JSON.parse(init.body), q = b.query || "upload"; calls.push({ url, b, q, auth: init.headers.Authorization });
@@ -80,15 +80,16 @@ r = await go("comp", ["a"], { "status_code": { status_code: "ERROR", status: "ba
       if (q.includes("posts(")) return Response.json({ data: { posts: { edges: last ? [{ node: { sentAt: last } }] : [] } } });
       return Response.json({ data: { post: status(b.variables.id) } });
     };
-    const r = await sendPost(makeBuffer("BKEY", { fetch: f, now: () => T, sleep: async (ms) => slept.push(ms) }).to, null, { slot: "video", files: ["https://x.test/v.mp4"], caption: words, results }, async (x) => kept.push(structuredClone(x)));
+    const r = await sendPost(makeBuffer("BKEY", { fetch: f, now: () => T, sleep: async (ms) => slept.push(ms) }).to, null, { slot: "video", files, caption: words, results }, async (x) => kept.push(structuredClone(x)));
     return { ...r, kept, calls, slept, made: calls.filter((c) => c.q.includes("createPost")).map((c) => c.b.variables.input) };
   };
   let v = await run();
   assert.deepEqual(v.wrong, []); assert.deepEqual(Object.keys(v.results), ["tiktok", "youtube"]); assert.deepEqual(v.made.map((m) => m.channelId), ["ch-tiktok", "ch-youtube"], "never the Instagram in Buffer, which has had it");
-  assert.ok(v.made.every((m) => m.schedulingType === "automatic" && m.mode === "shareNow" && m.assets[0].video.id === "A")); assert.equal(v.calls.filter((c) => c.q === "upload").length, 1, "one upload does both");
+  assert.ok(v.made.every((m) => m.schedulingType === "automatic" && m.mode === "shareNow" && m.assets[0].video.id === "A")); assert.deepEqual(v.calls.filter((c) => c.q === "upload").map((c) => c.b.url), ["https://x.test/clean.mp4", "https://x.test/v.mp4"], "TikTok gets the copy without our name on it");
   assert.ok(v.calls.every((c) => c.auth === "Bearer BKEY" && !c.url.includes("BKEY")));
   assert.equal(v.made[1].metadata.youtube.title, "Top 5 in Evolving Skies, by eBay UK sold median, last 30 days"); assert.equal(v.made[1].metadata.youtube.privacy, "public"); assert.match(v.made[1].text, /Not affiliated/);
-  assert.equal(v.made[0].text, words, "TikTok gets the words that were approved");
+  assert.equal(v.made[0].text, "Top 5 in Evolving Skies, by eBay UK sold median, last 30 days. Which one surprises you?", "the approved words, less the address");
+  v = await run({ files: ["https://x.test/v.mp4"] }); assert.match(v.wrong[0], /TikTok: there is no copy/); assert.deepEqual(Object.keys(v.results), ["youtube"]);
   assert.ok(titleOf(`${"long ".repeat(40)}.`).length <= 100 && !/[<>]/.test(titleOf("a <b> c."))); assert.ok(wordsFor.tiktok(words).metadata.tiktok.isBrandOrganic);
   v = await run({ upload: { id: "A", status: "processing" } }); assert.deepEqual(v.wrong, []);
   v = await run({ upload: { id: "A", status: "failed" } }); assert.equal(v.made.length, 0); assert.deepEqual(v.results, {}, "both can be tried again");

@@ -4,7 +4,7 @@
  * that the words keep the house style. No browser: render.mjs does the fitting.
  */
 import assert from "node:assert/strict";
-import { GUESS_PLAN, GUESS_VIDEO, MAX_SECONDS, MIN_SECONDS, PLAN, faults, makeVideo, seconds } from "../tools/social/video.mjs";
+import { CLEAN_VIDEO, GUESS_PLAN, GUESS_VIDEO, MAX_SECONDS, MIN_SECONDS, PLAN, faults, makeVideo, seconds } from "../tools/social/video.mjs";
 import { PLACEHOLDER, compOfTheDay, daySet, day, gbp, guessEnd, guessFrame, higherLower, higherLowerAnswer, move, strip, unfilled, videoCard } from "../tools/social/templates.mjs";
 
 const pic = "data:image/png;base64,AAAA";
@@ -12,7 +12,7 @@ const card = (o = {}) => ({ name: "Umbreon VMAX", set: "Evolving Skies", number:
   linePence: 102000, lineSales: 8, right: 1, options: [68319, 102519, 153719], wasPence: 100, nowPence: 120, pct: 0.2, strip: [{ pence: 90000, on: "2026-12-02" }, { pence: 900000, junk: true }, { pence: 100000, on: "2026-12-06" }], ...o });
 const full = () => ({ comp: card(), top: { set: "Evolving Skies", cards: [1, 2, 3, 4, 5].map(() => card()), asOf: "2026-12-07" }, moves: { up: [card()], down: [card({ pct: -0.2 })], asOf: "2026-12-07" }, guess: card(), quiz: card(), answer: card() });
 
-for (const [name, html] of daySet(PLACEHOLDER)) if (name !== "4-video-7-outro") assert.ok(unfilled(html).length, `${name} with nothing filled in must be held`);
+for (const [name, html] of daySet(PLACEHOLDER)) if (!name.startsWith("4-video-7") && !name.startsWith("4-video-9")) assert.ok(unfilled(html).length, `${name} with nothing filled in must be held`);
 assert.ok(unfilled(daySet(PLACEHOLDER).find(([n]) => n === "4-video-7-outro")[1]).length);
 for (const [name, html] of daySet(full())) assert.deepEqual(unfilled(html), [], `${name} is complete and may go`);
 
@@ -55,7 +55,7 @@ for (const none of [undefined, [], [{ pence: 900, junk: true }]]) assert.ok(unfi
 {
   const frames = PLAN.map(([f]) => f), drawn = daySet(full()).map(([f]) => f);
   assert.deepEqual(frames.filter((f) => !drawn.includes(f)), [], "every frame it needs is one that is drawn");
-  assert.deepEqual(drawn.filter((f) => f.startsWith("4-") && !frames.includes(f)), []);
+  assert.deepEqual(drawn.filter((f) => f.startsWith("4-") && !frames.includes(f) && !f.endsWith("-clean")), []);
   assert.ok(seconds() >= MIN_SECONDS && seconds() <= MAX_SECONDS);
   assert.deepEqual(frames.filter((f) => /number-\d$/.test(f)).map((f) => f.slice(-1)), ["5", "4", "3", "2", "1"]);
   for (const f of frames.filter((x) => /number-\d$/.test(x))) assert.equal(frames[frames.indexOf(f) - 1], `${f}-hidden`);
@@ -71,7 +71,7 @@ for (const none of [undefined, [], [{ pence: 900, junk: true }]]) assert.ok(unfi
   assert.deepEqual(drawn.map(([f]) => f), frames, "every frame drawn is used, in order");
   assert.ok(seconds(GUESS_PLAN) >= GUESS_VIDEO.min && seconds(GUESS_PLAN) <= GUESS_VIDEO.max);
   const [ask, three, two, one, answer, end] = drawn.map(([, h]) => body(h));
-  assert.ok(ask.includes(pic) && ask.includes("Guess the") && GUESS_VIDEO.keep === frames[0], "the first frame has the card on it, and is the cover");
+  assert.ok(ask.includes(pic) && ask.includes("Guess the") && GUESS_VIDEO.keep[0] === frames[0], "the first frame has the card on it, and is the cover");
   const other = (right) => body(guessFrame(card({ right }), "one"));
   assert.equal(other(0), other(2), "before the answer, every frame is the same whichever is right");
   for (const h of [ask, three, two, one]) assert.ok(!/median|sales|opacity/i.test(h));
@@ -82,4 +82,11 @@ for (const none of [undefined, [], [{ pence: 900, junk: true }]]) assert.ok(unfi
   assert.ok(unfilled(guessFrame(card({ right: undefined }), "answer")).length);
   assert.match(makeVideo("/nowhere-at-all", GUESS_VIDEO).why, /6-guess-1-ask/);
 }
+{ // TikTok's copy: not our name, logo or address anywhere in it.
+  const set = new Map(daySet(full()).map(([n, h]) => [n, h])); assert.equal(CLEAN_VIDEO.plan.length, PLAN.length); assert.ok(CLEAN_VIDEO.name > "4-top5-video.mp4", "second file on the post");
+  for (const [f] of CLEAN_VIDEO.plan) assert.ok(set.has(f) && !/last ?comp|<img src="data:image\/svg/i.test(set.get(f).replace(/<style>.*?<\/style>/gs, "")), `${f} has our name on it`); }
+{ // The explainers: no price in any, nothing unfilled, and the house style.
+  const { EXPLAINERS, explainerSet } = await import("../tools/social/explainers.mjs"); assert.equal(EXPLAINERS.length, 7);
+  for (const [n, h] of explainerSet()) assert.deepEqual(unfilled(h), [], n);
+  for (const e of EXPLAINERS) assert.ok(!/£|[–—]|\p{Extended_Pictographic}|dearest|circle back/iu.test(JSON.stringify(e)), `${e.id} breaks a house rule`); }
 console.log("social: ok");

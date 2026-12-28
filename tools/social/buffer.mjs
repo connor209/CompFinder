@@ -19,7 +19,8 @@ const no = (why) => Object.assign(new Error(why), { said: true });
 /** The caption's first sentence, which is what the video is. YouTube refuses angle brackets. */
 export const titleOf = (caption) => { const t = caption.replace(/[<>]/g, "").split(/[.?!](?:\s|$)/)[0].trim(); return t.length <= 100 ? t : `${t.slice(0, 99).replace(/\s+\S*$/, "")}…`; };
 export const wordsFor = {
-  tiktok: (caption) => ({ text: caption, metadata: { tiktok: { isBrandOrganic: true } } }), // TikTok's rule for posting about your own site
+  // No address either: TikTok refuses links and promotional words from apps.
+  tiktok: (caption) => ({ text: caption.split(/(?<=[.?!])\s+/).filter((s) => !/lastcomp\.co\.uk/i.test(s)).join(" "), metadata: { tiktok: { isBrandOrganic: true } } }), // TikTok's rule for posting about your own site
   youtube: (caption) => ({ text: `${caption.replace(/[<>]/g, "")}\n\n${NOT_US}`, metadata: { youtube: { title: titleOf(caption), categoryId: "24", type: "short", privacy: "public", madeForKids: false } } })
 };
 
@@ -75,7 +76,9 @@ export function makeBuffer(key, { fetch: get = fetch, sleep = (ms) => new Promis
   /** What would be sent for a caption, without sending it. */
   const payload = (name, c, id, caption) => ({ channelId: c.id, schedulingType: "automatic", mode: "shareNow", assets: [{ video: { id } }], ...wordsFor[name](caption) });
 
-  const send = (name) => async (_, slot, [url], caption, sending) => {
+  const send = (name) => async (_, slot, [shown, clean], caption, sending) => {
+    const url = name === "tiktok" ? clean : shown;
+    if (!url) throw no("there is no copy of the video without our logo and address, and TikTok doesn't allow them");
     const c = (await who())[name];
     if (!c) throw no("no account is connected in Buffer");
     if (c.isDisconnected) throw no("it has lost its connection. Reconnect it in Buffer, then try again");

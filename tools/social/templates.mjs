@@ -151,8 +151,9 @@ export function movers({ up, down, asOf }) {
 }
 
 /* Slot 4: the frames the countdown video is made of */
-export function videoIntro({ set, asOf }) {
-  return page(TALL, "dark reel", `${head("dark", "")}
+/** `clean` has no logo and no address: TikTok refuses both, and can close the account for it. */
+export function videoIntro({ set, asOf }, { clean = false } = {}) {
+  return page(TALL, "dark reel", `${clean ? "" : head("dark", "")}
 <div style="margin:auto 0">${fit("h1", `${esc(set || "[Set name]")}.<br>The <span class="box">top 5.</span>`, 172, 4)}
 <p class="muted" style="font-size:42px;margin-top:44px">What the five most expensive cards really sell for.</p></div>
 <p class="muted" style="font-size:30px">eBay UK sold median, 30 days to ${day(asOf)}</p>`);
@@ -165,11 +166,11 @@ export function videoCard(c, rank, { hidden = false } = {}) {
 ${fit("p", gbp(c.medianPence), 210, 1, "font-weight:900;letter-spacing:-.05em;line-height:1;margin:18px 0 0 -8px;white-space:nowrap;" + wait)}
 <p class="muted" style="font-size:30px;margin-top:10px;${wait}">Median of ${count(c.sales)} eBay UK sales, last 30 days</p></div>`);
 }
-export function videoOutro({ cards }) {
-  return page(TALL, "dark reel", `${head("dark", "")}
-<h1 style="font-size:128px;margin-top:70px">Got one?<br>Check <span class="box">yours.</span></h1>
+export function videoOutro({ cards }, { clean = false } = {}) {
+  return page(TALL, "dark reel", `${clean ? "" : head("dark", "")}
+<h1 style="font-size:128px;margin-top:${clean ? 0 : 70}px">${clean ? `All five,<br><span class="box">in order.</span>` : `Got one?<br>Check <span class="box">yours.</span>`}</h1>
 <div style="margin-top:64px;border-top:4px solid var(--ink)">${cards.map((c, i) => `<div style="display:flex;gap:28px;align-items:baseline;padding:24px 0;border-bottom:2px solid var(--hair);font-size:38px"><b style="width:36px;font-weight:900">${i + 1}</b><span data-fit="1" style="flex:1;min-width:0;font-weight:700;font-size:38px">${name(c)} <span class="muted" style="font-weight:500">${num(c)}</span></span><b style="font-weight:800">${gbp(c.medianPence)}</b></div>`).join("")}</div>
-<div style="margin-top:auto;height:120px;background:var(--ink);color:var(--paper);display:flex;align-items:center;justify-content:center;font-weight:800;font-size:46px;letter-spacing:-.02em">lastcomp.co.uk</div>`);
+${clean ? `<p class="muted" style="font-size:30px;margin-top:auto">Middle price of eBay UK sales, last 30 days</p>` : `<div style="margin-top:auto;height:120px;background:var(--ink);color:var(--paper);display:flex;align-items:center;justify-content:center;font-weight:800;font-size:46px;letter-spacing:-.02em">lastcomp.co.uk</div>`}`);
 }
 
 /* Slot 5. `linePence` is the median of the sales BEFORE the last one, so the question is a fair one. */
@@ -216,13 +217,23 @@ ${fit("p", gbp(c.medianPence), 190, 1, "font-weight:900;letter-spacing:-.05em;li
 <div style="margin-top:44px;height:120px;background:var(--ink);color:var(--paper);display:flex;align-items:center;justify-content:center;font-weight:800;font-size:46px;letter-spacing:-.02em">Check yours: lastcomp.co.uk</div>`);
 }
 
+/* The weekly explainers: words only, no price, so they are true whenever they go out. */
+export function explainer({ label, theme, title, lines, end }) {
+  const h = esc(title).replace(/\[(.+?)\]/, '<br><span class="box">$1</span>');
+  return page(POST, theme, `${head(theme, esc(label))}
+<div style="margin-top:56px">${fit("h1", h, 116, 3)}</div>
+<div style="flex:1;margin:52px 0 40px;border-top:4px solid var(--ink);display:flex;flex-direction:column">${lines.map(([t, more], i) => `<div style="flex:1;display:flex;flex-direction:column;justify-content:center;${i ? "border-top:2px solid var(--hair)" : ""}"><p style="font-weight:800;font-size:42px;letter-spacing:-.025em;line-height:1.1">${esc(t)}</p><p class="muted" style="font-size:32px;margin-top:8px">${esc(more)}</p></div>`).join("")}</div>
+<p style="font-weight:700;font-size:34px;line-height:1.2;letter-spacing:-.015em;margin-bottom:36px">${esc(end)}</p>
+${foot()}`);
+}
+
 /** Every picture a day needs: [file name, html, size]. A slot that is held (null) has none. */
 export function daySet({ comp, top, moves, guess, quiz, answer }) {
   return [
     ...(comp ? [["1-comp-of-the-day", compOfTheDay(comp), POST]] : []),
     ...(top ? [["2-top5-1-cover", topCover(top), POST], ...top.cards.map((c, i) => [`2-top5-${6 - i}-number-${i + 1}`, topCard(c, i + 1, top), POST]).reverse()] : []),
     ...(moves ? [["3-movers", movers(moves), POST]] : []),
-    ...(top ? [["4-video-1-intro", videoIntro(top), TALL], ...top.cards.flatMap((c, i) => [false, true].map((hidden) => [`4-video-${6 - i}-number-${i + 1}${hidden ? "-hidden" : ""}`, videoCard(c, i + 1, { hidden }), TALL])).reverse(), ["4-video-7-outro", videoOutro(top), TALL]] : []),
+    ...(top ? [["4-video-1-intro", videoIntro(top), TALL], ...top.cards.flatMap((c, i) => [false, true].map((hidden) => [`4-video-${6 - i}-number-${i + 1}${hidden ? "-hidden" : ""}`, videoCard(c, i + 1, { hidden }), TALL])).reverse(), ["4-video-7-outro", videoOutro(top), TALL], ["4-video-8-intro-clean", videoIntro(top, { clean: true }), TALL], ["4-video-9-outro-clean", videoOutro(top, { clean: true }), TALL]] : []),
     ...(quiz ? [["5-higher-or-lower", higherLower(quiz), TALL]] : []),
     ...(answer ? [["5-higher-or-lower-answer", higherLowerAnswer(answer), TALL]] : []),
     ...(guess ? [...GUESS.map((s, i) => [`6-guess-${i + 1}-${s}`, guessFrame(guess, s), TALL]), ["6-guess-6-end", guessEnd(guess), TALL]] : [])
