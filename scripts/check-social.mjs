@@ -48,6 +48,9 @@ assert.ok(!daySet(full()).some(([, h]) => /circle back|dearest|—|undefined/.te
 assert.ok(unfilled("<p>a — b</p>").length);
 for (const none of [undefined, [], [{ pence: 900, junk: true }]]) assert.ok(unfilled(compOfTheDay(card({ strip: none }))).length, "no counted sales: held, never drawn with example bars");
 
+// Instagram's feed crops a Reel to 4:5, so nothing starts above 285; the caption takes the bottom and the buttons the right.
+{ const [, t, r, b] = videoCard(card(), 1).match(/\.reel\{padding:(\d+)px (\d+)px (\d+)px/).map(Number); assert.ok(t >= 285 && r >= 140 && b >= 400); }
+
 // The video: 20 to 30 seconds, 5 down to 1, each price held back then shown.
 {
   const frames = PLAN.map(([f]) => f), drawn = daySet(full()).map(([f]) => f);

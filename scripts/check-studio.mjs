@@ -12,7 +12,7 @@ import { swingOf } from "../apps/public/lib/studio/swings.js";
 import { fillBudget, ideasFor, mixed, wordsFor, wordsForFormat } from "../apps/public/lib/studio/ideas.js";
 import { artUrl } from "../apps/public/lib/studio/art.js";
 import { HOSTS, pictureFrom, pictureOnPage } from "../apps/public/lib/studio/pictures.js";
-import { VIDEO, VIDEO_MAX, endLine, sceneAt, videoPlan } from "../apps/public/lib/studio/video-plan.js";
+import { CLEAR, PLACE, VIDEO, VIDEO_MAX, endLine, sceneAt, videoPlan } from "../apps/public/lib/studio/video-plan.js";
 import { itemPath, itemSearch } from "../apps/public/lib/market/items-shared.js";
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
@@ -249,6 +249,8 @@ ok("a Japanese card is searched for as one", itemSearch(card(1, { lang: "ja" }))
   ok("a browser that can't is told so", /typeof VideoEncoder === "undefined"/.test(button) && /canEncodeVideo\("avc"/.test(video));
   ok("every scene is dated and sourced", /longDate\(post\.asOf\)/.test(video) && /basisLine\(post\)/.test(video));
   ok("no other site's picture on the canvas", (video.match(/fetch\(/g) || []).length === 1 && /fetch\(`\/api\/studio\/art\?/.test(video));
+  ok("clear of the 4:5 feed crop, the caption and the buttons", CLEAR.top >= (VIDEO.height - VIDEO.width * 5 / 4) / 2 && VIDEO.height - CLEAR.bottom >= 400 && VIDEO.width - CLEAR.right >= 140);
+  ok("and the lowest line drawn is inside it", 1560 * PLACE.scale + PLACE.y <= CLEAR.bottom && /ctx\.transform\(PLACE\.scale, 0, 0, PLACE\.scale, PLACE\.x, PLACE\.y\)/.test(video) && /FLOOR = 1545;/.test(video));
   ok("a missing stand-in font can't stop it", /allSettled\(\[600, 900\]/.test(video));
   ok("the picture route takes a post, never an address to fetch", /readPost\(p\.get\("code"\)\)/.test(art) && /loadArt\(/.test(art) && !/fetch\(|get\("(url|src)"\)/.test(art));
 }

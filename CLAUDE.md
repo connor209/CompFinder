@@ -1727,6 +1727,9 @@ cards or sealed. It is ours, behind `STUDIO_PASSWORD` on `compfinder-public`
   `draw.js`, so a word or price rule belongs in `post.js`, where both read it.
   Load the font by its own name: the fallback next/font lists beside it is the
   device's Arial, and a phone without it rejects the load.
+- **A Reel's words and cards stay between 285 and 1520 down, and 140 off the
+  right** (`CLEAR` in `video-plan.js`, `.reel` in `tools/social/templates.mjs`).
+  Instagram's feed is reported to crop a Reel to 4:5, which took the logo off.
 - **"See the sales" is the working behind an eBay price**
   (`lib/studio/evidence.js`): every sale the lookup brought back, once, counted
   or left out with why, and the whole post as a spreadsheet. It reads the kept
