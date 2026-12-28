@@ -6,7 +6,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { CONFIG } from "../tools/social/config.mjs";
-import { addDays, chase, facts, londonDay, londonTime, pickDay, pictureOk, redraw, rotation, spread, tonight } from "../tools/social/pick.mjs";
+import { addDays, chase, choices, facts, londonDay, londonTime, pickDay, pictureOk, redraw, rotation, spread, tonight } from "../tools/social/pick.mjs";
 
 const DAY = "2026-12-28", ASOF = "2026-12-27", FRESH = "2026-12-28T02:10:00Z", H = 3600000;
 let n = 0;
@@ -107,7 +107,7 @@ assert.match(pickDay({ day: DAY, items: [], looks: [], sales: [], asked: false, 
 assert.match(some([{ day: "2026-12-26", payload: { quiz: asked } }]).held.answer, /no question yesterday/);
 for (const text of Object.values(some([{ day: "2026-12-27", payload: { quiz: asked } }]).captions)) assert.ok(!/undefined|NaN|null|—|dearest|circle back/i.test(text), text);
 assert.ok(!some().captions.quiz.includes("90.00"), "the question doesn't give the answer away");
-assert.deepEqual(Object.keys(pickDay({ day: DAY, items: [], looks: [], sales: [] }).held).sort(), ["answer", "comp", "movers", "quiz", "top"], "with no data every post is held");
+assert.deepEqual(Object.keys(pickDay({ day: DAY, items: [], looks: [], sales: [] }).held).sort(), ["answer", "comp", "guess", "movers", "quiz", "top"], "with no data every post is held");
 
 /* -- drawing one again ----------------------------------------------------------- */
 {
@@ -115,6 +115,27 @@ assert.deepEqual(Object.keys(pickDay({ day: DAY, items: [], looks: [], sales: []
   assert.deepEqual([r.quiz, r.captions, r.comp, r.top], [day.quiz, { quiz: day.captions.quiz }, null, null], "the same card, figures and words, with each sale's day, and nothing else");
   assert.match(redraw(old, "quiz", rows.slice(0, -1).filter((s) => s.pence !== 9000)).why, /sales have changed/);
   for (const [d, slot] of [[old, "top"], [null, "quiz"], [{ ...old, quiz: null }, "quiz"]]) assert.match(redraw(d, slot, rows).why, /no saved/);
+}
+
+/* -- guess the price ------------------------------------------------------------ */
+{
+  for (const p of [2000, 2099, 2450, 102519]) for (let s = 0; s < 24; s++) {
+    const { right, options } = choices(p, s);
+    assert.ok(options[right] === p && options[0] < options[1] && options[1] < options[2], "in order, with the right one among them");
+    assert.equal(new Set(options.map((o) => o % 100)).size, 1, "the pence never give it away");
+  }
+  assert.deepEqual([0, 1, 2].map((s) => choices(5000, s).right), [0, 1, 2], "and nor does the place");
+  const calm = (id, p, k = 8, extra = []) => ({ i: item(id, { set_slug: `g${id}`, set_name: `g${id}` }), s: sold(id, [...Array(k).fill(p), ...extra]) });
+  const only = (rows, history) => some(history, rows), g = (rows, history) => only(rows, history).guess;
+  // Card 30 is Comp of the Day, so it can't also be the question.
+  const lot = [calm(30, 90000), calm(31, 5000, 20), calm(32, 9000, 9)];
+  assert.deepEqual([only(lot).comp.id, g(lot).id], [30, 31], "the most money changed hands for it");
+  assert.equal(g(lot, [{ day: "2026-12-10", payload: { guess: { q: "Card 31" } } }]).id, 32, "not the same card inside a month");
+  assert.equal(g([lot[0], calm(31, 5000, 20, [8000]), lot[2]]).id, 32, "one sale near a wrong answer: somebody could say they were right");
+  assert.equal(g([lot[0], calm(31, 5000, 7)]), null, "seven sales isn't enough"); assert.match(only([lot[0], calm(33, 1900, 20)]).held.guess, /8 UK sales/);
+  const c = g(lot); for (const [i, o] of c.options.entries()) assert.ok(i === c.right || o < c.loPence || o > c.hiPence, "a wrong answer is a price nobody paid");
+  const said = only(lot).captions.guess; for (const o of c.options) assert.ok(said.includes((o / 100).toFixed(2))); assert.ok(!/median|undefined|—/.test(said));
+  assert.deepEqual(only(lot).quiz?.id === c.id, false);
 }
 
 /* -- the jobs ------------------------------------------------------------------- */

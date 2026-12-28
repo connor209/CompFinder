@@ -64,10 +64,10 @@ export function facts(item, look, sales, asOf, { noPicture = new Set(), config: 
  */
 export function redraw(saved, slot, sales) {
   const c = saved?.[slot];
-  if (!["comp", "quiz"].includes(slot) || !c || !saved.captions?.[slot]) return { why: `there is no saved ${slot} for that day` };
+  if (!["comp", "quiz", "guess"].includes(slot) || !c || !saved.captions?.[slot]) return { why: `there is no saved ${slot} for that day` };
   const { strip } = facts(c, null, sales.filter((s) => s.card_id === c.id), saved.asOf);
   if (strip.map((s) => s.pence).join() !== c.strip.map((s) => s.pence).join()) return { why: `${c.name}'s sales have changed since it was picked` };
-  return { day: { day: saved.day, asOf: saved.asOf, comp: null, top: null, moves: null, quiz: null, answer: null, [slot]: { ...c, strip }, held: {}, passedOver: [], captions: { [slot]: saved.captions[slot] } } };
+  return { day: { day: saved.day, asOf: saved.asOf, comp: null, top: null, moves: null, guess: null, quiz: null, answer: null, [slot]: { ...c, strip }, held: {}, passedOver: [], captions: { [slot]: saved.captions[slot] } } };
 }
 
 /** Why a card's price is too old for a post going out at `when` (ms), or null. */
@@ -117,6 +117,16 @@ function topFive(set, cards, when, C) {
   return { top: { set: set.name, setSlug: set.slug, cards: good.slice(0, 5) } };
 }
 
+/**
+ * Three prices, lowest first, and which one is right. The place and the gaps
+ * turn with `seed`, so neither gives it away, and all three end in the same
+ * pence for the same reason.
+ */
+export function choices(pence, seed, C = CONFIG) {
+  const right = seed % 3, step = C.guessSteps[Math.floor(seed / 3) % C.guessSteps.length];
+  return { right, options: [0, 1, 2].map((i) => (i === right ? pence : Math.floor((pence * step ** (i - right)) / 100) * 100 + (pence % 100))) };
+}
+
 const gbp = (p) => `£${(p / 100).toLocaleString("en-GB", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 const SITE = "lastcomp.co.uk";
 export const CAPTIONS = {
@@ -124,6 +134,7 @@ export const CAPTIONS = {
   top: (t) => `Top 5 in ${t.set}, by eBay UK sold median, last 30 days. Which one surprises you? Every sale behind them: ${SITE}/links`,
   movers: () => "Movers. Biggest ▲ and ▼ this week on eBay UK sold. Every sale behind them: lastcomp.co.uk/links",
   quiz: (c) => `Higher or lower? ${c.name} last sold for above or below ${gbp(c.linePence)}? Answer tomorrow.`,
+  guess: (c) => `Guess the price. ${c.name} (${c.set} ${c.number}): ${gbp(c.options[0])}, ${gbp(c.options[1])} or ${gbp(c.options[2])}? The answer is at the end. Every sale behind it: ${SITE}/links`,
   answer: (c) => `Yesterday's answer: ${c.lastPence > c.linePence ? "higher" : "lower"}. ${c.name} last sold for ${gbp(c.lastPence)}, against ${gbp(c.linePence)}. eBay UK sold.`
 };
 
@@ -161,7 +172,7 @@ export function pickDay({ day, items, looks, sales, history = [], asked = true, 
   const inTop = new Set(top?.cards.map((c) => c.id)), latest = (c) => c.lastPence && c.lastDate >= addDays(asOf, -C.lastWithinDays + 1)
     // The median shrugs off one wrong sale. A post whose headline IS one sale, over a chart of the rest, doesn't.
     && c.hiPence <= c.medianPence * C.oddOnes && c.loPence >= c.medianPence / C.oddOnes;
-  const restedCards = new Set([...recent("comp", C.cardRestDays), ...recent("quiz", C.cardRestDays)]), restedSets = new Set(past.filter((h) => h.day >= addDays(day, -C.setRestDays)).map((h) => h.payload?.comp?.setSlug));
+  const restedCards = new Set([...recent("comp", C.cardRestDays), ...recent("quiz", C.cardRestDays), ...recent("guess", C.cardRestDays)]), restedSets = new Set(past.filter((h) => h.day >= addDays(day, -C.setRestDays)).map((h) => h.payload?.comp?.setSlug));
   const comp = ready("comp").filter((c) => latest(c) && !inTop.has(c.id) && !restedCards.has(c.q) && c.medianPence >= C.compMinPence && c.sales >= C.compMinSales && c.setSlug !== top?.setSlug && !restedSets.has(c.setSlug))
     .sort((a, b) => b.medianPence - a.medianPence || a.id - b.id)[0] || null;
   if (!comp) held.comp = `no freshly priced card has ${C.compMinSales} steady UK sales and one clear last sale in the past ${C.lastWithinDays} days`;
@@ -172,9 +183,17 @@ export function pickDay({ day, items, looks, sales, history = [], asked = true, 
     .sort((a, b) => b.sales - a.sales || a.id - b.id)[0] || null;
   if (!quiz) held.quiz = "no freshly priced card's last sale was clearly above or below the ones before it";
 
+  // The card most money changed hands for, so it is one people know. Every wrong price is one nobody paid.
+  const turn = Math.floor(Date.parse(`${day}T00:00:00Z`) / DAY);
+  const guess = ready("guess").filter((c) => !inTop.has(c.id) && c.q !== comp?.q && c.q !== quiz?.q && !restedCards.has(c.q) && c.medianPence >= C.guessMinPence && c.sales >= C.guessMinSales
+    && c.hiPence <= c.medianPence * C.guessRange && c.loPence >= c.medianPence / C.guessRange)
+    .map((c) => ({ ...c, ...choices(c.medianPence, turn + c.id, C) })).filter((c) => c.options.every((p, i) => i === c.right || p < c.loPence || p > c.hiPence))
+    .sort((a, b) => b.medianPence * b.sales - a.medianPence * a.sales || a.id - b.id)[0] || null;
+  if (!guess) held.guess = `no freshly priced card has ${C.guessMinSales} UK sales close enough together for one clear answer`;
+
   // Yesterday's question, answered with the figures it was asked with. Only if it was yesterday's.
   const question = past[0]?.day === addDays(day, -1) ? past[0].payload?.quiz || null : null, answer = asked ? question : null;
   if (!answer) held.answer = question ? "yesterday's question wasn't posted" : "there was no question yesterday";
-  const slots = { comp, top, moves, quiz, answer };
-  return { day, asOf, ...slots, held, passedOver: top ? tried : [], captions: Object.fromEntries(Object.entries({ comp, top, movers: moves, quiz, answer }).filter(([, v]) => v).map(([k, v]) => [k, CAPTIONS[k](v)])) };
+  const slots = { comp, top, moves, guess, quiz, answer };
+  return { day, asOf, ...slots, held, passedOver: top ? tried : [], captions: Object.fromEntries(Object.entries({ comp, top, movers: moves, guess, quiz, answer }).filter(([, v]) => v).map(([k, v]) => [k, CAPTIONS[k](v)])) };
 }

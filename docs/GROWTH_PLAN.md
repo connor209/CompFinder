@@ -25,7 +25,7 @@ the source's own page. The rest is one review's word.
 | 1 | **Built 28 December.** Visitors come first: a daily cap, a Telegram warning, tracker gives way | Traffic breaks the site without it | S |
 | 2 | **Built 28 December.** Up to 20 most expensive cards on 113 set pages, off prices we already keep, and about 1,550 of those cards get a page of their own for Google | The pages with the most search demand | M |
 | 3 | A daily number per page type and per post, nothing about the visitor | We can't tell what works. Privacy page changes first | S |
-| 4 | Guess-the-price Reel, answer inside it, card on screen from the first frame | Best mechanic we have, and it's stuck in a Story | M |
+| 4 | **Built 28 December.** Guess-the-price Reel, answer inside it, card on screen from the first frame. Every day at 18:00, once approved | Best mechanic we have, and it's stuck in a Story | M |
 | 5 | The same video to YouTube Shorts and TikTok | More places, not more posts in one | M |
 | 6 | Daily Higher or Lower on the site, with a streak and a result to share | A reason to come back tomorrow | M |
 | 7 | "Up £14 since Tuesday" on Collection | The same, for collectors | S |

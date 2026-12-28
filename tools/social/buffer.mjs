@@ -6,6 +6,11 @@
  * after it only a clear "it didn't go" from Buffer lets that platform be tried again.
  */
 const API = "https://api.buffer.com", UPLOAD = "https://uploads.buffer.com/uploads/url";
+/** One a day, because Buffer's free plan sends one Short in any 24 hours, to the second. */
+export const BUFFER_SLOT = "video";
+const DAY = 86400000, KEY_ENDS = "2027-12-28"; // Buffer's longest. Change it with the key.
+export const keyWarning = (day) => Date.parse(KEY_ENDS) - Date.parse(day) > 30 * DAY ? null
+  : `Buffer's key runs out on ${KEY_ENDS}. Without a new BUFFER_API_KEY in GitHub, videos stop going to TikTok and YouTube.`;
 const NOT_US = "Independent. Not affiliated with Nintendo, The Pokémon Company or eBay.";
 /** Buffer turned these down before doing anything. Any other error might not have. */
 const REFUSED = new Set(["UNAUTHENTICATED", "UNAUTHORIZED", "FORBIDDEN", "NOT_FOUND", "BAD_USER_INPUT", "GRAPHQL_VALIDATION_FAILED", "RATE_LIMIT_EXCEEDED"]);
@@ -18,7 +23,7 @@ export const wordsFor = {
   youtube: (caption) => ({ text: `${caption.replace(/[<>]/g, "")}\n\n${NOT_US}`, metadata: { youtube: { title: titleOf(caption), categoryId: "24", type: "short", privacy: "public", madeForKids: false } } })
 };
 
-export function makeBuffer(key, { fetch: get = fetch, sleep = (ms) => new Promise((r) => setTimeout(r, ms)) } = {}) {
+export function makeBuffer(key, { fetch: get = fetch, sleep = (ms) => new Promise((r) => setTimeout(r, ms)), now = Date.now } = {}) {
   async function ask(url, body, headers = {}) {
     let res, j;
     try {
@@ -60,12 +65,23 @@ export function makeBuffer(key, { fetch: get = fetch, sleep = (ms) => new Promis
     files.set(had, a.id); return a.id;
   }
 
+  /** When this channel may next have a Short. Nearly there is waited for; further off is a refusal. */
+  async function shortsGap(c) {
+    const { edges } = (await gql("query($org: OrganizationId!, $id: ChannelId!) { posts(first: 5, input: { organizationId: $org, filter: { status: [sent], channelIds: [$id] }, sort: [{ field: dueAt, direction: desc }] }) { edges { node { sentAt } } } }", { org: c.org, id: c.id })).posts;
+    const last = Math.max(0, ...edges.map((e) => Date.parse(e.node.sentAt) || 0)), wait = last + DAY + 30000 - now();
+    if (wait > 15 * 60000) throw no("Buffer's free plan sends one Short every 24 hours, and the last was too recent");
+    if (wait > 0) await sleep(wait);
+  }
+  /** What would be sent for a caption, without sending it. */
+  const payload = (name, c, id, caption) => ({ channelId: c.id, schedulingType: "automatic", mode: "shareNow", assets: [{ video: { id } }], ...wordsFor[name](caption) });
+
   const send = (name) => async (_, slot, [url], caption, sending) => {
     const c = (await who())[name];
     if (!c) throw no("no account is connected in Buffer");
     if (c.isDisconnected) throw no("it has lost its connection. Reconnect it in Buffer, then try again");
     if (c.isLocked || c.isQueuePaused) throw no(`it is ${c.isLocked ? "locked" : "paused"} in Buffer`);
-    const id = await asset(c.org, url), input = { channelId: c.id, schedulingType: "automatic", mode: "shareNow", assets: [{ video: { id } }], ...wordsFor[name](caption) };
+    const input = payload(name, c, await asset(c.org, url), caption);
+    if (name === "youtube") await shortsGap(c);
     await sending();
     const { createPost: made } = await gql("mutation($input: CreatePostInput!) { createPost(input: $input) { __typename ... on PostActionSuccess { post { id } } ... on MutationError { message } } }", { input });
     if (["UnexpectedError", "RestProxyError"].includes(made?.__typename)) throw new Error(made.message);
@@ -75,9 +91,9 @@ export function makeBuffer(key, { fetch: get = fetch, sleep = (ms) => new Promis
       await sleep(wait * 1000);
       const { post } = await gql("query($id: PostId!) { post(input: { id: $id }) { status externalLink error { message } } }", { id: made.post.id }).catch((err) => { if (err.said) throw new Error(err.message); return {}; });
       if (post?.status === "sent") return post.externalLink || made.post.id;
-      if (post?.status === "error") throw no(post.error?.message || "it was refused, and Buffer didn't say why");
+      if (post?.status === "error") throw no(`${(post.error?.message || "it was refused, and Buffer didn't say why").replace(/[.!\s]+$/, "")}. Look there before pressing Try again`);
     }
     throw new Error("Buffer was still sending it after six minutes");
   };
-  return { who, to: { tiktok: send("tiktok"), youtube: send("youtube") } };
+  return { who, gql, payload, to: { tiktok: send("tiktok"), youtube: send("youtube") } };
 }

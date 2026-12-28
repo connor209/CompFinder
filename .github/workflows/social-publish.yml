@@ -18,6 +18,10 @@ on:
         description: "Also connect Telegram and say which accounts it would post to"
         type: boolean
         default: true
+      check:
+        description: "Only look: what Buffer has, and what TikTok and YouTube would be sent. Posts nothing"
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -44,7 +48,7 @@ jobs:
       - uses: actions/setup-node@v5
         with:
           node-version: '22'
-      - run: node scripts/publish-social.mjs ${{ inputs.connect && '--connect' || '' }}
+      - run: node scripts/publish-social.mjs ${{ inputs.check && '--check' || inputs.connect && '--connect' || '' }}
       # Says so in Telegram when visitors are using price lookups fast.
       - if: ${{ !cancelled() }}
         run: node scripts/watch-lookups.mjs

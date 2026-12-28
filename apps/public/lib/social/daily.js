@@ -7,19 +7,22 @@ import { NAMES } from "./queue.js";
 
 /** The post's own cards. The video is the Top 5 again, so it isn't listed twice. */
 const CARDS = {
-  comp: (p) => [p.comp], top: (p) => p.top?.cards, quiz: (p) => [p.quiz], answer: (p) => [p.answer],
+  comp: (p) => [p.comp], top: (p) => p.top?.cards, guess: (p) => [p.guess], quiz: (p) => [p.quiz], answer: (p) => [p.answer],
   movers: (p) => [...(p.moves?.up || []), ...(p.moves?.down || [])]
 };
+
+/** A Reel keeps its first frame beside it, which is what a page can show. */
+const still = (r) => (r.files || []).find((f) => !/\.mp4$/.test(f));
 
 /** [{ day, slot, title, picture, cards: [{ q, name, number, set }] }], newest first. Pure, so it can be tested. */
 export function dailyFrom(rows, days) {
   const said = new Map(days.map((d) => [d.day, d.payload]));
-  return rows.filter((r) => r.status === "posted" && CARDS[r.slot] && r.files?.[0] && said.has(r.day))
+  return rows.filter((r) => r.status === "posted" && CARDS[r.slot] && still(r) && said.has(r.day))
     .sort((a, b) => Date.parse(b.due_at) - Date.parse(a.due_at) || (a.slot < b.slot ? -1 : 1))
     .map((r) => {
       const p = said.get(r.day);
       return {
-        day: r.day, slot: r.slot, title: r.slot === "top" && p.top?.set ? `Top 5: ${p.top.set}` : NAMES[r.slot], picture: r.files[0], tall: r.slot === "quiz" || r.slot === "answer",
+        day: r.day, slot: r.slot, title: r.slot === "top" && p.top?.set ? `Top 5: ${p.top.set}` : NAMES[r.slot], picture: still(r), tall: ["quiz", "answer", "guess"].includes(r.slot),
         cards: (CARDS[r.slot](p) || []).filter((c) => c?.q).map(({ q, name, number, set }) => ({ q, name, number, set }))
       };
     }).filter((x) => x.cards.length);

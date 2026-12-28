@@ -1,9 +1,9 @@
 # Daily posts
 
-Last Comp's five daily posts: picks the cards from the sales we keep, draws the
-pictures, makes the countdown video, writes the captions, asks for approval in
-Telegram, and posts what was approved to Instagram and Facebook. The video also
-goes to TikTok and YouTube Shorts.
+Last Comp's six daily posts: picks the cards from the sales we keep, draws the
+pictures, makes the two videos, writes the captions, asks for approval in
+Telegram, and posts what was approved to Instagram and Facebook. The countdown
+also goes to TikTok and YouTube Shorts.
 
 ```
 node scripts/track-sold.mjs --social                    # look up tonight's set (up to 60 requests, out of the day's 260)
@@ -23,8 +23,9 @@ price. `render.mjs` holds anything with a gap in it, or words that won't fit,
 and says why. `daySet()` lists every picture and the shape of `day.json`.
 The logos are the design system's own SVGs: don't redraw them.
 
-`video.mjs` turns the drawn frames into a 27 second mp4 with ffmpeg, silent, and
-reads the file back before letting it go out. It adds no words of its own.
+`video.mjs` turns the drawn frames into silent mp4s with ffmpeg, the 27 second
+countdown and the 13 second Guess the price, and reads each back before letting
+it go out. It adds no words of its own.
 
 ## Approving and posting
 
@@ -35,7 +36,7 @@ minutes, **Post what's approved**) posts rows that say approved and are due.
 
 - **Nothing goes out without a press**, and nothing after 22:00 or on another day.
 - **Drawn again means asked again.** Buttons are signed with the drawing and the chat.
-- **One post can be drawn again** (`only` in the workflow: comp or quiz). Same card, figures
+- **One post can be drawn again** (`only` in the workflow: comp, quiz or guess). Same card, figures
   and words, and the other posts keep their approvals. `again` redoes the whole day.
 - **Never twice.** Progress is saved per platform. If Meta never answered the last
   call, that platform is left for a person to look at and isn't retried.
@@ -46,6 +47,13 @@ minutes, **Post what's approved**) posts rows that say approved and are due.
   2026; Zernio is the spare). Secret `BUFFER_API_KEY`, with Buffer's posts, assets and
   account permissions. Without it they are skipped. Buffer says yes before the
   platform has, so we wait for its answer, and only a clear no is ever tried again.
+- **Only the countdown goes there.** The free plan sends one Short in any 24 hours,
+  counted to the second, so a little early is waited for and two a day can't work.
+  Buffer's whole YouTube allowance also runs out some days until 08:00 UTC
+  (status.buffer.com, 27 Dec 2026). Telegram says so, and TikTok still goes.
+- **The key runs out on 28 December 2027.** Telegram says so every morning for the
+  last 30 days. The date is `KEY_ENDS` in `buffer.mjs`.
+- `check` in the workflow only reads: what's connected and what would be sent.
 - **TikTok posts carry its "Promotional content" label**, TikTok's own rule for an
   account posting about its own site.
 - **Postgres starts the jobs** (migration 060), because GitHub's own timer ran 5 to
@@ -87,3 +95,7 @@ Rules it keeps, and `check-socialday.mjs` pins:
 - **A price is judged at the time the post goes out**: over 36 hours old, held.
 - **Yesterday's question is answered with the figures it was asked with**, from
   `social_days` (migration 058).
+- **Guess the price has one right answer.** Every sale in the 30 days is within
+  1.45 times the median and both wrong prices are ones nobody paid, or somebody in
+  the comments is right to argue. The place, the gaps and the pence give nothing
+  away. Needs migration 063; until then it is named in Telegram and not sent.
