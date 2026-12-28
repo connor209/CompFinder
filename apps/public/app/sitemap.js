@@ -1,4 +1,5 @@
 import { pricedCards, publishedSets } from "@/lib/card-page";
+import { loadSetIndex } from "@/lib/set-board-store";
 import { siteUrl } from "@/lib/indexing";
 import { loadSnapshot } from "@/lib/market/read";
 import { loadItems, loadPokemonIndex } from "@/lib/market/items";
@@ -65,19 +66,16 @@ export default async function sitemap() {
     }
   }
 
-  let queries = [];
-  try {
-    queries = await pricedCards();
-  } catch {
-    return staticPages;
-  }
+  // Without the card prices the set pages still go in.
+  const queries = await pricedCards().catch(() => []);
 
   // Set pages carry the queries with volume that individual cards don't
   // ("most valuable cards in 151"), and they are how a crawler reaches the
   // cards. Every published set has a page, priced or not — unlike the cards,
   // a set page with some prices missing still lists real cards and reads as a
   // real page, so the thin-content reasoning doesn't apply the same way.
-  const sets = publishedSets();
+  // The ranked sets, and the older ones that have a page without a ranking.
+  const sets = [...new Map([...((await loadSetIndex())?.sets || []), ...publishedSets()].map((s) => [s.slug, s])).values()];
 
   return [
     ...staticPages,

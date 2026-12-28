@@ -199,6 +199,8 @@ a.ln:hover > :first-child, a.ln:hover .title { text-decoration:underline; }
 .shelf b { color:var(--ink); font-size:16px; overflow-wrap:anywhere; }
 .shelf b.amount { font-size:22px; line-height:1.25; font-weight:900; letter-spacing:-.02em; }
 .shelf:hover b:not(.amount) { text-decoration:underline; }
+.setlist { margin-top:34px; }
+.setlist .pills { margin-top:12px; }
 .stand { display:flex; justify-content:center; margin-bottom:11px; padding:20px 0 18px; border-radius:10px; background:var(--side); }
 .stand .art { width:62%; max-width:146px; transform:rotate(-3deg); box-shadow:0 12px 20px -8px rgba(10,15,25,.45); transition:transform .15s; }
 .shelf:nth-child(even) .stand .art { transform:rotate(2.5deg); }

@@ -438,7 +438,7 @@ function Answer({ query, card, d, set = null, siblings = [], pokemon = [], pendi
                   </a>
                 ))}
               </div>
-              <p style={{ margin: "14px 0 0" }}><a className="link" href={`/set/${set.slug}`}>See all {set.total} by value</a></p>
+              <p style={{ margin: "14px 0 0" }}><a className="link" href={`/set/${set.slug}`}>See the most expensive cards in {set.name}</a></p>
             </section>
           )}
           {pokemon.length > 0 && (

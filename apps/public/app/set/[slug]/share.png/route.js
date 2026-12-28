@@ -1,6 +1,6 @@
 import { boardImage } from "@/lib/og-board";
 import { setShareFields } from "@/lib/set-share";
-import { loadSetCards, findSet } from "@/lib/card-page";
+import { setView } from "../view";
 
 /**
  * What a link to a set page unfurls as in Discord, WhatsApp or a Facebook
@@ -13,9 +13,8 @@ import { loadSetCards, findSet } from "@/lib/card-page";
  * is nothing to accept from a caller, and nothing accepted.
  *
  * IT READS THE CACHE AND NEVER FILLS IT. The standing rule: a crawler must
- * never cost a SoldComps request, and an unfurler is a crawler. loadSetCards
- * is one catalogue read and one cache read for the whole set — the same two
- * the page itself does, so an unfurl costs no more than a visit.
+ * never cost a SoldComps request, and an unfurler is a crawler. setView
+ * is the page's own read, kept for ten minutes, so an unfurl costs no more than a visit.
  *
  * 404 RATHER THAN THROW, for the reason the card route learned: an unfurler
  * caches a 500 and the link then stays plain long after Supabase has
@@ -25,19 +24,15 @@ export const runtime = "nodejs";
 
 export async function GET(request, { params }) {
   const { slug } = await params;
-  // A slug we don't publish has no page either, so nothing advertises this
-  // image — but the URL is guessable and must not reach Supabase.
-  if (!findSet(slug)) return new Response("Not found", { status: 404 });
-
   let set;
   try {
-    set = await loadSetCards(slug);
+    set = await setView(slug);
   } catch {
     return new Response("Not found", { status: 404 });
   }
   if (!set || !set.cards.length) return new Response("Not found", { status: 404 });
 
-  const fields = setShareFields({ set, cards: set.cards, now: new Date() });
+  const fields = setShareFields({ set, cards: set.cards, ranked: set.ranked, now: new Date() });
   // Nothing priced yet is a real state and not a picture: rows would be empty
   // and the image would say only that we have heard of the set. The page falls
   // back to the plain link, which is what it had before this existed.

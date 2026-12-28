@@ -51,7 +51,7 @@ export function totalGbp(pence) {
  */
 export const TOP_ROWS = 5;
 
-export function setShareFields({ set, cards = [], now = new Date() } = {}) {
+export function setShareFields({ set, cards = [], ranked = false, now = new Date() } = {}) {
   const all = (Array.isArray(cards) ? cards : []).filter(Boolean);
   // Sorted here as well as in loadSetCards. It arrives dearest-first today,
   // but this is the file that promises a LEADERBOARD, and a board that is only
@@ -63,7 +63,7 @@ export function setShareFields({ set, cards = [], now = new Date() } = {}) {
 
   return {
     name: fit((set && set.name) || "This set", 30),
-    eyebrow: "Most valuable cards in",
+    eyebrow: "Most expensive cards",
     rows: priced.slice(0, TOP_ROWS).map((c, i) => ({
       rank: i + 1,
       // Shorter than the card image's 34: this name shares its line with a
@@ -74,7 +74,7 @@ export function setShareFields({ set, cards = [], now = new Date() } = {}) {
     })),
     // Says what the board is OF, and quietly why a card someone expected
     // isn't on it. "All 48" reads better than "48 of 48".
-    basis: all.length && priced.length === all.length
+    basis: ranked ? `${Math.min(TOP_ROWS, priced.length)} of the top ${priced.length}` : all.length && priced.length === all.length
       ? `All ${all.length} cards priced`
       : `${priced.length} of ${all.length} cards priced`,
     stamp: `eBay UK sold prices · ${shortDate(now)}`,

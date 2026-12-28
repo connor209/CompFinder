@@ -2,7 +2,7 @@ import { unstable_cache } from "next/cache";
 import { loadAllSets } from "@/lib/card-page";
 
 /**
- * The hourly read behind /sets and its share image, shared by both.
+ * The hourly read behind /grading, and /sets until the set list is built.
  *
  * loadAllSets prices all 455 published cards from cache — the heaviest read on
  * the site — and the numbers only move when the warmer runs, weekly. So it

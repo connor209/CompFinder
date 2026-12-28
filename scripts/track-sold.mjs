@@ -24,7 +24,6 @@ import { auditHeaders } from "./lib/audit-headers.mjs";
 import { makeRest, chunks, pool } from "./lib/rest.mjs";
 import { atMost, ours } from "../apps/public/lib/budget.js";
 import { lookups } from "./lib/usage.mjs";
-import { setReport } from "./lib/set-report.mjs";
 import { londonDay, tonight } from "../tools/social/pick.mjs";
 import { DAILY_LIMIT, catchUp, dueCards, leftToday, readLook, trackedCards, wholeSets } from "./lib/track-sold.mjs";
 
@@ -103,7 +102,6 @@ if (dry) {
   console.log(`\n  ${"cards by set, Scarlet & Violet on".padEnd(32)}${["priced", "£2+", "£5+", "£10+", "£20+"].map((h) => h.padStart(8)).join("")}`);
   sets.forEach(([name, xs]) => console.log(row(name, xs)));
   console.log(row("all", every));
-  await setReport({ keyset }, ["151", "base-set", "evolving-skies", "prismatic-evolutions", "jungle", "team-rocket", "neo-genesis", "celebrations", "surging-sparks"]);
   console.log("dry run: nothing looked up, nothing saved."); process.exit(0);
 }
 if (!today.length) process.exit(0);

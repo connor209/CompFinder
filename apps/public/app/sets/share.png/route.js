@@ -1,7 +1,6 @@
 import { boardImage } from "@/lib/og-board";
 import { setsShareFields } from "@/lib/set-share";
-import { cachedAllSets } from "../cached-sets";
-import { hubView } from "@/lib/card-page";
+import { setsView } from "../sets-view";
 
 /**
  * What a link to /sets unfurls as — the board of boards.
@@ -38,7 +37,7 @@ export const maxDuration = 30;
 export async function GET() {
   let sets;
   try {
-    sets = hubView(await cachedAllSets()).sets;
+    sets = (await setsView()).sets;
   } catch {
     return new Response("Not found", { status: 404 });
   }

@@ -1,5 +1,4 @@
-import { cachedAllSets } from "./cached-sets";
-import { hubView } from "@/lib/card-page";
+import { setsView } from "./sets-view";
 import { CardArt } from "../ui";
 import { PageHead } from "../Brand";
 // gbp from lib/money, NOT from ui: ui.js is "use client", so calling one of
@@ -9,7 +8,7 @@ import { gbp } from "@/lib/money";
 import { totalGbp } from "@/lib/set-share";
 
 /**
- * Every set we price, dearest first.
+ * Every set we price, most valuable first.
  *
  * THE HUB THAT WASN'T THERE. Set pages have carried the internal linking since
  * they shipped — a card page links up to its set and across to six siblings —
@@ -45,7 +44,7 @@ export async function generateMetadata() {
   return {
     title: "Pokémon set values — every set we price",
     description:
-      "What the chase cards in each Pokémon set are worth on eBay UK, from real sold listings. 455 cards across 92 sets, with the workings behind every price.",
+      "The most expensive cards in every Pokémon set, and what they sell for on eBay UK. Real sold listings, with the workings behind every price.",
     alternates: { canonical: "/sets" },
     openGraph: {
       title: "Pokémon set values — every set we price",
@@ -68,20 +67,8 @@ export default async function SetsPage() {
   // page, so a failure here removes the only route into 92 sets and hands the
   // visitor an error with nowhere to go.
   //
-  // Two guards, and neither is optional. The catch covers a database that is
-  // down or unreachable. hubView covers the answer coming back in a shape this
-  // page did not expect — which is not hypothetical: it is exactly what took
-  // the page down, and Next's data cache outlives a deploy, so the first
-  // requests after any change to that shape are served the OLD one.
-  let result = null;
-  try {
-    result = await cachedAllSets();
-  } catch (err) {
-    // Logged, because there is no analytics here: a silent fallback looks
-    // exactly like a warmer that has not run, and they need opposite fixes.
-    console.error("/sets: could not price the sets, falling back to the manifest", err);
-  }
-  const { sets, complete, priced: hasPrices } = hubView(result);
+  // So setsView never throws: with no database at all it still lists the sets.
+  const { sets, complete, priced: hasPrices, ranked } = await setsView();
 
   const priced = sets.filter((s) => s.totalPence != null);
   const cards = sets.reduce((n, s) => n + s.cards, 0);
@@ -89,33 +76,33 @@ export default async function SetsPage() {
   return (
     <main>
       <PageHead title="Pokémon set values">
-          {cards} chase cards from {sets.length} sets, priced from real eBay UK sold
-          listings, {hasPrices ? "dearest set first" : "with prices refreshing right now"}. Tap a
-          set for every card in it.
+          {ranked ? `The most expensive cards in ${sets.length} sets` : `${cards} chase cards from ${sets.length} sets`}, priced from real eBay UK sold
+          listings, {hasPrices ? "most valuable set first" : "with prices refreshing right now"}. Tap a
+          set for its cards.
       </PageHead>
       <div className="sheet"><div className="screen">
 
         <div className="gallery">
           {sets.map((s) => (
             <a className="shelf" href={`/set/${s.slug}`} key={s.slug}>
-              {/* The set's dearest card stands for it. Free: the image URL is
-                  already on the catalogue row loadAllSets read. */}
+              {/* The set's top card stands for it. Free: the image URL is
+                  already in the list. */}
               <span className="stand"><CardArt src={s.top ? s.top.image : null} alt={s.top ? s.top.name : s.name} /></span>
               <b>{s.name}</b>
               {s.totalPence != null && <b className="amount">{totalGbp(s.totalPence)}</b>}
               {/* What the figure IS, on every one. A total with no label is the
                   kind of number people quote back at you as one card's price. */}
               <span>
-                {s.totalPence == null ? "Prices coming" : `for ${s.priced} ${s.priced === 1 ? "card" : "cards together"}`}
+                {s.totalPence == null ? "Prices coming" : `for ${ranked ? "its top " : ""}${s.priced} ${s.priced === 1 ? "card" : "cards together"}`}
                 {s.priced < s.cards && s.totalPence != null ? ` of ${s.cards}` : ""}
               </span>
-              {s.top && <span>Dearest: {s.top.name}, {gbp(s.top.pence)}</span>}
+              {s.top && <span>Top card: {s.top.name}, {gbp(s.top.pence)}</span>}
             </a>
           ))}
         </div>
 
         <p className="body soft" style={{ marginTop: 22 }}>
-          Each figure is what that set&rsquo;s cards come to together, added up from what each one
+          Each figure is what {ranked ? <>that set&rsquo;s most expensive cards come</> : <>that set&rsquo;s cards come</>} to together, added up from what each one
           actually sold for on eBay UK. That isn&rsquo;t a catalogue value, or what a sealed box costs.
           Bundles, &ldquo;choose your card&rdquo; pick-lists, proxies, damaged copies and graded slabs are
           taken out before anything is counted. {priced.length < sets.length
