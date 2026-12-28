@@ -14,7 +14,7 @@ export const CONFIG = {
   noRepeatDays: 14,
   years: 3,           // a set this recent is in the rotation by itself
   minSetCards: 10,    // cards worth £1 or more, or it isn't a set anybody collects
-  skipSets: /promo|energ|trainer kit|jumbo|miscellaneous|prize pack|deck|mcdonald|my first battle/i,
+  skipSets: /promo|energ|trainer kit|jumbo|miscellaneous|prize pack|deck|mcdonald|my first battle|30th celebration/i, // 30th Celebration: its three RGB Mews always take the top places
   vintageOn: 0,       // Sunday
   vintage: ["base-set", "jungle", "fossil", "team-rocket", "gym-heroes", "gym-challenge", "neo-genesis", "neo-discovery", "neo-revelation", "neo-destiny"],
 
