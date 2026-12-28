@@ -3,10 +3,11 @@
  * this file can spend a SoldComps request.
  */
 import { createPublicClient, createServiceClient } from "./supabase.js";
+import { NONE } from "./ranked-cards.js";
 import { setBoard } from "./set-board.js";
 
-/** post_facets: 1 is the Studio's menus, 2 every Pokémon, 3 the sets with a ranking. */
-export const SETS_ROW = 3;
+/** post_facets: 1 is the Studio's menus, 2 every Pokémon, 3 the sets with a ranking, 4 the cards ranked. */
+export const SETS_ROW = 3, RANKED_ROW = 4;
 /** The tracker's look at a card, with how many of its sales were kept. */
 export const LOOK_COLUMNS = "id,pence,used,uk_pence,uk_used,looked_at,sold_sales(count)";
 export const lookOf = (r) => ({ ...r, id: Number(r.id), kept: r.sold_sales?.[0]?.count ?? null });
@@ -24,6 +25,13 @@ export async function loadSetBoard(slug) {
     for (const r of p.data) looks.set(Number(r.id), lookOf(r));
   }
   return { slug, name: data[0].set_name, released: data[0].released, ...setBoard(data.map((r) => ({ ...r, id: Number(r.id) })), looks) };
+}
+
+/** Every card a set page has ranked (lib/ranked-cards.js). None before the morning job has written it; throws when it can't be read. */
+export async function loadRankedCards() {
+  const { data, error } = await createPublicClient().from("post_facets").select("payload").eq("id", RANKED_ROW).maybeSingle();
+  if (error) throw new Error(error.message);
+  return data?.payload || NONE;
 }
 
 /** Every set with a ranking, most valuable first, or null before the morning job has written it. */

@@ -14,7 +14,7 @@ export { CARD_TYPES, LANGS, SEALED_TYPES, itemPath, itemSearch };
 
 export const ITEM_COLUMNS = "id,kind,lang,q,name,number,set_name,set_slug,lane,released,rarity,card_type,sealed_type,artist,artist_slug,image,pence,low_pence,week_pct,month_pct,quarter_pct,as_of";
 
-/** post_facets: 1 is the Studio's menus, 2 every Pokémon with a priced card, 3 the sets (lib/set-board-store.js). */
+/** post_facets: 1 is the Studio's menus, 2 every Pokémon with a priced card, 3 the sets and 4 the cards they rank (lib/set-board-store.js). */
 export const POKEMON_ROW = 2;
 
 const num = (v) => (v == null ? null : Number(v));

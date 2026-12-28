@@ -1,18 +1,22 @@
 /**
  * The list of sets behind /sets and the sitemap: which have a ranking, and what
- * leads each. Runs after the morning's lookups. Spends nothing.
+ * leads each, and every card one ranks, which is what gives it a page of its
+ * own for Google. Runs after the morning's lookups. Spends nothing.
  *
  *   node scripts/build-set-boards.mjs --dry-run         # print it, write nothing
  *   node scripts/build-set-boards.mjs --dry-run 151     # and one set in full
  */
 import { indexRow, setBoard } from "../apps/public/lib/set-board.js";
-import { LOOK_COLUMNS, SETS_ROW, lookOf } from "../apps/public/lib/set-board-store.js";
-import { makeRest } from "./lib/rest.mjs";
+import { LOOK_COLUMNS, RANKED_ROW, SETS_ROW, lookOf } from "../apps/public/lib/set-board-store.js";
+import { findPublished, pricedCards, publishedCards, serverCard } from "../apps/public/lib/card-page.js";
+import { priceCard } from "../apps/public/lib/price.js";
+import { addRanked, rankedEntries } from "../apps/public/lib/ranked-cards.js";
+import { makeRest, pool } from "./lib/rest.mjs";
 
 const args = process.argv.slice(2), dry = args.includes("--dry-run"), show = args.filter((a) => !a.startsWith("--"));
 const url = process.env.NEXT_PUBLIC_SUPABASE_URL, key = process.env.SUPABASE_SERVICE_ROLE_KEY;
 if (!url || !key) { console.error("NEXT_PUBLIC_SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY are required."); process.exit(1); }
-const { keyset, upsert } = makeRest(url, key), gbp = (p) => `£${(p / 100).toFixed(2)}`;
+const { call, keyset, upsert } = makeRest(url, key), gbp = (p) => `£${(p / 100).toFixed(2)}`;
 
 const [items, looks] = await Promise.all([
   keyset("post_items", "id,q,name,number,set_slug,set_name,rarity,image,released,pence", "kind=eq.card&lang=eq.en&q=not.is.null", "id"),
@@ -22,6 +26,10 @@ const by = new Map(looks.map((r) => [Number(r.id), lookOf(r)]));
 const all = [...Map.groupBy(items.filter((x) => x.set_slug), (x) => x.set_slug)].map(([slug, xs]) => ({ slug, name: xs[0].set_name, released: xs[0].released, ...setBoard(xs.map((x) => ({ ...x, id: Number(x.id) })), by) }));
 const ready = all.filter((b) => b.ready).sort((a, b) => b.totalPence - a.totalPence || (a.slug < b.slug ? -1 : 1));
 console.log(`${ready.length} of ${all.length} sets have a ranking · ${ready.filter((b) => b.top.length === 20).length} with a full 20 · ${ready.reduce((n, b) => n + b.top.length, 0)} cards ranked`);
+// Added to, never rebuilt: see lib/ranked-cards.js. A read that fails throws, so it can't be started again from nothing.
+const before = (await call(`post_facets?select=payload&id=eq.${RANKED_ROW}`))[0]?.payload || null;
+const ranked = addRanked(before, ready, findPublished), pages = rankedEntries(ranked);
+console.log(`${pages.length} cards have a page of their own off these, ${pages.length - rankedEntries(before).length} of them new, beside the ${publishedCards().length} by hand`);
 if (dry) {
   for (const b of ready) console.log(`  ${b.slug.padEnd(34)} ${String(b.top.length).padStart(2)} ranked, ${String(b.waiting.length).padStart(2)} unranked, ${String(b.more.length).padStart(2)} more · ${gbp(b.totalPence)} · ${b.top[0].name} ${gbp(b.top[0].pence)}`);
   for (const b of all.filter((x) => show.includes(x.slug))) {
@@ -29,10 +37,21 @@ if (dry) {
     b.top.forEach((c, i) => console.log(`  ${String(i + 1).padStart(2)} ${gbp(c.pence).padStart(9)} on ${c.used}, guide ${gbp(c.guidePence)}  ${c.name} ${c.number}`));
     b.waiting.forEach((c) => console.log(`   - guide ${gbp(c.guidePence)}, ${c.name} ${c.number}`));
   }
+  // The pages as the site would build them: a price in each, and the same one as its set page.
+  const priced = await pricedCards(ranked), on = new Map(ready.flatMap((b) => b.top).map((c) => [c.q, c]));
+  const ours = publishedCards().filter((e) => on.has(e.q) === false && [...on.values()].some((c) => c.id === e.id));
+  console.log(`\n${priced.length} card pages would be in the sitemap, ${priced.filter((q) => !findPublished(q)).length} of them new · ${ours.length} cards on both lists under two spellings${ours.length ? `, such as ${ours[0].q}` : ""}`);
+  const some = pages.filter((_, i) => i % Math.ceil(pages.length / 150) === 0), blank = [], off = [];
+  await pool(some, 6, async (e) => {
+    const got = await serverCard(e.q, undefined, ranked), pence = got && priceCard(got.card, got.sold.comps).pence;
+    if (pence == null) blank.push(e.q); else if (pence !== on.get(e.q)?.pence) off.push(`${e.q}: page ${gbp(pence)}, set ${gbp(on.get(e.q)?.pence)}`);
+  });
+  console.log(`tried ${some.length}: ${blank.length} would have no price${blank.length ? ` (${blank.slice(0, 5).join("; ")})` : ""}, ${off.length} differ from the set page`);
+  off.slice(0, 15).forEach((x) => console.log(`  ${x}`));
   console.log("dry run: nothing saved."); process.exit(0);
 }
 // Nothing ranked is a bad read, not an empty shop: yesterday's list stays.
 if (!ready.length) { console.log("::warning::No set has a ranking, so the list was left as it was."); process.exit(0); }
 const asOf = ready.map((b) => b.to).sort().at(-1);
-await upsert("post_facets", [{ id: SETS_ROW, payload: { asOf, sets: ready.map((b) => indexRow(b, b)) }, as_of: asOf }], "id");
+await upsert("post_facets", [{ id: SETS_ROW, payload: { asOf, sets: ready.map((b) => indexRow(b, b)) }, as_of: asOf }, { id: RANKED_ROW, payload: ranked, as_of: asOf }], "id");
 console.log("saved.");

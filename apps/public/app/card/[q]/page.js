@@ -3,6 +3,7 @@ import CardScreen from "./CardScreen";
 import { windowFromParam } from "@/lib/windows";
 import { pokemonLinks } from "../../pokemon/cached";
 import { pokemonInQuery, pokemonOn } from "@/lib/market/pokemon";
+import { rankedCards } from "@/lib/ranked-store";
 import { serverCard, findPublished, siblingsOf, cardPageDirectives } from "@/lib/card-page";
 
 /**
@@ -32,7 +33,7 @@ import { serverCard, findPublished, siblingsOf, cardPageDirectives } from "@/lib
  * once, long enough that a burst on one card is a single read.
  */
 const cachedServerCard = unstable_cache(
-  (query, windowDays) => serverCard(query, windowDays),
+  async (query, windowDays) => serverCard(query, windowDays, (await rankedCards()) || undefined),
   ["server-card"],
   { revalidate: 120, tags: ["soldcomps-cache"] }
 );
@@ -40,16 +41,17 @@ const cachedServerCard = unstable_cache(
 export async function generateMetadata({ params }) {
   const { q } = await params;
   const query = decodeURIComponent(q || "");
-  const title = query ? `${query} — what's it worth?` : "What's it worth?";
+  const ranked = await rankedCards();
+  const title = query ? `${query} value: eBay UK sold prices` : "What's it worth?";
   const description = `Real eBay UK sold prices for ${query}, and the cheapest one you could buy today.`;
-  const og = ogImageFor(query);
+  const og = ogImageFor(query, ranked);
   // Canonical and noindex come from ONE lookup and are mutually exclusive —
   // see cardPageDirectives. Either the same card reachable under every
   // spelling, ordering and typo is consolidated onto the published one, or
   // this URL is not a page for the index at all. `robots: null` leaves the
   // site-wide answer in layout.js untouched, so the flag stays the one place
   // that decides whether search engines are welcome here yet.
-  const { canonical, robots } = cardPageDirectives(query);
+  const { canonical, robots } = cardPageDirectives(query, ranked);
 
   return {
     title,
@@ -72,8 +74,8 @@ export async function generateMetadata({ params }) {
  * worse than the plain link this replaces. `findPublished` is a manifest
  * lookup, so gating on it costs nothing on a page render.
  */
-function ogImageFor(query) {
-  const entry = findPublished(query);
+function ogImageFor(query, ranked) {
+  const entry = findPublished(query, ranked || undefined);
   if (!entry) return undefined;
   return {
     url: `/card/${encodeURIComponent(entry.q)}/share.png`,
@@ -93,7 +95,8 @@ export default async function CardPage({ params, searchParams }) {
 
   // Which Pokémon it is, for the way through to all of that Pokémon's cards.
   // A published card's own name is surer than whatever was typed.
-  const published = findPublished(query);
+  const ranked = (await rankedCards()) || undefined;
+  const published = findPublished(query, ranked);
 
   // For a card we publish, read the price out of the cache here so it is in
   // the HTML. Everything else — and any published card not currently warm —
@@ -107,7 +110,7 @@ export default async function CardPage({ params, searchParams }) {
   // Manifest-only, so it costs nothing: the set this card belongs to and six
   // others from it, for the strip at the bottom. Unpublished cards get null
   // and the strip simply doesn't render.
-  const { set, siblings } = siblingsOf(query);
+  const { set, siblings } = siblingsOf(query, 6, ranked);
 
   return <CardScreen query={query} initial={initial} set={set} siblings={siblings} pokemon={pokemon} />;
 }

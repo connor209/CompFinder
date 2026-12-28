@@ -17,7 +17,8 @@
  *      anyway. Both must come from one answer.
  */
 import { readFileSync } from "node:fs";
-import { cardPageDirectives, publishedCards, NOT_FOR_INDEX } from "../apps/public/lib/card-page.js";
+import { cardPageDirectives, findPublished, publishedCards, siblingsOf, NOT_FOR_INDEX } from "../apps/public/lib/card-page.js";
+import { addRanked, rankedEntries } from "../apps/public/lib/ranked-cards.js";
 import { fileURLToPath } from "node:url";
 import { dirname, join } from "node:path";
 
@@ -112,6 +113,28 @@ if (/NEXT_PUBLIC_SITE_URL/.test(sitemap) || /NEXT_PUBLIC_SITE_URL/.test(robots))
   // follow, so the long tail still passes what little it has up to the
   // published pages it links to.
   if (NOT_FOR_INDEX.follow !== true) fail("NOT_FOR_INDEX drops follow — the set links are the point of it");
+
+  // The cards a set page ranks have pages too, off a list the morning job adds to.
+  const board = (slug, ready, ...cards) => ({ slug, name: slug.toUpperCase(), ready, top: cards.map(([id, q]) => ({ id, q, name: q, number: "1" })) });
+  const first = addRanked(null, [board("a", true, [1, "Charizard ex 199 151"], [2, PUBLISHED_Q], [3, "Mew R/RGB 30th"]), board("b", false, [4, "Too Few 1 B"])], findPublished);
+  const has = (list, q) => { const d = cardPageDirectives(q, list); return d.canonical && !d.robots ? d.canonical : null; };
+  if (has(first, "  charizard EX 199  151") !== "/card/Charizard%20ex%20199%20151") fail("a ranked card has no page for the index");
+  if (has(first, "Mew R/RGB 30th") !== "/card/Mew%20R%2FRGB%2030th") fail("a slash in a card's number breaks its address");
+  if (rankedEntries(first).length !== 2) fail("a card already on our own list, or from a set too thin to rank, was added");
+  if (cardPageDirectives("PSA 10 Charizard ex 199 151", first).robots !== NOT_FOR_INDEX) fail("a graded ask for a ranked card is for the index");
+  // It falls out of the top 20, its set stops being ranked, and its page stays.
+  const later = addRanked(first, [board("a", true, [9, "New Card 5 A"], [1, "Charizard ex 199 151"])], findPublished);
+  if (rankedEntries(later).length !== 3 || !has(later, "Mew R/RGB 30th")) fail("a card that dropped out of its set's list lost its page");
+  // A list we couldn't read is not an empty one.
+  const unknown = cardPageDirectives("Charizard ex 199 151", null);
+  if (unknown.robots || unknown.canonical) fail("a failed read put a noindex on a page we may stand behind");
+  if (!has(null, PUBLISHED_Q)) fail("a failed read took the hand-made cards with it");
+  for (const f of ["app/card/[q]/page.js", "app/card/[q]/share.png/route.js", "app/sitemap.js"]) if (!/rankedCards\(\)/.test(readFileSync(join(ROOT, "apps/public", f), "utf8"))) fail(`${f} doesn't know about the ranked cards`);
+  // Every card of a set is linked from another, ranked or by hand.
+  const many = addRanked(null, [board("151", true, ...Array.from({ length: 9 }, (_, i) => [i + 1, `Ranked ${i} 151`]))], findPublished);
+  const linked = new Set(rankedEntries(many).flatMap((e) => siblingsOf(e.q, 6, many).siblings.map((c) => c.q)));
+  if (rankedEntries(many).some((e) => !linked.has(e.q))) fail("a ranked card gets no link from the rest of its set");
+  if (siblingsOf("Ranked 0 151", 6, many).set?.slug !== "151") fail("a ranked card doesn't link to its set");
 
   // The two surfaces that must actually use it.
   const cardPage = readFileSync(join(ROOT, "apps/public/app/card/[q]/page.js"), "utf8");

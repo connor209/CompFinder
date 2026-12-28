@@ -3,6 +3,7 @@ import { shareFields, drawableArt, DRAWABLE_TYPES } from "@/lib/share-card";
 import { gradeAskFrom } from "@/lib/grade-ask";
 import { windowFromParam } from "@/lib/windows";
 import { serverCard } from "@/lib/card-page";
+import { rankedCards } from "@/lib/ranked-store";
 import { priceCard } from "@/lib/price";
 import { OG as C, OG_FACE, ogFonts } from "@/lib/og";
 import { INK, Lockup, Mark } from "../../../Brand";
@@ -89,7 +90,7 @@ export async function GET(request, { params }) {
   // a 404 is simply retried.
   let found = null;
   try {
-    found = await serverCard(query, windowDays);
+    found = await serverCard(query, windowDays, (await rankedCards()) || undefined);
   } catch {
     return new Response("Not found", { status: 404 });
   }

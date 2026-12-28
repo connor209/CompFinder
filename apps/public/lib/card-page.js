@@ -30,6 +30,8 @@ import { boardRow, gradingSides } from "./grading.js";
 import { settingsForCard } from "./settings.js";
 import { buildCompTokens } from "./tokens.js";
 import PUBLISHED from "./published-cards.js";
+import { NONE, findRanked, rankedEntries } from "./ranked-cards.js";
+import { MAX_AGE_DAYS } from "./set-board.js";
 
 /**
  * How stale a cached price may be before the server stops rendering it.
@@ -49,10 +51,17 @@ export function publishedCards() {
   return PUBLISHED;
 }
 
-/** Is this URL one of the cards we stand behind? Anything else is left to the client. */
-export function findPublished(query) {
-  return BY_QUERY.get(normaliseQuery(query || "")) || null;
+/**
+ * Is this URL one of the cards we stand behind? Anything else is left to the
+ * client. `ranked` is the list off the set pages; without it, the hand-made
+ * cards alone.
+ */
+export function findPublished(query, ranked = NONE) {
+  return BY_QUERY.get(normaliseQuery(query || "")) || findRanked(ranked, query);
 }
+
+/** A set page shows a price this long, so the card behind it has to as well. */
+const ageFor = (entry) => (entry.ranked ? Math.max(MAX_AGE_DAYS, MAX_SERVER_PRICE_AGE_DAYS) : MAX_SERVER_PRICE_AGE_DAYS);
 
 /**
  * The catalogue row, through the same mapping /api/resolve uses — so the query
@@ -107,8 +116,8 @@ export async function loadCachedSold(card, { windowDays = DEFAULT_SOLD_WINDOW, m
  * Everything the server can hand the card screen for a published card, or null
  * when it can't help and the client should do what it always did.
  */
-export async function serverCard(query, windowDays = DEFAULT_SOLD_WINDOW) {
-  const entry = findPublished(query);
+export async function serverCard(query, windowDays = DEFAULT_SOLD_WINDOW, ranked = NONE) {
+  const entry = findPublished(query, ranked);
   if (!entry) return null;
   const card = await loadCard(entry.id);
   if (!card) return null;
@@ -118,7 +127,7 @@ export async function serverCard(query, windowDays = DEFAULT_SOLD_WINDOW) {
   // reading it and narrowing gives ?days=30 a server-rendered price too, where
   // before it found nothing under its own key and fell through to the client
   // every single time.
-  const wide = await loadCachedSold(card, { windowDays: DEFAULT_SOLD_WINDOW });
+  const wide = await loadCachedSold(card, { windowDays: DEFAULT_SOLD_WINDOW, maxAgeDays: ageFor(entry) });
   if (!wide || !wide.comps.length) return null;
 
   if (!deriveWindow(wide, windowDays)?.comps.length) return null;
@@ -167,11 +176,15 @@ export async function serverCard(query, windowDays = DEFAULT_SOLD_WINDOW) {
  */
 export const NOT_FOR_INDEX = { index: false, follow: true };
 
-export function cardPageDirectives(query) {
-  const entry = findPublished(query);
-  return entry
-    ? { canonical: `/card/${encodeURIComponent(entry.q)}`, robots: null }
-    : { canonical: null, robots: NOT_FOR_INDEX };
+/**
+ * `ranked` null means the ranked cards couldn't be read, so we don't know. Then
+ * the page says neither: a database blip must never put a noindex on 1,600
+ * pages we do stand behind.
+ */
+export function cardPageDirectives(query, ranked = NONE) {
+  const entry = findPublished(query, ranked);
+  if (entry) return { canonical: `/card/${encodeURIComponent(entry.q)}`, robots: null };
+  return { canonical: null, robots: ranked ? NOT_FOR_INDEX : null };
 }
 
 /**
@@ -181,26 +194,10 @@ export function cardPageDirectives(query) {
  * but thin, and submitting hundreds of thin pages demotes the good ones with
  * them. The list grows as the warmer works through the set.
  *
- * One catalogue read for the whole set, then cache lookups in chunks —
- * PostgREST puts the filter in the URL, so 455 sixty-four-character keys in
- * one `in()` would be a ~29KB query string.
+ * Read in chunks, because PostgREST puts the filter in the URL. A chunk that
+ * can't be read costs its own cards until the next build of the list.
  */
-export async function pricedCards({ windowDays = DEFAULT_SOLD_WINDOW, maxAgeDays = MAX_SERVER_PRICE_AGE_DAYS } = {}) {
-  const supabase = createPublicClient();
-  const { data: rows, error } = await selectCatalog((columns) =>
-    supabase.from("card_catalog").select(columns).in("cardmarket_id", PUBLISHED.map((e) => e.id))
-  );
-  if (error || !rows) return [];
-
-  const byId = new Map(rows.map((row) => [row.cardmarket_id, cardFromRow(row)]));
-  const wanted = [];
-  for (const entry of PUBLISHED) {
-    const card = byId.get(entry.id);
-    if (!card) continue;
-    const q = queryForCard(card);
-    wanted.push({ q, key: cacheKeyFor(q, true, windowDays) });
-  }
-
+export async function pricedCards(ranked = NONE, { windowDays = DEFAULT_SOLD_WINDOW } = {}) {
   let service;
   try {
     service = createServiceClient();
@@ -209,19 +206,26 @@ export async function pricedCards({ windowDays = DEFAULT_SOLD_WINDOW, maxAgeDays
     // recoverable; one full of blank pages is not.
     return [];
   }
+  const supabase = createPublicClient(), entries = [...PUBLISHED, ...rankedEntries(ranked)], byId = new Map();
+  await inChunks(entries, 200, async (part) => {
+    const { data } = await selectCatalog((columns) => supabase.from("card_catalog").select(columns).in("cardmarket_id", part.map((e) => e.id)));
+    for (const row of data || []) byId.set(row.cardmarket_id, cardFromRow(row));
+  });
+  const wanted = entries.filter((e) => byId.has(e.id)).map((e) => ({ q: e.q, days: ageFor(e), key: cacheKeyFor(queryForCard(byId.get(e.id)), true, windowDays) }));
 
-  const notBefore = new Date(Date.now() - maxAgeDays * 86400000).toISOString();
-  const present = new Set();
-  for (let i = 0; i < wanted.length; i += 40) {
-    const keys = wanted.slice(i, i + 40).map((w) => w.key);
-    const { data, error: cacheError } = await service
-      .from("soldcomps_cache").select("cache_key").in("cache_key", keys).gte("fetched_at", notBefore);
-    if (cacheError) continue;
-    for (const row of data || []) present.add(row.cache_key);
-  }
-  return wanted.filter((w) => present.has(w.key)).map((w) => w.q);
+  const at = new Map();
+  await inChunks(wanted, 40, async (part) => {
+    const { data } = await service.from("soldcomps_cache").select("cache_key,fetched_at").in("cache_key", part.map((w) => w.key));
+    for (const row of data || []) at.set(row.cache_key, Date.parse(row.fetched_at));
+  });
+  return wanted.filter((w) => Date.now() - at.get(w.key) <= w.days * 86400000).map((w) => w.q);
 }
 
+/** Six at a time: enough to be quick, few enough not to crowd out visitors. */
+async function inChunks(list, size, work) {
+  const parts = Array.from({ length: Math.ceil(list.length / size) }, (_, i) => list.slice(i * size, i * size + size));
+  await Promise.all(Array.from({ length: 6 }, async () => { while (parts.length) await work(parts.shift()); }));
+}
 
 /**
  * Every published set with its card count and no prices, from the manifest
@@ -444,24 +448,21 @@ export function findSet(slug) {
  * for. Starting from each card's own position and wrapping spreads the links
  * evenly across the set, so every page is reachable from several others.
  */
-export function siblingsOf(query, limit = 6) {
+export function siblingsOf(query, limit = 6, ranked = NONE) {
   // stripAsk, because "PSA 10 Umbreon VMAX 215/203 …" is a question about a
   // published card, not a different one. Without it a graded search landed on
   // a page with no set line and no way onward — the dead end the sibling strip
   // exists to remove. Safe here in a way it is NOT in findPublished itself:
   // this hands back links, where that hands back a card to price.
-  const entry = findPublished(query) || findPublished(stripAsk(query));
+  const entry = findPublished(query, ranked) || findPublished(stripAsk(query), ranked);
   if (!entry) return { set: null, siblings: [] };
-  const set = findSet(entry.slug);
-  if (!set) return { set: null, siblings: [] };
-
-  const cards = set.cards;
+  const set = findSet(entry.slug), cards = [...(set?.cards || []), ...rankedEntries({ sets: { [entry.slug]: ranked?.sets?.[entry.slug] || { cards: [] } } })];
   const at = cards.findIndex((c) => c.id === entry.id);
   const out = [];
   for (let step = 1; step < cards.length && out.length < limit; step++) {
     out.push(cards[(at + step) % cards.length]);
   }
-  return { set: { slug: set.slug, name: set.name, total: cards.length }, siblings: out };
+  return { set: { slug: entry.slug, name: entry.set, total: cards.length }, siblings: out };
 }
 
 /**

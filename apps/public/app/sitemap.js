@@ -1,4 +1,5 @@
 import { pricedCards, publishedSets } from "@/lib/card-page";
+import { rankedCards } from "@/lib/ranked-store";
 import { loadSetIndex } from "@/lib/set-board-store";
 import { siteUrl } from "@/lib/indexing";
 import { loadSnapshot } from "@/lib/market/read";
@@ -67,7 +68,7 @@ export default async function sitemap() {
   }
 
   // Without the card prices the set pages still go in.
-  const queries = await pricedCards().catch(() => []);
+  const queries = await pricedCards((await rankedCards()) || undefined).catch(() => []);
 
   // Set pages carry the queries with volume that individual cards don't
   // ("most valuable cards in 151"), and they are how a crawler reaches the
