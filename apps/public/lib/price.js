@@ -47,7 +47,8 @@ export function priceCard(card, comps = [], { market = UK } = {}) {
   const settings = settingsForCard(card);
   const tokens = buildCompTokens({ name: card.name, number: card.number }, card.q);
   const numbered = sameNumber(comps, card.number), elsewhere = new Set(otherSets(numbered, card));
-  const slabs = new Set(settings.subjectGrade ? [] : numbered.filter((c) => missedSlab(c.title, card)));
+  const aceSpec = numbered.some((c) => /\bace\s*-?\s*spec\b/i.test(c.title || ""));
+  const slabs = new Set(settings.subjectGrade ? [] : numbered.filter((c) => missedSlab(c.title, { ...card, aceSpec })));
   const early = new Set(preorders(numbered, card.set));
   const guarded = numbered.filter((c) => !elsewhere.has(c) && !slabs.has(c) && !early.has(c));
   const { chosen, rest } = splitByMarket(guarded, market);

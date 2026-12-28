@@ -42,6 +42,8 @@ eq("five UK sales is the bar", MIN_UK_SALES, 5);
   const card = { name: "Vaporeon ex" };
   for (const t of ["Pokémon TCG Vaporeon EX Sir 149/131 Prismatic Evolutions Ace Gem Mint 10", "ACE Grading Charizard VMAX Shining Fates SV107/SV122", "Lugia VSTAR Silver Tempest 202/195 English ACE", "Rampardos EX - PG Grading 10 - 045/084", "Dark Blastoise Holo 3/82 English PCG 3"]) eq(`slab: ${t}`, missedSlab(t, card), true);
   for (const t of ["Terapagos ex 169/131 SIR Holo good for ace grading", "Pack fresh 10 Grading contender !! Sylveon ex SIR #156/131", "Prime Catcher ACE SPEC 157/162", "Iono 269/193 Paldea Evolved, Ungraded", "Charizard 4/102 Base Set", "Team Rocket 9/82 grading 10/82"]) eq(`not a slab: ${t}`, missedSlab(t, card), false);
+  for (const [t, want] of [["Grand Tree 136/142 ACE Stellar Crown Pokemon NM", false], ["Prime Catcher 157/162 Ace  Holo Card", false], ["Prime Catcher 157/162 ACE GEM MINT 10", true], ["Prime Catcher 157/162 Ace Graded", true]]) eq(`an ACE SPEC card: ${t}`, missedSlab(t, { name: "x", aceSpec: true }), want);
+  for (const t of ["Sylveon ex 156/131 PSA/ACE ready", "Umbreon ex 161/131 ACE 10 contender"]) eq(`talked up, still raw: ${t}`, missedSlab(t, card), false);
   eq("a card with Ace in its name isn't a slab for it", missedSlab("Ace Trainer 69/98 Ancient Origins", { name: "Ace Trainer" }), false);
   const v = priceCard({ name: "Vaporeon ex", number: "149", set: "Prismatic Evolutions", language: "English", q: "Vaporeon ex 149 Prismatic Evolutions" }, [...many(5, "Vaporeon ex 149/131 Prismatic Evolutions", 140), comp("Vaporeon ex 149/131 Prismatic Evolutions Ace Gem Mint 10", 360)]);
   eq("and it is left out as a slab", [v.used, v.excludedComps.map((c) => c.exclusionReason)], [5, ["graded"]]);

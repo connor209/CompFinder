@@ -11,7 +11,7 @@ import { createHmac, timingSafeEqual } from "node:crypto";
 /** The site's own address: any other one redirects, and Telegram doesn't follow. */
 export const HOOK_URL = "https://www.lastcomp.co.uk/api/social/telegram";
 export const NAMES = { answer: "Yesterday's answer", comp: "Comp of the Day", top: "Top 5", movers: "Movers", video: "Top 5 video", guess: "Guess the price", quiz: "Higher or Lower", explainer: "Explainer" };
-const mac = (key, text) => createHmac("sha256", key).update(text).digest("hex");
+export const mac = (key, text) => createHmac("sha256", key).update(text).digest("hex");
 export const same = (a, b) => timingSafeEqual(createHmac("sha256", "lc").update(String(a)).digest(), createHmac("sha256", "lc").update(String(b)).digest());
 
 /** Telegram sends this back with every press, which is how we know it was Telegram. */
@@ -38,7 +38,7 @@ export function readPress(key, chat, data) {
   return same(sig, sign(key, chat, [action, day, slot, rev].join("|"))) ? { action, day, slot, rev } : null;
 }
 
-const clock = (t) => new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/London", hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).format(new Date(t));
+export const clock = (t) => new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/London", hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).format(new Date(t));
 /** The buttons under a post, for the state it is in. */
 export function buttons(key, chat, row, now = Date.now()) {
   const b = (text, action) => ({ text, callback_data: press(key, chat, action, row) });

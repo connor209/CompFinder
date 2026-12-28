@@ -41,7 +41,7 @@ to our Telegram chat with Approve and Reject. A press lands on Last Comp's
 `/api/social/telegram`, which only changes the row. `publish-social.mjs` (every ten
 minutes, **Post what's approved**) posts rows that say approved and are due.
 
-- **Nothing goes out without a press**, and nothing after 22:00 or on another day.
+- **Nothing goes out without a press** unless auto mode is on (below), and nothing after 22:00 or on another day.
 - **Drawn again means asked again.** Buttons are signed with the drawing and the chat.
 - **One post can be drawn again** (`only` in the workflow: comp, quiz or guess). Same card, figures
   and words, and the other posts keep their approvals. `again` redoes the whole day.
@@ -72,6 +72,28 @@ minutes, **Post what's approved**) posts rows that say approved and are due.
   unless `again` is ticked, since that would undo what was approved.
 - **The Meta app must be in Live mode**, or its posts are only visible to us.
 - Instagram's API can't add a poll to a Story, so the quiz asks in the picture.
+
+## Auto mode
+
+Off unless we switch it on. When it's on, a post nobody has decided on goes out at
+its time without a press. Needs migration 066, and running that leaves it off.
+The rules are `apps/public/lib/social/auto.js`; `check-autoposts.mjs` pins them.
+
+- **In our own Telegram chat: `auto`** says how it stands, **`auto on`** asks for a
+  press, **`auto off`** works at once. Another chat gets nothing. In a group with the
+  bot's privacy mode on, put a slash first: `/auto off`.
+- **It can't be switched on until the last seven full days were clean**: posts out on
+  each, none failed, unsure, rejected, or approved and never sent. A day with no
+  posts isn't clean. A post nobody answered doesn't count against a day.
+- **It switches itself off, and says so**, when any post fails or a platform never
+  answers, and it takes seven clean days to come back.
+- **Reject always wins**, up to the moment it starts going out. Pressing something
+  and undoing it leaves that post waiting for Approve.
+- **It never sends** a post that was held, failed, or rejected and drawn again; one
+  Telegram didn't take; one you had under half an hour to look at, counted from 07:00;
+  one due before it was switched on; or one that promises a reply, which only we can
+  give. That last is the "What's it worth?" explainer today. The others go.
+- **Can't read the switch, or no 066: it's off.**
 
 ## The morning message, and jobs that fail
 
