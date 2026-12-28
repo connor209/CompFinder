@@ -1,6 +1,6 @@
 # Posts what has been approved in Telegram to Instagram and Facebook when it is
 # due, and the video to TikTok and YouTube Shorts too. A post nobody approved
-# never goes out. Run by hand, it also connects
+# never goes out, unless auto mode is on (migration 066, off to begin with). Run by hand, it also connects
 # Telegram and says which accounts it would post to.
 #
 # Secrets: TELEGRAM_BOT_TOKEN, TELEGRAM_CHAT_ID, META_PAGE_TOKEN. Without them it

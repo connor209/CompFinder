@@ -178,6 +178,12 @@ with schema_checks as (
         then '✅ present' else '❌ missing' end),
     (42, 'SCHEMA · 038 Stack checks', 'stack_checks table',
       case when to_regclass('public.stack_checks') is not null
+        then '✅ present' else '❌ missing' end),
+    (43, 'SCHEMA · 066 Auto mode for posts', 'social_auto table + social_posts.shown_rev, shown_at, trouble',
+      case when to_regclass('public.social_auto') is not null
+        and (select count(*) from information_schema.columns
+             where table_schema='public' and table_name='social_posts'
+               and column_name in ('shown_rev','shown_at','trouble')) = 3
         then '✅ present' else '❌ missing' end)
   ) as v(sort, area, item, detail)
 ),

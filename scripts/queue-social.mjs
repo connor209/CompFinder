@@ -1,6 +1,6 @@
 /**
  * Sends today's drawn posts to our Telegram chat to be approved, straight after
- * build-social-day.mjs. Publishes nothing: that needs a press.
+ * build-social-day.mjs. Publishes nothing: that needs a press, or auto mode.
  *
  *   node scripts/queue-social.mjs --out posts
  *   node scripts/queue-social.mjs --out posts --only quiz   # one post drawn again; the rest keep their approvals
@@ -13,6 +13,7 @@ import { spawnSync } from "node:child_process";
 import { randomBytes } from "node:crypto";
 import { appendFileSync, existsSync, readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
+import { autoStops, isOn } from "../apps/public/lib/social/auto.js";
 import { HOOK_URL, NAMES, buttons, hookSecret } from "../apps/public/lib/social/queue.js";
 import { CONFIG } from "../tools/social/config.mjs";
 import { addDays, londonDay, londonTime } from "../tools/social/pick.mjs";
@@ -32,7 +33,7 @@ if (process.argv.includes("--made")) {
 const tg = makeTelegram(E.TELEGRAM_BOT_TOKEN, chat), BUCKET = "social-posts";
 if (!tg?.ready || !token) { console.log("::notice::Telegram isn't connected yet, so nobody was asked to approve these."); process.exit(0); }
 if (!existsSync(join(out, "day.json"))) { console.error("No day.json: nothing was built."); process.exit(1); }
-const { call, upsert } = makeRest(url, key), picked = JSON.parse(readFileSync(join(out, "day.json"))), { day } = picked;
+const { call, upsert, patch } = makeRest(url, key), picked = JSON.parse(readFileSync(join(out, "day.json"))), { day } = picked;
 
 let before;
 try { before = await call(`social_posts?select=slot,status&day=eq.${day}`); }
@@ -78,20 +79,32 @@ for (const g of [...rows, ...held].filter((r) => LATER[r.slot])) await upsert("s
   if (rows.includes(g)) rows.splice(rows.indexOf(g), 1); else held.splice(held.indexOf(g), 1);
   unready = `${unready || ""}\nNot sent: ${NAMES[g.slot]}. It needs migration ${LATER[g.slot]} run in Supabase first.`;
 });
+// Auto mode (migration 066). Without it these columns aren't there and the switch reads as off.
+const later = (err) => { if (!err.missing && !/PGRST204|42703/.test(err.message)) throw err; return null; };
+let sw = await call("social_auto?select=*&id=eq.1").then(([s]) => s || null).catch(() => null), trouble = {};
+// Drawing one again wipes what became of the last, and auto mode must never send one that was held or turned down.
+for (const { slot, status } of before) if (["rejected", "failed", "held"].includes(status) && [...rows, ...held].some((r) => r.slot === slot)) {
+  await patch(`social_posts?day=eq.${day}&slot=eq.${slot}${status === "held" ? "&trouble=is.null" : ""}`, { trouble: status }).catch(later);
+}
+if (isOn(sw)) try { for (const r of await call(`social_posts?select=slot,trouble&day=eq.${day}`)) trouble[r.slot] = r.trouble; } catch { sw = null; }
+const alone = (row) => autoStops({ ...row, trouble: trouble[row.slot], shown_rev: row.rev, shown_at: new Date().toISOString() }, sw, { now: Date.now(), wake: londonTime(day, "07:00") });
+
 // Saved before anybody is asked, or a quick press would find nothing there.
 if (rows.length || held.length) await upsert("social_posts", [...rows, ...held], "day,slot");
 
 const nice = new Date(`${day}T12:00:00Z`).toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long" });
-await tg.say([`${nice}: ${rows.length} ${rows.length === 1 ? "post" : "posts"} to look at. Nothing goes out unless you approve it.`,
+await tg.say([`${nice}: ${rows.length} ${rows.length === 1 ? "post" : "posts"} to look at. ${isOn(sw) ? "AUTO MODE IS ON: each one goes out at its time unless you press Reject, except where it says it needs you. Send auto off to stop them all." : "Nothing goes out unless you approve it."}`,
   ...(E.META_PAGE_TOKEN ? [] : ["Instagram and Facebook aren't connected yet, so approving only marks a post for now."]),
   ...(unready ? [unready] : []),
   ...(E.BUFFER_API_KEY && keyWarning(day) ? [`\n${keyWarning(day)}`] : []),
   ...held.map((h) => `\nHeld: ${NAMES[h.slot]}. ${h.why}`)].join("\n"));
 for (const row of rows) {
-  const text = `${NAMES[row.slot]}, ${CONFIG.at[row.slot] || CONFIG.at.comp}\n\n${row.caption}${E.BUFFER_API_KEY && row.slot === BUFFER_SLOT ? "\n\nAlso goes to YouTube Shorts, and to TikTok without our logo or address, which TikTok doesn't allow." : ""}`, reply_markup = buttons(token, chat, row);
+  const text = `${NAMES[row.slot]}, ${CONFIG.at[row.slot] || CONFIG.at.comp}${!isOn(sw) ? "" : alone(row) ? `\nNeeds your Approve: ${alone(row)}.` : "\nGoes out by itself unless you press Reject."}\n\n${row.caption}${E.BUFFER_API_KEY && row.slot === BUFFER_SLOT ? "\n\nAlso goes to YouTube Shorts, and to TikTok without our logo or address, which TikTok doesn't allow." : ""}`, reply_markup = buttons(token, chat, row);
   const reel = row.files[0].endsWith(".mp4");
   if (row.files.length > 1 && !reel) { await tg.send("sendMediaGroup", { media: row.files.map((media) => ({ type: "photo", media })) }); await tg.say(text, reply_markup); }
   else await tg.send(reel ? "sendVideo" : "sendPhoto", { [reel ? "video" : "photo"]: row.files[0], caption: text.slice(0, 1024), reply_markup, ...(reel && { width: 1080, height: 1920, supports_streaming: true }) });
+  // Telegram has it. Auto mode only sends a drawing that got this far.
+  await patch(`social_posts?day=eq.${day}&slot=eq.${row.slot}&rev=eq.${row.rev}`, { shown_rev: row.rev, shown_at: new Date().toISOString() }).catch(later);
 }
 console.log(`${rows.length} sent to be approved, ${held.length} held`);
 

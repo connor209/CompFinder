@@ -545,6 +545,12 @@ stream` (the relay, only while streaming).
   again by itself, one album is one post, and no key ends up in an address or an
   error.
 
+- `scripts/check-autoposts.mjs`: auto mode for the daily posts, run through the
+  real posting script against a fake database: off unless the switch can be read
+  and says on, every reason a post still waits for a press, what a clean week is,
+  that only our own chat can switch it on and only with a press, and that anything
+  going wrong switches it off.
+
 - `scripts/check-morning.mjs` — the morning message in Telegram: that a job
   still inside its time is judged on the day before, that the daily posts' own
   lookups never pass for the sold tracker's, that a sale with no cost is never
@@ -3683,6 +3689,14 @@ The width is a **preference about stationery**, remembered in `localStorage` —
 Short 20, Medium 30, Long 44 characters — and the sticker panel lists the cut
 text with a count of how many were shortened, so a wrong choice is visible
 before a hundred labels come off the roll.
+
+## The daily posts' auto mode is OFF, and only the owner turns it on
+
+Nothing is posted without an Approve press unless auto mode is on (migration 066,
+`apps/public/lib/social/auto.js`, rules in `tools/social/README.md`). **Never set
+`social_auto.is_on` by hand, in a migration or from a job**: it goes on by "auto on"
+in our own Telegram chat and a press, after seven clean days. Code may only switch it
+off. Anything that can't be read means off.
 
 ## eBay messages in Telegram (2026-12-27)
 

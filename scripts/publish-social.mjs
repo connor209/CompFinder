@@ -1,13 +1,14 @@
 /**
  * Puts out the posts that have been approved and are due. Every ten minutes in
  * the day (Actions → Post what's approved). A post nobody approved is never
- * touched, and neither is another day's.
+ * touched unless auto mode is on, and neither is another day's.
  *
  *   node scripts/publish-social.mjs             # what is due now, or in the next few minutes
  *   node scripts/publish-social.mjs --connect   # point Telegram's buttons at the site, and say who we'd post as
  *   node scripts/publish-social.mjs --check     # only reads: what Buffer has, and what TikTok and YouTube would be sent
  */
-import { HOOK_URL, NAMES, buttons, hookSecret } from "../apps/public/lib/social/queue.js";
+import { autoStops, chatMark, daysBack, isOn, wrongWith } from "../apps/public/lib/social/auto.js";
+import { HOOK_URL, NAMES, buttons, clock, hookSecret } from "../apps/public/lib/social/queue.js";
 import { BUFFER_SLOT, makeBuffer } from "../tools/social/buffer.mjs";
 import { LABEL, makeMeta, sendPost } from "../tools/social/meta.mjs";
 import { londonDay, londonTime } from "../tools/social/pick.mjs";
@@ -58,7 +59,43 @@ let rows;
 try { rows = await call(`social_posts?select=*&day=eq.${day}&order=due_at.asc,slot.asc`); }
 catch (err) { if (!err.missing) throw err; console.log("::warning::Run supabase/migrations/059_social_posts.sql in Supabase first."); process.exit(0); }
 const at = (r) => `social_posts?day=eq.${r.day}&slot=eq.${r.slot}&rev=eq.${r.rev}`;
-const failed = (r, why) => patch(at(r), { status: "failed", why }).then(() => say(`${NAMES[r.slot]} didn't go out everywhere.\n${why}`, token && buttons(token, chat, { ...r, status: "failed" })));
+
+// Auto mode. If the switch can't be read, or isn't there, it is off.
+const readSwitch = () => call("social_auto?select=*&id=eq.1").then(([s]) => s || null).catch(() => null);
+let auto = await readSwitch();
+/** Switches it off and says so, or does nothing if it wasn't on. After this the run sends nothing by itself, saved or not. */
+let stopped = false;
+async function autoOff(why) {
+  const was = isOn(auto) && !stopped; stopped = true;
+  const off = await patch("social_auto?id=eq.1&is_on=is.true", { is_on: false, why, changed_at: new Date().toISOString() }).catch(() => null);
+  if (off?.length) await say(`Auto mode has switched itself off. ${why}\nEvery post waits for your Approve again.`);
+  else if (!off && was) await say(`Auto mode should be off, but that didn't save. ${why}\nSend auto off.`);
+}
+// The site doesn't hold our chat's ID, so this is how it knows "auto on" came from us. A new chat starts with it off.
+if (auto && token && chat && auto.chat !== chatMark(token, chat)) {
+  if (auto.chat) await autoOff("The Telegram chat or its key has changed.");
+  await patch("social_auto?id=eq.1", { chat: chatMark(token, chat) }).catch((e) => console.log(`::warning::${e.message}`));
+}
+async function failed(r, why) {
+  await patch(at(r), { status: "failed", why });
+  await patch(at(r), { trouble: "failed" }).catch(() => {}); // kept if Try again works. No column before 066.
+  await say(`${NAMES[r.slot]} didn't go out everywhere.\n${why}`, token && buttons(token, chat, { ...r, status: "failed" }));
+  await autoOff(`${NAMES[r.slot]} went wrong.`);
+}
+/** Takes a post nobody has decided on, if auto mode may send it. Everything is read again first, because a press may just have landed. */
+async function byItself(r) {
+  if (stopped || !tg?.ready || !token) return null;
+  const sw = await readSwitch();
+  if (!isOn(sw)) return null;
+  auto = sw;
+  const since = await call(`social_posts?select=*&day=gte.${daysBack(day, 1)}&day=lte.${day}`), bad = since.find((x) => wrongWith(x));
+  if (bad) { await autoOff(`${NAMES[bad.slot]} on ${bad.day} ${wrongWith(bad)}.`); return null; }
+  const row = since.find((x) => x.day === r.day && x.slot === r.slot && x.rev === r.rev);
+  const why = row ? autoStops(row, sw, { now: Date.now(), wake: londonTime(day, "07:00") }) : "it has been drawn again";
+  if (why) { console.log(`${NAMES[r.slot]} not sent by itself: ${why}`); return null; }
+  // A Reject between that look and this line leaves nothing here to take.
+  return (await patch(`${at(r)}&status=eq.pending&decided_at=is.null&trouble=is.null&shown_rev=eq.${r.rev}&until_at=gt.${new Date().toISOString()}`, { status: "posting" }))[0];
+}
 
 // Runs never overlap, so a post still marked as going out was dropped by one that died.
 for (const r of rows.filter((x) => x.status === "posting")) {
@@ -69,7 +106,10 @@ for (const r of rows.filter((x) => x.status === "posting")) {
 const waiting = rows.filter((r) => r.status === "pending" && !r.nudged_at && Date.now() < Date.parse(r.until_at));
 if (waiting.length && tg?.ready && Date.now() >= londonTime(day, "07:00")) {
   const mine = await patch(`social_posts?day=eq.${day}&status=eq.pending&nudged_at=is.null`, { nudged_at: new Date().toISOString() });
-  if (mine.length) await say(`Morning. ${mine.length} ${mine.length === 1 ? "post is" : "posts are"} waiting for you above. The first is due at 08:00.`);
+  const alone = (r) => autoStops(r, auto, { now: Date.now(), wake: londonTime(day, "07:00") }), going = mine.filter((r) => !alone(r)), yours = mine.filter(alone);
+  if (mine.length && isOn(auto) && !stopped) await say([`Morning. Auto mode is on.${going.length ? " These go out by themselves unless you press Reject:" : ""}`, ...going.map((r) => `${clock(r.due_at)} ${NAMES[r.slot]}`),
+    ...(yours.length ? ["\nThese need your Approve:", ...yours.map((r) => `${clock(r.due_at)} ${NAMES[r.slot]}: ${alone(r)}`)] : []), "\nSend auto off to stop them all."].join("\n"));
+  else if (mine.length) await say(`Morning. ${mine.length} ${mine.length === 1 ? "post is" : "posts are"} waiting for you above. The first is due at 08:00.`);
 }
 
 const soon = rows.filter((r) => ["approved", "pending"].includes(r.status) && Date.parse(r.due_at) <= Date.now() + WAIT);
@@ -80,13 +120,15 @@ for (const r of soon) {
   const wait = Date.parse(r.due_at) - Date.now();
   if (wait > 0) await new Promise((ok) => setTimeout(ok, wait));
   // Taken only if it is still approved now, whatever it said when we looked.
-  const [mine] = await patch(`${at(r)}&status=eq.approved&until_at=gt.${new Date().toISOString()}`, { status: "posting" });
+  let [mine] = await patch(`${at(r)}&status=eq.approved&until_at=gt.${new Date().toISOString()}`, { status: "posting" });
+  const alone = !mine && await byItself(r).catch((e) => { console.log(`::warning::Auto mode: ${e.message}`); return null; });
+  mine ||= alone;
   if (!mine) continue;
   try {
     who ||= await meta.who();
     const { results, wrong } = await sendPost({ ...meta.to, ...(buffer && mine.slot === BUFFER_SLOT && buffer.to) }, who, mine, (results) => patch(at(mine), { results }));
     if (wrong.length) { bad++; await failed({ ...mine, results }, wrong.join("\n")); }
-    else { await patch(at(mine), { status: "posted", posted_at: new Date().toISOString(), why: null }); await say(`Posted: ${NAMES[mine.slot]}, on ${list(Object.keys(results))}.`); }
+    else { await patch(at(mine), { status: "posted", posted_at: new Date().toISOString(), why: null }); await say(`${alone ? "Auto mode posted" : "Posted"}: ${NAMES[mine.slot]}, on ${list(Object.keys(results))}.${alone ? " You hadn't approved or rejected it." : ""}`); }
   } catch (err) { bad++; await failed(mine, err.message); }
 }
 console.log(`${soon.length} looked at, ${bad} with something wrong`);
