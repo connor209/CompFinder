@@ -15,6 +15,8 @@ import { remember as rememberHandoff } from "@/lib/card-handoff";
 import { SOLD_WINDOWS, cardHref, windowFromParam } from "@/lib/windows";
 import { VARIANTS, variantQueryTerms } from "@/lib/variants";
 import { CardArt, Crumb, SearchProgress, gbp } from "../../ui";
+import { shareLink, shareWords } from "@/lib/share-link";
+import { siteUrl } from "@/lib/indexing";
 import ShareButton from "../../ShareButton";
 import { TrayButton } from "../../PostTray";
 import KeepButtons from "../../KeepButtons";
@@ -194,6 +196,7 @@ function Answer({ query, card, d, set = null, siblings = [], pokemon = [], pendi
     used: d.used,
     uk: d.ukLeads,
     windowDays: days,
+    since: d.since,
     lastSale: d.sales && d.sales[0]
       ? { pence: d.sales[0].pence, endedAt: d.sales[0].endedAt }
       : null
@@ -278,6 +281,8 @@ function Answer({ query, card, d, set = null, siblings = [], pokemon = [], pendi
               <h2>Send the price to someone</h2>
               <ShareButton
                 payload={sharePayload}
+                link={shareLink({ site: siteUrl(), query, q: card.q, days })}
+                words={shareWords({ ...sharePayload, looked: lookedUp })}
                 filename={`lastcomp-${name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "") || "card"}.png`}
               />
             </section>
@@ -305,8 +310,8 @@ function Answer({ query, card, d, set = null, siblings = [], pokemon = [], pendi
                 <b className="block">{gbp(d.marketPence)}</b>
               </div>
               <div className="price-r">
-                {move && Math.abs(move.pct) >= 0.01 && <p>Last 30 days: {money(move.is)}, <Pct value={move.pct} /> on {money(move.was)} before</p>}
-                <p><b>{d.used}</b> {d.ukLeads && "UK "}sale{d.used === 1 ? "" : "s"} counted{d.excludedCount > 0 && <>, <b>{d.excludedCount}</b> left out</>}</p>
+                {move && Math.abs(move.pct) >= 0.01 && <p>Middle sale, last 30 days: {money(move.is)}, <Pct value={move.pct} /> on {money(move.was)} before</p>}
+                <p><b>{d.used}</b> {d.ukLeads && "UK "}sale{d.used === 1 ? "" : "s"} counted{d.excludedCount > 0 && <>, <b>{d.excludedCount}</b> left out</>}{d.since && <>, all since {longDate(String(d.since).slice(0, 10))}</>}</p>
                 {paid && <p>Most people paid <b>{money(paid.lo)} to {money(paid.hi)}</b></p>}
                 {lookedUp && <p>Sales looked up {longDate(String(lookedUp).slice(0, 10))}</p>}
                 {d.ukLeads && d.wideUsed > d.used && d.widePence != null && (

@@ -148,7 +148,20 @@ console.log("social queue: ok");
 }
 // The table lists the posts it will take, so a new one needs a migration, and until then it can't take the others down with it.
 {
-  const slots = read("supabase/migrations/063_guess_the_price.sql").match(/slot in \(([^)]*)\)/)[1].match(/\w+/g), q = read("scripts/queue-social.mjs");
+  const slots = read("supabase/migrations/064_explainers.sql").match(/slot in \(([^)]*)\)/)[1].match(/\w+/g), q = read("scripts/queue-social.mjs");
   assert.deepEqual(slots.sort(), Object.keys(NAMES).sort());
   assert.ok(q.indexOf('upsert("social_posts", [g]') > 0 && q.indexOf('upsert("social_posts", [g]') < q.indexOf('upsert("social_posts", [...rows'));
+}
+
+// The explainers: one a day, in order, each until it has been posted or turned down, then none.
+{
+  const { EXPLAINERS, explainerSet, nextExplainer } = await import("../tools/social/explainers.mjs"), ids = EXPLAINERS.map((e) => e.id), on = (n) => `2027-01-${String(n).padStart(2, "0")}`;
+  const next = (statuses, day = on(statuses.length + 1), o = {}) => nextExplainer({ day, history: statuses.map(([, id], i) => ({ day: on(i + 1), payload: { explainer: id } })), rows: statuses.map(([status], i) => ({ day: on(i + 1), status, results: {}, ...o })) })?.id;
+  assert.equal(new Set(ids).size, ids.length); assert.equal(next([]), ids[0]);
+  for (const s of ["posted", "rejected", "posting"]) assert.equal(next([[s, ids[0]]]), ids[1]);
+  for (const s of ["pending", "approved", "held", "failed"]) assert.equal(next([[s, ids[0]]]), ids[0], `${s}: it never went out, so it comes round again`);
+  assert.equal(next([["failed", ids[0]]], undefined, { results: { instagram: { id: 1 } } }), ids[1], "it is on Instagram already");
+  assert.equal(next([["posted", ids[0]]], on(1)), ids[0], "a day drawn again keeps its own");
+  assert.equal(next(ids.map((id) => ["posted", id])), undefined, "and then they stop");
+  assert.deepEqual(explainerSet(ids[2]).map(([n]) => n), [`7-explainer-3-${ids[2]}`]);
 }

@@ -16,8 +16,9 @@ const TABS = [
 /**
  * The name, the search box and the tabs, on every page.
  *
- * The box is the front door on "/", so it is bigger there and shows on a phone
- * too. Everywhere else a phone has the Search tab, and the room goes to the page.
+ * The box is the front door on "/", so it is bigger there. Elsewhere on a phone
+ * it sits beside the name, so pricing a pile doesn't go through home each time.
+ * /links has a big one of its own.
  * `key` empties the box when you move, or it would keep the last card's name.
  */
 export default function SiteNav() {
@@ -29,7 +30,7 @@ export default function SiteNav() {
     <div className="topbar" data-home={home || undefined}><div className="topbar-in">
       {/* The splash travels the name to this one. */}
       <Wordmark id="lc-header-mark" />
-      <div className="topsearch"><SearchField key={path} home={home} /></div>
+      {path !== "/links" && <div className="topsearch"><SearchField key={path} home={home} /></div>}
       <nav className="sitenav" aria-label="Main">
         <div className="sitenav-in">
           {TABS.map(([href, label, d, on]) => (

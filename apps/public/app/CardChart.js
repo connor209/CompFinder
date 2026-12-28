@@ -21,7 +21,7 @@ export default function CardChart({ lanes, children }) {
           <span className="cc-steady" style={{ left: `calc(${plot.steady[0]} * 100%)`, right: `calc(${1 - plot.steady[1]} * 100%)` }} />
           {plot.prices.map((p) => <span className="cc-price" key={p.pence} style={{ "--y": p.y }}><b>£{(p.pence / 100).toLocaleString("en-GB")}</b></span>)}
           {plot.points.map((p) => (
-            <Link key={`${on}-${p.id}`} className="cc-card" data-phone={p.phone || undefined} href={cardPath(p.q)} style={at(p)}
+            <Link key={`${on}-${p.id}`} className="cc-card" data-phone={p.phone || undefined} href={cardPath(p.q)} prefetch={false} style={at(p)}
                   aria-label={`${p.name}, ${p.set}, ${money(p.pence)}, ${pctText(p.pct)} this week`}>
               <CardArt src={p.image} alt="" />
               <b>{money(p.pence)}</b>

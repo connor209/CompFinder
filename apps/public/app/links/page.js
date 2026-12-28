@@ -41,8 +41,8 @@ export default async function Links() {
             {posts.map((p, i) => (
               <Link key={p.code} href={`/p/${p.code}`}>
                 {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img src={picturePath(p)} alt={[p.title, p.subtitle].filter(Boolean).join(". ")} width="1080" height="1350" loading={i < 4 ? "eager" : "lazy"} />
-                <b>{p.title}</b><span>{longDate(p.asOf)}</span>
+                <img src={picturePath(p)} alt={[p.title, p.subtitle].filter(Boolean).join(". ")} width="1080" height="1350" loading={i < 2 && !daily.length ? "eager" : "lazy"} />
+                <b>{p.title}</b>{p.subtitle && <span>{p.subtitle}</span>}<span>{longDate(p.asOf)}</span>
               </Link>
             ))}
           </div>

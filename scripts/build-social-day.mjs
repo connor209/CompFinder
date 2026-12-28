@@ -18,6 +18,7 @@ import { CONFIG } from "../tools/social/config.mjs";
 import { CAPTIONS, addDays, chase, facts, londonDay, pickDay, redraw, rotation, topFive } from "../tools/social/pick.mjs";
 import { CLEAN_VIDEO, GUESS_VIDEO, makeVideo } from "../tools/social/video.mjs";
 import { daySet } from "../tools/social/templates.mjs";
+import { explainerSet, nextExplainer } from "../tools/social/explainers.mjs";
 import { setSize } from "./lib/image-sources.mjs";
 import { chunks, makeRest, pool } from "./lib/rest.mjs";
 
@@ -116,16 +117,22 @@ if (!picked.top && !only) picked.held.video = "there is no Top 5 today to make i
 picked = await each(picked, withTotal);
 if (!only) for (const k of ["comp", "guess"]) if (picked[k]) picked.captions[k] = CAPTIONS[k](picked[k]);
 
+if (!only) {
+  const e = nextExplainer({ day, history, rows: await call(`social_posts?select=day,status,results&slot=eq.explainer&day=lt.${day}`).catch((err) => { if (!err.missing) throw err; return []; }) });
+  // By id, so the day it went out on says which one it was.
+  if (e) { picked.explainer = e.id; picked.captions.explainer = e.caption; }
+}
+
 const pic = await each(picked, async (c) => ({ ...c, image: pictures.get(c.image) }));
 if (!dry) {
   // An earlier run's files, by name: --out could be anywhere.
-  if (existsSync(out)) readdirSync(out).filter((f) => /^[1-6]-[\w-]+\.(png|mp4)$/.test(f)).forEach((f) => rmSync(join(out, f)));
+  if (existsSync(out)) readdirSync(out).filter((f) => /^[1-7]-[\w-]+\.(png|mp4)$/.test(f)).forEach((f) => rmSync(join(out, f)));
   const { render } = await import("../tools/social/render.mjs");
-  const { made, held } = await render(daySet(pic), out);
+  const { made, held } = await render([...daySet(pic), ...(picked.explainer ? explainerSet(picked.explainer) : [])], out);
   // The one already waiting is better than none.
   if (only && held.length) { console.error(`Not drawn again: ${held[0].why.join("; ")}.`); process.exit(1); }
   // One bad picture holds its whole post: half a carousel isn't one.
-  const slotOf = (name) => ({ 1: "comp", 2: "top", 3: "movers", 4: "video", 6: "guess" })[name[0]] || (name.endsWith("answer") ? "answer" : "quiz");
+  const slotOf = (name) => ({ 1: "comp", 2: "top", 3: "movers", 4: "video", 6: "guess", 7: "explainer" })[name[0]] || (name.endsWith("answer") ? "answer" : "quiz");
   for (const h of held) {
     const slot = slotOf(h.name);
     picked.held[slot] = `${h.name}: ${h.why.join("; ")}`; delete picked.captions[slot];
@@ -143,7 +150,7 @@ if (!dry) {
   if (canSave) { await upsert("social_days", [{ day, payload: picked, made_at: new Date().toISOString() }], "day"); console.log("saved"); }
 }
 
-const pounds = (p) => `£${(p / 100).toFixed(2)}`, NAMES = { comp: "Comp of the Day", top: "Top 5", movers: "Movers", video: "Top 5 video", guess: "Guess the price", quiz: "Higher or Lower", answer: "Yesterday's answer" };
+const pounds = (p) => `£${(p / 100).toFixed(2)}`, NAMES = { comp: "Comp of the Day", top: "Top 5", movers: "Movers", video: "Top 5 video", guess: "Guess the price", quiz: "Higher or Lower", answer: "Yesterday's answer", ...(picked.explainer || picked.held.explainer ? { explainer: "Explainer" } : {}) };
 const lines = [`# Posts for ${day}`, ""];
 for (const [k, name] of Object.entries(NAMES)) if (!only || k === only) lines.push(picked.held[k] ? `- **${name}: HELD.** ${picked.held[k]}` : `- **${name} (${CONFIG.at[k === "answer" ? "comp" : k]}):** ${picked.captions[k] || "not made on a dry run"}`);
 if (picked.top) lines.push("", `Top 5: ${picked.top.cards.map((c) => `${c.name} ${c.number} ${pounds(c.medianPence)} (${c.sales} sales)`).join(", ")}`);

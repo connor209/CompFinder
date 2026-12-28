@@ -1,6 +1,7 @@
 /**
  * The weekly explainers: seven posts with no price in them, so they never go
- * stale. DRAFTS, waiting to be approved. Nothing sends these anywhere yet.
+ * stale. One a day goes to Telegram to be approved, in this order, until each
+ * has been posted or turned down. Add more to the end; never reuse an id.
  *
  *   node tools/social/explainers.mjs --out dir
  */
@@ -37,7 +38,18 @@ export const EXPLAINERS = [
     end: "We'll reply with what it has been selling for.",
     caption: "Got a card you've always wondered about? Drop the name and number below and we'll reply with what it has been selling for on eBay UK. Can't wait? Look it up free at lastcomp.co.uk" }
 ];
-export const explainerSet = () => EXPLAINERS.map((e, i) => [`7-explainer-${i + 1}-${e.id}`, explainer(e), POST]);
+export const explainerSet = (only) => EXPLAINERS.map((e, i) => [`7-explainer-${i + 1}-${e.id}`, explainer(e), POST]).filter((_, i) => !only || EXPLAINERS[i].id === only);
+
+/**
+ * Today's, or null when every one has had its turn. `history` is the saved days
+ * and `rows` what became of each day's explainer. One nobody answered, or that
+ * couldn't be drawn or sent, comes round again; one that got out anywhere doesn't.
+ */
+export function nextExplainer({ day, history, rows }) {
+  const done = new Set(rows.filter((r) => r.day < day && (["posted", "posting", "rejected"].includes(r.status) || Object.keys(r.results || {}).length)).map((r) => r.day));
+  const used = new Set(history.filter((h) => done.has(h.day)).map((h) => h.payload?.explainer));
+  return EXPLAINERS.find((e) => !used.has(e.id)) || null;
+}
 
 if (process.argv[1]?.endsWith("explainers.mjs")) {
   const { render } = await import("./render.mjs"), i = process.argv.indexOf("--out");

@@ -6,7 +6,7 @@ import { buildCompTokens, sameNumber } from "./tokens.js";
 import { UK, splitByMarket } from "./markets.js";
 import { settingsForCard } from "./settings.js";
 import { priceCard } from "./price.js";
-import { assessLiquidity } from "./liquidity.js";
+import { assessLiquidity, salesSince } from "./liquidity.js";
 import { assessConfidence } from "./confidence.js";
 import { groupExclusions, shortLabel } from "./exclusions.js";
 import { conditionBands } from "./condition.js";
@@ -359,7 +359,8 @@ export function derive(card, searchText, soldRes, liveRes, windowDays = DEFAULT_
     activeCount: (liveRes.comps || []).length ? liveUkCount : null,
     windowDays: Math.max(1, windowDays - missed)
   });
-  const confidence = assessConfidence({ rec, comps, windowDays });
+  const since = salesSince(soldRes, comps, windowDays, looked);
+  const confidence = assessConfidence({ rec, comps, windowDays, since });
 
   // Active listings get the same name/number/set treatment as sold comps.
   // Scoring them with no tokens is why an early "buy one now" was offering
@@ -464,6 +465,7 @@ export function derive(card, searchText, soldRes, liveRes, windowDays = DEFAULT_
     lo: priced.lo,
     hi: priced.hi,
     windowDays,
+    since,
     // Judged the way this page would judge them if the slab were the card asked
     // about, so the strip and "Is it worth grading?" quote one set of figures.
     graded: sides.tiers,

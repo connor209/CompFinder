@@ -6,8 +6,8 @@ import { createPublicClient, createServiceClient } from "./supabase.js";
 import { NONE } from "./ranked-cards.js";
 import { setBoard } from "./set-board.js";
 
-/** post_facets: 1 is the Studio's menus, 2 every Pokémon, 3 the sets with a ranking, 4 the cards ranked. */
-export const SETS_ROW = 3, RANKED_ROW = 4;
+/** post_facets: 1 is the Studio's menus, 2 every Pokémon, 3 the sets with a ranking, 4 the cards ranked, 5 the Higher or Lower games. */
+export const SETS_ROW = 3, RANKED_ROW = 4, PLAY_ROW = 5;
 /** The tracker's look at a card, with how many of its sales were kept. */
 export const LOOK_COLUMNS = "id,pence,used,uk_pence,uk_used,looked_at,sold_sales(count)";
 export const lookOf = (r) => ({ ...r, id: Number(r.id), kept: r.sold_sales?.[0]?.count ?? null });

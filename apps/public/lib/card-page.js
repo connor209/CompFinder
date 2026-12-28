@@ -19,6 +19,7 @@
  * card with nothing cached renders exactly as it does today — the browser
  * fetches — rather than a crawler triggering an upstream call.
  */
+import { receiptRow } from "./receipts.js";
 import { createServiceClient, createPublicClient } from "./supabase.js";
 import { selectCatalog } from "./catalog-select.js";
 import { cardFromRow, queryForCard, normaliseQuery } from "./card-query.js";
@@ -303,7 +304,10 @@ export function hubView(result) {
  * read of them would double the heaviest one on the site, so each card's raw
  * and slab sales are compared here while its comps are in hand.
  *
- * Returns { sets, complete, grading }. Every published set is in `sets` whether or not
+ * /receipts adds up what each price
+ * counted and left out, off the same pass.
+ *
+ * Returns { sets, complete, grading, receipts }. Every published set is in `sets` whether or not
  * it got a price — straight from the manifest — so a cache failure costs the
  * numbers and never the list.
  */
@@ -337,7 +341,7 @@ export async function loadAllSets({ windowDays = DEFAULT_SOLD_WINDOW, maxAgeDays
     .filter(Boolean);
 
   let complete = true;
-  const grading = [];
+  const grading = [], receipts = [];
   try {
     const service = createServiceClient();
     const notBefore = new Date(Date.now() - maxAgeDays * 86400000).toISOString();
@@ -378,6 +382,8 @@ export async function loadAllSets({ windowDays = DEFAULT_SOLD_WINDOW, maxAgeDays
         const comps = row.payload.comps || [];
         const subject = { name: card.name, number: card.number, set: card.set, q: queryForCard(card) };
         const priced = priceCard(subject, comps);
+        const receipt = receiptRow({ id: entry.id, q: entry.q, name: card.name, number: card.number, set: entry.set, image: card.image }, priced, String(row.fetched_at || "").slice(0, 10));
+        if (receipt) receipts.push(receipt);
         if (priced?.pence == null) continue;
         const t0 = Date.now();
         const graded = gradingMs < 4000 ? gradingRow(subject, priced) : null;
@@ -405,7 +411,7 @@ export async function loadAllSets({ windowDays = DEFAULT_SOLD_WINDOW, maxAgeDays
   const sets = [...bySlug.values()]
     .map((s) => ({ ...s, totalPence: s.priced ? s.totalPence : null }))
     .sort((a, b) => (b.totalPence ?? -1) - (a.totalPence ?? -1));
-  return { sets, complete, grading };
+  return { sets, complete, grading, receipts };
 }
 
 /** One card for /grading, compared by the same rules as its own page. */

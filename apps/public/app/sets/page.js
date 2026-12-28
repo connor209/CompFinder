@@ -1,4 +1,5 @@
 import { setsView } from "./sets-view";
+import { fullDate } from "@/lib/upcoming";
 import { CardArt } from "../ui";
 import { PageHead } from "../Brand";
 // gbp from lib/money, NOT from ui: ui.js is "use client", so calling one of
@@ -68,7 +69,7 @@ export default async function SetsPage() {
   // visitor an error with nowhere to go.
   //
   // So setsView never throws: with no database at all it still lists the sets.
-  const { sets, complete, priced: hasPrices, ranked } = await setsView();
+  const { sets, soon, complete, priced: hasPrices, ranked } = await setsView();
 
   const priced = sets.filter((s) => s.totalPence != null);
   const cards = sets.reduce((n, s) => n + s.cards, 0);
@@ -81,6 +82,11 @@ export default async function SetsPage() {
           set for its cards.
       </PageHead>
       <div className="sheet"><div className="screen">
+        {soon.map((s) => (
+          <p className="body" key={s.slug} style={{ marginBottom: 24 }}>
+            {s.out ? "Just out" : "Coming next"}: <a className="link" href={`/set/${s.slug}`}>{s.name}</a>, {s.out ? `released on ${fullDate(s.released)}. Prices start once enough cards have sold.` : `in UK shops on ${fullDate(s.released)}.`}
+          </p>
+        ))}
 
         <div className="gallery">
           {sets.map((s) => (

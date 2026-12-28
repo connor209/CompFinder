@@ -504,6 +504,16 @@ stream` (the relay, only while streaming).
   three sales or more, which prices are refused, that a card we can't price is
   named, that a failed read is never a 404, and that nothing there spends a lookup.
 
+- `scripts/check-upcoming.mjs` — a page for a set that isn't out yet
+  (`apps/public/lib/upcoming.js`, one entry a set): it sits at the address the set
+  keeps, shows no price before release even when cards have sold early, and hands
+  over to the ordinary set page by itself.
+
+- `scripts/check-play.mjs` — Higher or Lower (`/play`): which cards may be an
+  answer, that a pair is 1.25 to 3 times apart and no card comes up twice, that a
+  game that has started never changes, the run of days, and greps that it can't
+  spend a lookup, carries no eBay link and sends no score anywhere.
+
 - `scripts/check-budget.mjs` — who gets the month's price lookups: a month with
   no visitors and one where they use all of theirs both last, a busy day can't
   take more than its share, not knowing what's left changes nothing, and the
@@ -548,6 +558,10 @@ stream` (the relay, only while streaming).
   order is never guessed, only the connected chat is listened to, what a buyer
   wrote is never kept, and a connection is never asked for a permission it
   wasn't given.
+
+- `scripts/check-receipts.mjs` — `/receipts`: every result a card's price looked
+  at is counted or left out once, half a read is never shown as a total, and it
+  spends no lookup.
 
 Every case in the first two is a real expansion code or a real sold-listing title. The
 false-positive cases matter more than the true ones: each is something a draft
@@ -1669,6 +1683,20 @@ Sylveon ex 156 read £125.55, between about £25 and about £225.
   `audit-big.mjs` has its own copy of the pipeline and only sees the title step.
 - The app still pools these.
 
+## Other cards and slabs that got into a price (Last Comp, 2026-12-28)
+
+Both public only, both in `priceCard()`, both measured on 553 cards with none
+losing a price. Core has the same two gaps and the app still has them.
+
+- **Base Set 2's Charizard (4/130) was half of Base Set's price.** The catalogue
+  holds "4", never "4/102". `lib/set-totals.js` has each set's total and drops a
+  sale printing our number over another. Only for plain numbers, and never when
+  no sale prints our total. A new set can wait: without a line it prices as before.
+- **"ACE Gem Mint 10" counted as raw**, on 60 cards. `lib/slabs.js` is what core's
+  rule misses. ACE SPEC, "good for ace grading" and Ace Trainer are pinned as raw.
+- **"In 90 days" is only said when it is.** `salesSince()` gives the day a capped
+  search really starts, and the page, picture and shared words use it.
+
 ## Every card of one Pokémon (2026-12-27)
 
 `/pokemon/<name>` is every card we price for one Pokémon, English and Japanese
@@ -1803,6 +1831,14 @@ page and its picture.
 - **`/sets` and the sitemap read row 3 of `post_facets`**, written by
   `build-set-boards.mjs` at the end of the tracker's run. Until it has run,
   `/sets` is what it was. `loadAllSets()` is now `/grading`'s.
+
+## Higher or Lower is written ahead, never picked on a visit (Last Comp, 2026-12-28)
+
+`/play` reads row 5 of `post_facets`. `build-set-boards.mjs` writes today and the
+next two days, prices included, off `lib/play-pick.js`. Prices are looked up again
+all day, so a page that picked for itself would change the answers mid-game. **A
+day that has started is never written again**; days ahead are picked afresh each
+morning. The page's prices are that day's, and say when they were looked up.
 
 ## Visitors get the lookups first (Last Comp, 2026-12-28)
 

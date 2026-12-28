@@ -2,6 +2,7 @@ import { cache } from "react";
 import { unstable_cache } from "next/cache";
 import { findSet, loadSetCards } from "@/lib/card-page";
 import { loadSetBoard } from "@/lib/set-board-store";
+import { findUpcoming } from "@/lib/upcoming";
 
 /**
  * What a set page shows, for the page and its share picture alike. Ranked when
@@ -15,7 +16,9 @@ const published = unstable_cache((slug) => loadSetCards(slug), ["set-cards"], TE
 /** null is "no such set". A read that failed on a set only the ranking knows throws, so it is never a 404. */
 export const setView = cache(async (slug) => {
   if (!/^[a-z0-9-]{1,90}$/.test(slug)) return null;
-  const ours = findSet(slug);
+  const ours = findSet(slug), soon = findUpcoming(slug);
+  // Not out: no ranking, even if there is one. Those would be pre-order prices.
+  if (soon && !soon.out) return { ...soon, upcoming: true, cards: [] };
   let b = null;
   try { b = await board(slug); } catch (err) { if (!ours) throw err; console.error("set page:", err?.message); }
   if (b?.ready) {
@@ -24,5 +27,6 @@ export const setView = cache(async (slug) => {
     return { ...b, ranked: true, cards: b.top, more: [...b.more, ...(ours?.cards || []).filter((c) => !shown.has(c.q)).map(({ q, name, number }) => ({ q, name, number, pence: null }))] };
   }
   const old = ours && await published(slug);
-  return old?.cards.length ? { ...old, ranked: false, more: [], waiting: [] } : null;
+  if (old?.cards.length) return { ...old, ranked: false, more: [], waiting: [] };
+  return soon ? { ...soon, upcoming: true, cards: [] } : null;
 });

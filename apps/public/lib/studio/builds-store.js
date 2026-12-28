@@ -8,7 +8,7 @@ import { DAILY_LIMIT, FLOORS, FRESH_DAYS, cleanBuild, eraOf, progressOf, rankCar
 
 const PENDING = "Price builds need migration 055 to be run in Supabase.";
 const missing = (e) => /PGRST20[45]|42P01|42703|does not exist|could not find/i.test(`${e?.code} ${e?.message}`);
-const say = (e) => (missing(e) ? (/per_set/.test(e?.message) ? "Taking only the dearest cards of each set needs migration 056 to be run in Supabase." : PENDING) : "That didn't save. Try again in a moment.");
+const say = (e) => (missing(e) ? (/per_set/.test(e?.message) ? "Taking only the most expensive cards of each set needs migration 056 to be run in Supabase." : PENDING) : "That didn't save. Try again in a moment.");
 
 /** Every row, a thousand at a time, in a fixed order so none is missed. */
 async function every(query) {

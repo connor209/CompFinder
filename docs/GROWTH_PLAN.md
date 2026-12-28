@@ -27,10 +27,10 @@ the source's own page. The rest is one review's word.
 | 3 | A daily number per page type and per post, nothing about the visitor | We can't tell what works. Privacy page changes first | S |
 | 4 | **Built 28 December.** Guess-the-price Reel, answer inside it, card on screen from the first frame. Every day at 18:00, once approved | Best mechanic we have, and it's stuck in a Story | M |
 | 5 | The same video to YouTube Shorts and TikTok | More places, not more posts in one | M |
-| 6 | Daily Higher or Lower on the site, with a streak and a result to share | A reason to come back tomorrow | M |
+| 6 | **Built 28 December.** Daily Higher or Lower on the site, with a streak and a result to share | A reason to come back tomorrow | M |
 | 7 | "Up £14 since Tuesday" on Collection | The same, for collectors | S |
 | 8 | "We checked 22,969 sales and used 3,776": all 455 cards, one date, method shown | The story only we can tell | M |
-| 9 | Flowing Fists page live by mid January; the set is out 6 February 2027 | A spike we know is coming | M |
+| 9 | **Built 28 December.** Flowing Fists page live by mid January; the set is out 6 February 2027 | A spike we know is coming | M |
 | 10 | Card shares send a link as well as a picture | Today there is nothing to tap | S |
 
 ## A day of posts

@@ -121,7 +121,7 @@ export async function loadHoldingsData(ids) {
       for (const row of data || []) {
         const c = keys.get(row.cache_key);
         const p = c && priceCard(c, row.payload?.comps || []);
-        if (p && p.pence != null && p.used >= 3) sold.set(c.id, { pence: p.pence, used: p.used, at: row.fetched_at });
+        if (p && p.pence != null && p.used >= 3) sold.set(c.id, { pence: p.pence, used: p.used, uk: p.ukLeads, at: row.fetched_at });
       }
     }
   } catch { /* no service key: guide figures only */ }
@@ -130,7 +130,7 @@ export async function loadHoldingsData(ids) {
   return cards.map((c) => ({
     id: c.id, q: c.q, name: c.name, number: c.number, set: c.set, image: c.image,
     guidePence: toPence(guideEur(g.get(c.id)), rate), guideAt: g.get(c.id)?.as_of || null,
-    soldPence: sold.get(c.id)?.pence ?? null, soldUsed: sold.get(c.id)?.used ?? 0,
+    soldPence: sold.get(c.id)?.pence ?? null, soldUsed: sold.get(c.id)?.used ?? 0, soldUk: !!sold.get(c.id)?.uk,
     week: pct(m.get(c.id)?.week_pct), month: pct(m.get(c.id)?.month_pct)
   }));
 }

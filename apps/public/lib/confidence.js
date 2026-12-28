@@ -1,4 +1,5 @@
 import { gbp } from "./money.js";
+import { shortDate } from "./share-card.js";
 
 /**
  * How much to trust the number, said in a sentence rather than a badge.
@@ -20,7 +21,8 @@ const SEGMENTS = { High: 3, Medium: 2, Low: 1 };
 /** Words a seller uses about a card that explain a price at the bottom. */
 const DAMAGE = /\b(damag|crease|bent|creased|water|torn|tear|played|poor|scratch|whiten)/i;
 
-export function assessConfidence({ rec, comps = [], windowDays = 90 }) {
+export function assessConfidence({ rec, comps = [], windowDays = 90, since = null }) {
+  const over = since ? `since ${shortDate(since)}` : `in ${windowDays} days`;
   const tier = (rec && rec.confidence) || "Low";
   const level = LEVELS[tier] || "low";
   const filled = SEGMENTS[tier] || 1;
@@ -43,12 +45,13 @@ export function assessConfidence({ rec, comps = [], windowDays = 90 }) {
   const sentences = [];
   sentences.push(
     n < 6
-      ? `${n === 1 ? "One" : n} sale${n === 1 ? "" : "s"} in ${windowDays} days is thin.`
+      ? `${n === 1 ? "One" : n} sale${n === 1 ? "" : "s"} ${over} is thin.`
       : n < 12
-        ? `${n} sales in ${windowDays} days is a modest sample.`
-        : `${n} sales in ${windowDays} days.`
+        ? `${n} sales ${over} is a modest sample.`
+        : `${n} sales ${over}.`
   );
 
+  if (since) sentences.push("It sells so often that those are all eBay's newest results reach.");
   if (n > 1) sentences.push(`Prices ran ${gbp(lo)} to ${gbp(hi)}`);
 
   // Name the comp pulling an end of the range around, when there is one. This

@@ -2,10 +2,13 @@ import { pricedCards, publishedSets } from "@/lib/card-page";
 import { rankedCards } from "@/lib/ranked-store";
 import { loadSetIndex } from "@/lib/set-board-store";
 import { siteUrl } from "@/lib/indexing";
+import { withUpcoming } from "@/lib/upcoming";
 import { loadSnapshot } from "@/lib/market/read";
 import { loadItems, loadPokemonIndex } from "@/lib/market/items";
 import { gradingBoard } from "@/lib/grading";
+import { receiptsBoard } from "@/lib/receipts";
 import { cachedAllSets } from "./sets/cached-sets";
+import { todaysGame } from "./play/cached";
 import { pokemonDirectives, pokemonPath } from "@/lib/market/pokemon";
 
 /**
@@ -51,8 +54,13 @@ export default async function sitemap() {
 
   // Only while there are enough cards on it to be a page. It carries its own
   // noindex the rest of the time, off the same function.
-  const grading = gradingBoard(await cachedAllSets().catch(() => null));
+  const all = await cachedAllSets().catch(() => null), receipts = receiptsBoard(all);
+  const grading = gradingBoard(all);
+  if (receipts.ready) staticPages.push({ url: `${base}/receipts`, lastModified: new Date(receipts.to || now), changeFrequency: "weekly", priority: 0.7 });
   if (grading.ready) staticPages.push({ url: `${base}/grading`, lastModified: new Date(grading.to || now), changeFrequency: "weekly", priority: 0.8 });
+
+  // Noindex on a day with no game, off the same read.
+  if (await todaysGame()) staticPages.push({ url: `${base}/play`, lastModified: now, changeFrequency: "daily", priority: 0.7 });
 
   // The page and this list ask the same function, so a Pokémon too thin to be
   // indexed is never submitted either.
@@ -76,7 +84,9 @@ export default async function sitemap() {
   // a set page with some prices missing still lists real cards and reads as a
   // real page, so the thin-content reasoning doesn't apply the same way.
   // The ranked sets, and the older ones that have a page without a ranking.
-  const sets = [...new Map([...((await loadSetIndex())?.sets || []), ...publishedSets()].map((s) => [s.slug, s])).values()];
+  const { sets: listed, soon } = withUpcoming([...new Map([...((await loadSetIndex())?.sets || []), ...publishedSets()].map((s) => [s.slug, s])).values()]);
+  // One that isn't out, or has just come out, has a page of facts instead.
+  const sets = [...listed, ...soon];
 
   return [
     ...staticPages,

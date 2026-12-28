@@ -238,7 +238,7 @@ export default function Maker({ facets, eras, ideas, open, fromTray }) {
               </>
             )}
             <label>Era<select value={f.lane} onChange={pick("lane")}><option value="">Any era</option>{eras.map((l) => <option key={l.key} value={l.key}>{l.label}</option>)}</select></label>
-            <label>Order<select value={f.sort === "ebay" && !canEbay ? "value" : f.sort} onChange={pick("sort")}><option value="value">Dearest on Cardmarket</option>{canEbay && <option value="ebay">Dearest on eBay UK</option>}<option value="cheap">Cheapest</option><option value="up">Biggest rises</option><option value="down">Biggest falls</option><option value="new">Newest</option></select></label>
+            <label>Order<select value={f.sort === "ebay" && !canEbay ? "value" : f.sort} onChange={pick("sort")}><option value="value">Most expensive on Cardmarket</option>{canEbay && <option value="ebay">Most expensive on eBay UK</option>}<option value="cheap">Cheapest</option><option value="up">Biggest rises</option><option value="down">Biggest falls</option><option value="new">Newest</option></select></label>
             <label>From £<input inputMode="decimal" value={f.min} onChange={pick("min")} placeholder="0" /></label>
             <label>To £<input inputMode="decimal" value={f.max} onChange={pick("max")} placeholder="Any" /></label>
             {!needs && <label>How many<select value={count} onChange={(e) => setCount(Number(e.target.value))}>{[1, 2, 4, 6, 8, 9, 10, 12, 15, 30, 45, 60].filter((n) => (n > 2 || n === count) && (n <= holds || n === count)).map((n) => <option key={n}>{n}</option>)}</select></label>}

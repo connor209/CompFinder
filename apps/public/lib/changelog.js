@@ -25,6 +25,22 @@
  */
 export const CHANGELOG = [
   {
+    date: "2026-12-29",
+    changes: [
+      "Base Set Charizard was priced partly off Base Set 2 Charizards, because both are number 4. Half the sales behind it were the other card. We now read the number after the slash, 4/102 or 4/130, on every card that prints one.",
+      "Graded cards listed as \"ACE Gem Mint 10\" were being counted as ordinary raw copies, which pushed some prices up. They're now left out like any other slab.",
+      "\"16 sales in 90 days\" was wrong for cards that sell fast. We only see the newest sales, so the page now says which day they start from.",
+      "The grading list could put a card first on the strength of three sales. A grade now needs five to be on it.",
+      "Card pages now list every sale we left out. Ones for a different card number were missing.",
+      "New: The receipts, a page that adds up what we count, what we leave out and why, with a link to check any of it.",
+      "New: Higher or Lower. Two cards, which one sells for more? Five pairs a day, the same for everyone.",
+      "New: Flowing Fists has a page before it's out, with the dates and what we know so far.",
+      "Your collection now says what moved since you last looked.",
+      "Sharing a card sends a link as well as the picture.",
+      "On a phone, the search box is now at the top of every page."
+    ]
+  },
+  {
     date: "2026-12-28",
     changes: [
       "Set pages now list a set's most expensive cards, up to 20, in order of what they sell for on eBay UK. 151 starts with Charizard ex, as it should. 45 sets have a page for the first time, Base Set included.",
@@ -53,7 +69,7 @@ export const CHANGELOG = [
       "The price on a card is now what UK sellers get for it, as long as at least five sold. Before, it mixed in overseas sellers, and that could push it up by a third or more. The figure with everyone in it is still there beside it. With fewer than five UK sales we go on counting everyone, and say so.",
       "Card pages now answer \"is it worth grading?\". It takes what raw copies and slabs have really sold for, takes off eBay's cut and what grading costs you, and tells you the lowest grade where you'd come out ahead. If a grade has fewer than three sales we say we can't tell. There's a list of the biggest gaps under Market.",
       "Slab prices on card pages are stricter. Japanese copies, proxies and other printings in a graded case used to slip in, and now they're left out like they are for raw cards.",
-      "Pick a Pokémon and see all of its cards: every Gengar we have a price for, dearest first, with English and Japanese kept apart. There's one for nearly every Pokémon, and card pages link to them. These are European averages too.",
+      "Pick a Pokémon and see all of its cards: every Gengar we have a price for, most expensive first, with English and Japanese kept apart. There's one for nearly every Pokémon, and card pages link to them. These are European averages too.",
       "Sealed Pokémon now has its own section: booster boxes, Elite Trainer Boxes, tins and packs, with pictures and what they go for.",
       "So do Japanese cards, listed under their English names. Prices for both are European averages, and every page says so. The UK sold prices are still for English cards only.",
       "Seen one of our price lists on social media? The address on the picture brings you to the same list with today's prices on it."
@@ -77,8 +93,8 @@ export const CHANGELOG = [
     date: "2026-08-28",
     changes: [
       "Search for a graded card and you now get a graded price. Put a grade in your search — \"PSA 10 Umbreon VMAX 215/203\" — and until now we quietly threw away every sale of a slab, priced the raw card underneath it instead, and showed you that number as if it were the answer. On a card whose slabs sell for hundreds that could come back as a couple of pounds. Slab sales at the grade you asked for are now what the price is built from, raw copies are excluded, and the page says which. If there aren't enough sales at that grade we say so rather than falling back to the raw card — a wrong price is worse than none. Slabs listed the way the label reads — “PSA GEM MINT 10” rather than “PSA 10” — count too; the first version of this was missing them.",
-      "There's a page listing every set now, at /sets — 92 of them, ordered by what their cards come to together, with the dearest card in each. Until now the only way to reach a set was to search a card first and click up from it, so if you didn't already know a card in the set, you couldn't get there at all. It's linked from the front page.",
-      "Paste a link to a set — “most valuable cards in Prismatic Evolutions” — into a chat or a group and it now unfurls as a proper card: the set's five dearest cards with what they sell for, and the date. Card links have done that for a while; the set pages, which are the ones people tend to share, were still turning up as a bare address.",
+      "There's a page listing every set now, at /sets — 92 of them, ordered by what their cards come to together, with the most expensive card in each. Until now the only way to reach a set was to search a card first and click up from it, so if you didn't already know a card in the set, you couldn't get there at all. It's linked from the front page.",
+      "Paste a link to a set — “most valuable cards in Prismatic Evolutions” — into a chat or a group and it now unfurls as a proper card: the set's five most expensive cards with what they sell for, and the date. Card links have done that for a while; the set pages, which are the ones people tend to share, were still turning up as a bare address.",
       "The grade you type now survives the search itself. Putting “PSA 10” in front of a card's name confused the search — it could read “PSA” as the card's name and “10” as its number — and picking a card from the suggestions or the “which one?” screen quietly dropped the grade, answering with the raw card's price. Now the grade travels with you whichever way you reach the card, including from the Recent list — and the Save-image card says which grade its figure is for, so a screenshot of a slab's price can't be mistaken for the raw card's.",
       "There's a Recent button on the search screen now, listing the last few cards you've looked at so you can get back to one without typing it again. It's kept in your own browser and never sent to us — there's a Clear on it, and clearing your browser data removes it too.",
       "The opening animation no longer replays every time you come back from a card. It was meant to run once when you open the site; if you'd added Last Comp to your home screen it was running on every trip back to the search screen, which is the opposite of what a splash screen is for. Going back is also instant now, rather than reloading the whole page.",

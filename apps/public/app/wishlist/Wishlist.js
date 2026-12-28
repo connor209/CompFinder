@@ -35,7 +35,7 @@ export default function Wishlist() {
       {rows.length > 1 && (
         <div className="boardhead" style={{ margin: "38px 0 8px" }}>
           <h2>{rows.length} cards</h2>
-          <span className="seg">{[["added", "Newest"], ["price", "Dearest"], ["move", "Rising"]].map(([k, l]) => <button key={k} type="button" aria-pressed={sort === k} onClick={() => setSort(k)}>{l}</button>)}</span>
+          <span className="seg">{[["added", "Newest"], ["price", "Most expensive"], ["move", "Rising"]].map(([k, l]) => <button key={k} type="button" aria-pressed={sort === k} onClick={() => setSort(k)}>{l}</button>)}</span>
         </div>
       )}
       {rows.length > 0 && <AdNote>It costs you nothing extra.</AdNote>}

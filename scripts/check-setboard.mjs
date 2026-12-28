@@ -58,6 +58,6 @@ const read = (f) => readFileSync(new URL(`../apps/public/${f}`, import.meta.url)
 for (const f of ["app/set/[slug]/page.js", "app/set/[slug]/view.js", "app/sets/sets-view.js", "lib/set-board-store.js", "app/set/[slug]/share.png/route.js"]) assert.ok(!/api\/price|fetchSold|soldcomps\.js/.test(read(f)), `${f} could spend a lookup`);
 assert.match(page, /Cardmarket&rsquo;s European averages/, "the other kind of price has to say so");
 assert.match(view, /if \(!ours\) throw err/, "a failed read must never be a 404");
-for (const f of ["app/set/[slug]/page.js", "app/sets/page.js", "lib/set-share.js"]) assert.ok(!/dearest/i.test(read(f).replace(/\/\*[\s\S]*?\*\/|\/\/.*/g, "")), `${f}: say "most expensive"`);
+for (const f of ["app/set/[slug]/page.js", "app/sets/page.js", "lib/set-share.js", "app/ItemPages.js", "app/pokemon/page.js", "app/artist/[slug]/page.js", "app/wishlist/Wishlist.js", "app/market/cards/page.js", "lib/market/posts.js"]) assert.ok(!/dearest/i.test(read(f).replace(/\/\*[\s\S]*?\*\/|\/\/.*/g, "")), `${f}: say "most expensive"`);
 assert.match(read("app/sitemap.js"), /loadSetIndex/);
 console.log("set pages: ranked on eBay UK sold prices with three sales or more, what we can't price is named, and nothing here spends a lookup.");

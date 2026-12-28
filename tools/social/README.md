@@ -1,6 +1,6 @@
 # Daily posts
 
-Last Comp's six daily posts: picks the cards from the sales we keep, draws the
+Last Comp's daily posts: picks the cards from the sales we keep, draws the
 pictures, makes the two videos, writes the captions, asks for approval in
 Telegram, and posts what was approved to Instagram and Facebook. The countdown
 also goes to TikTok and YouTube Shorts.
@@ -26,6 +26,13 @@ The logos are the design system's own SVGs: don't redraw them.
 `video.mjs` turns the drawn frames into silent mp4s with ffmpeg, the 27 second
 countdown and the 13 second Guess the price, and reads each back before letting
 it go out. It adds no words of its own.
+
+## Explainers
+
+`explainers.mjs` holds seven posts with no price in them. One a day comes to
+Telegram for 20:30, in order, until each has been posted or rejected; one left
+unanswered comes round again. Then they stop. Add new ones to the end of the
+list with a new id. Needs migration 064.
 
 ## Approving and posting
 

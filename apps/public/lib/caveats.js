@@ -85,7 +85,7 @@ export function caveatsFor({ rec, derived, card }) {
     && !engineWarnings(rec).some((w) => /wide price range/i.test(w))) {
     out.push({
       tone: "warn",
-      text: `The sales counted run ${gbp(derived.lo)} to ${gbp(derived.hi)}. That is wide enough that the middle is a guide, not a going rate.`
+      text: `The sales counted run ${gbp(derived.lo)} to ${gbp(derived.hi)}. That is wide enough that our price is a guide, not a going rate.`
     });
   }
 

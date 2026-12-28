@@ -16,7 +16,11 @@ import { cardPath, longDate, money, pctText } from "@/lib/market/format";
  * chart, never an error on the front door.
  */
 export const metadata = {
-  title: "Last Comp — found a card, what's it worth?"
+  title: "Last Comp — found a card, what's it worth?",
+  alternates: { canonical: "/" },
+  openGraph: { title: "Last Comp — found a card, what's it worth?", description: "Real eBay UK sold prices for Pokémon cards, with every sale shown.", url: "/", siteName: "Last Comp", type: "website",
+    images: [{ url: "/share.png", width: 1200, height: 630, alt: "Found a card? See what it really sells for." }] },
+  twitter: { card: "summary_large_image", images: ["/share.png"] }
 };
 export const revalidate = 600;
 
@@ -33,7 +37,7 @@ function Movers({ title, rows }) {
     <section>
       <h2>{title}</h2>
       {rows.slice(0, 6).map((r) => (
-        <Link className="ln" key={r.id} href={cardPath(r.q)}><span>{r.name}</span><b>{money(r.pence)}</b><Pct value={r.pct} /></Link>
+        <Link className="ln" key={r.id} href={cardPath(r.q)} prefetch={false}><span>{r.name}{r.number && <small> {r.number}</small>}</span><b>{money(r.pence)}</b><Pct value={r.pct} /></Link>
       ))}
     </section>
   );
@@ -48,16 +52,13 @@ export default async function Home() {
     <main className="home">
       <Splash />
       <div className="screen">
-        {lanes.length > 0 ? (
+        <h1>Found a card? See what it really sells for.</h1>
+        <p className="lead">Type its name and number into the box. You get the price people paid on eBay UK, and every sale behind it.</p>
+        {lanes.length > 0 && (
           <CardChart lanes={lanes}>
-            <h1>Where cards went this week</h1>
-            <p className="lead">Further right went up more. Higher up costs more. Tap a card to see every sale behind it.</p>
+            <h2>Where cards went this week</h2>
+            <p className="lead">Further right went up more, higher up costs more. These are Cardmarket&rsquo;s European averages. Tap a card for its eBay UK price and the sales behind it.</p>
           </CardChart>
-        ) : (
-          <>
-            <h1>Found a card? See what it really sells for.</h1>
-            <p className="lead">Type its name and number into the box. You get the price people paid on eBay UK, and every sale behind it.</p>
-          </>
         )}
 
         {week && (
@@ -99,7 +100,7 @@ export default async function Home() {
         <footer className="foot">
           {/* The only way to BROWSE: the search box asks you to know the card. */}
           <p className="body">
-            Just looking? <a className="link" href="/sets">See what each set is worth</a>, browse <Link className="link" href="/sealed">sealed boxes</Link> or <Link className="link" href="/japanese">Japanese cards</Link>, look up <Link className="link" href="/pokemon">every card of one Pokémon</Link>, or keep a <Link className="link" href="/wishlist">wishlist</Link> with the price you&rsquo;d pay.
+            Just looking? <a className="link" href="/sets">See what each set is worth</a>, browse <Link className="link" href="/sealed">sealed boxes</Link> or <Link className="link" href="/japanese">Japanese cards</Link>, look up <Link className="link" href="/pokemon">every card of one Pokémon</Link>, or keep a <Link className="link" href="/wishlist">wishlist</Link> with the price you&rsquo;d pay. Think you know your prices? <Link className="link" href="/play">Play today&rsquo;s Higher or Lower</Link>.
           </p>
           <p className="micro">
             Card prices come from real eBay UK sold listings, and market moves from Cardmarket&rsquo;s price guide. Card images from{" "}
@@ -109,6 +110,7 @@ export default async function Home() {
             extra and never changes the prices shown.{" "}
             <a className="link" href="/privacy">Privacy</a> &middot;{" "}
             <a className="link" href="/privacy#affiliate">How we make money</a> &middot;{" "}
+            <a className="link" href="/receipts">The receipts</a>
             <a className="link" href="/changelog">What&rsquo;s changed</a>
           </p>
         </footer>

@@ -28,11 +28,34 @@ const US = "from United States";
 
 eq("five UK sales is the bar", MIN_UK_SALES, 5);
 
+{ // A set whose name starts another's: the total printed on the card tells them apart.
+  const bs = { name: "Charizard", number: "4", set: "Base Set", language: "English", q: "Charizard 4 Base Set" }, run = (...cs) => priceCard(bs, cs), ours = many(6, "Charizard 4/102 Base Set Holo", 150);
+  const r = run(...ours, ...many(4, "Charizard 4/130 Base Set 2 Holo", 300), comp("Charizard #4 Base Set Holo", 150));
+  eq("Base Set 2 isn't Base Set, and a title with no total is kept", [r.pence, r.used, r.excludedComps.map((c) => c.exclusionReason)], [15000, 7, Array(4).fill("setMismatch")]);
+  eq("no title prints our total: likelier we're wrong, so nothing goes", run(...many(5, "Charizard 4/130 Base Set", 300)).used, 5);
+  const cel = priceCard({ ...bs, set: "Celebrations" }, many(5, "Charizard 4/102 Celebrations", 90));
+  eq("the Celebrations sets print the old number, so they're never judged by it", cel.excludedComps.some((c) => c.exclusionReason === "setMismatch"), false);
+}
+
+{ // Slabs core reads as raw, all real titles.
+  const { missedSlab } = await import("../apps/public/lib/slabs.js");
+  const card = { name: "Vaporeon ex" };
+  for (const t of ["Pokémon TCG Vaporeon EX Sir 149/131 Prismatic Evolutions Ace Gem Mint 10", "ACE Grading Charizard VMAX Shining Fates SV107/SV122", "Lugia VSTAR Silver Tempest 202/195 English ACE", "Rampardos EX - PG Grading 10 - 045/084", "Dark Blastoise Holo 3/82 English PCG 3"]) eq(`slab: ${t}`, missedSlab(t, card), true);
+  for (const t of ["Terapagos ex 169/131 SIR Holo good for ace grading", "Pack fresh 10 Grading contender !! Sylveon ex SIR #156/131", "Prime Catcher ACE SPEC 157/162", "Iono 269/193 Paldea Evolved, Ungraded", "Charizard 4/102 Base Set", "Team Rocket 9/82 grading 10/82"]) eq(`not a slab: ${t}`, missedSlab(t, card), false);
+  eq("a card with Ace in its name isn't a slab for it", missedSlab("Ace Trainer 69/98 Ancient Origins", { name: "Ace Trainer" }), false);
+  const v = priceCard({ name: "Vaporeon ex", number: "149", set: "Prismatic Evolutions", language: "English", q: "Vaporeon ex 149 Prismatic Evolutions" }, [...many(5, "Vaporeon ex 149/131 Prismatic Evolutions", 140), comp("Vaporeon ex 149/131 Prismatic Evolutions Ace Gem Mint 10", 360)]);
+  eq("and it is left out as a slab", [v.used, v.excludedComps.map((c) => c.exclusionReason)], [5, ["graded"]]);
+}
+
 const a = page([...many(5, Q, 100), ...many(9, Q, 150, US), comp(Q + " Japanese", 90, US)]);
 eq("five UK sales make the price", [a.ukLeads, a.marketPence, a.used], [true, 10000, 5]);
 eq("the pooled figure is still there, and it is dearer", [a.widePence > 12000, a.wideUsed], [true, 14]);
 eq("the range and the list are the same five", [a.lo, a.hi, a.sales.length], [10000, 10000, 5]);
 eq("an overseas sale is left out by name, and another reason keeps its own", a.exclusions.map((x) => [x.reason, x.n]), [["Overseas seller", 9], ["Japanese or other non-English print", 1]]);
+{
+  const w = page([...many(6, Q, 100), ...many(3, "Umbreon VMAX 95/203 Evolving Skies", 20)]);
+  eq("another card's number is left out by name too, not just gone", [w.used, w.excludedCount, w.leftOut.length, w.exclusions.map((x) => [x.reason, x.n])], [6, 3, 3, [["Different card", 3]]]);
+}
 eq("every sale is counted once or left out once", a.used + a.excludedCount, 15);
 eq("and the count, the list and the crosses agree", [a.exclusions.reduce((s, x) => s + x.n, 0), a.leftOut.length], [10, 10]);
 ok("nothing says overseas sales are in it", !a.caveats.some((c) => /overseas|wider market/.test(c.text)));

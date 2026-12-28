@@ -17,6 +17,7 @@ import { buildMarket, indexDates, isBoardCard, isSleeper, guideEur } from "../ap
 import { laneForDate } from "../apps/public/lib/market/facts.js";
 import { WEEK, buildPost, postsFor, slotTime } from "../apps/public/lib/market/posts.js";
 import { cleanHoldings, cleanWatch, parseCsv, readCollectionCsv, readCondition, summarise, toCsv, unitValue, worthOverTime } from "../apps/public/lib/collection.js";
+import { cleanVisits, compareVisits, dayWords, localDay, rollVisits, snapshot } from "../apps/public/lib/since.js";
 import { middleLine, mostPaid, soldMove, splitOdd } from "../apps/public/lib/sold-stats.js";
 import { plotCards, STEADY } from "../apps/public/lib/market/plot.js";
 import { pctText, tone } from "../apps/public/lib/market/format.js";
@@ -141,6 +142,42 @@ ok("a file without names is refused", readCollectionCsv("a,b\n1,2").error);
 eq("grades", [readCondition("Near Mint", "PSA 10"), readCondition("Near Mint", "Ungraded"), readCondition("Heavily Played")], ["Graded", "NM", "HP"]);
 eq("quoted commas", parseCsv('a,"b,c"\r\n'), [["a", "b,c"]]);
 
+/* -- what moved since the last visit --------------------------------------- */
+{
+  const hold = (over = {}) => cleanHoldings([{ id: 1, name: "A", key: "a", qty: 2, ...over }])[0];
+  const uk = (pence) => new Map([[1, { soldPence: pence, soldUk: true, guidePence: 500 }]]);
+  const visit = (h, l) => ({ date: "2026-12-22", rows: snapshot([h], l) });
+  const was = visit(hold(), uk(1000));
+  const move = (h, l, from = was) => compareVisits(from, Array.isArray(h) ? h : [h], l);
+  eq("a price going up is the move, times the copies", [move(hold(), uk(1700)).deltaPence, move(hold(), uk(1700)).movers.map((m) => [m.qty, m.wasPence, m.pence, m.source])], [1400, [[2, 1000, 1700, "UK sold"]]]);
+  eq("and going down", move(hold(), uk(600)).deltaPence, -800);
+  for (const [why, h, l] of [
+    ["another copy", hold({ qty: 3 }), uk(1700)], ["one fewer", hold({ qty: 1 }), uk(1700)], ["a changed condition", hold({ condition: "LP" }), uk(1700)],
+    ["now a slab", hold({ condition: "Graded" }), uk(1700)], ["your own figure", hold({ ownPence: 1700 }), uk(1700)],
+    ["sold price to guide price", hold(), new Map([[1, { soldPence: null, guidePence: 1700 }]])],
+    ["UK sellers to everyone", hold(), new Map([[1, { soldPence: 1700, soldUk: false }]])],
+    ["no price now", hold(), new Map()], ["a new row", hold({ key: "b" }), uk(1700)], ["another card under the key", { ...hold(), id: 9 }, new Map([[9, { soldPence: 1700, soldUk: true }]])]
+  ]) eq(`${why} isn't a move`, move(h, l), null);
+  eq("no price last time isn't a move", compareVisits(visit(hold(), new Map()), [hold()], uk(1700)), null);
+  const added = move([hold(), hold({ key: "new", qty: 5 })], uk(1100));
+  eq("cards added since are counted as left out, never as a gain", [added.deltaPence, added.compared, added.total], [200, 2, 7]);
+  eq("two and a half times the price is a mistake, both ways", [move(hold(), uk(2600)), move(hold(), uk(390))], [null, null]);
+  ok("pennies are no real change, and name nobody", move(hold(), uk(1040)).flat && !move(hold(), uk(1040)).movers.length);
+  ok("nor is a pound or two on a big collection", compareVisits(visit(hold(), uk(100000)), [hold()], uk(100400)).flat);
+
+  const day = (visits, date, pence) => rollVisits(visits, snapshot([hold()], uk(pence)), date);
+  let v = day(null, "2026-12-22", 1000);
+  eq("a first visit has nothing to compare", v.prev, null);
+  v = day(day(day(v, "2026-12-26", 1500), "2026-12-26", 1600), "2026-12-26", 1700);
+  eq("coming back the same day keeps the old baseline", [v.prev.date, v.prev.rows[0].pence, v.last.rows[0].pence], ["2026-12-22", 1000, 1700]);
+  eq("the next day compares with the last thing seen", (({ prev }) => [prev.date, prev.rows[0].pence])(day(v, "2026-12-27", 1700)), ["2026-12-26", 1700]);
+  eq("a clock put back starts again", day(v, "2026-12-20", 1000).prev, null);
+  eq("a removed card is forgotten", rollVisits(v, [], "2026-12-27", new Set()).prev.rows, []);
+  eq("junk is no baseline", [cleanVisits("x"), cleanVisits({ prev: { date: "soon", rows: [] }, last: { date: "2026-12-22", rows: [null, { key: "a" }] } })], [{ prev: null, last: null }, { prev: null, last: { date: "2026-12-22", rows: [] } }]);
+  eq("the day in words", ["2026-12-27", "2026-12-22", "2026-12-21", "2025-12-30"].map((d) => dayWords(d, "2026-12-28")), ["yesterday", "Tuesday", "21 December", "30 December 2025"]);
+  eq("the visitor's day, not London's or UTC's", localDay(new Date(2026, 11, 28, 0, 5)), "2026-12-28");
+}
+
 /* -- the sales chart on a card page --------------------------------------- */
 const T0 = Date.parse("2026-12-26T12:00:00Z");
 const sold = (...rows) => rows.map(([pence, ago]) => ({ pence, t: T0 - ago * 86400000 }));
@@ -173,7 +210,7 @@ eq("a move is the middle of each side", soldMove(sold([110, 1], [110, 2], [110, 
 /* -- 6. what these pages must never do ------------------------------------ */
 const walk = (d) => readdirSync(join(ROOT, d)).flatMap((n) => { const p = join(d, n); return statSync(join(ROOT, p)).isDirectory() ? walk(p) : p.endsWith(".js") ? [p] : []; });
 const PUBLIC = "apps/public/";
-const files = [...["app/market", "app/artist", "app/post", "app/wishlist", "app/collection", "app/posts.xml", "app/api/cards", "app/api/history", "app/api/worth", "lib/market"].flatMap((d) => walk(PUBLIC + d)), PUBLIC + "app/page.js", PUBLIC + "app/CardChart.js", PUBLIC + "app/Pct.js", PUBLIC + "app/KeepButtons.js", PUBLIC + "app/AddCard.js", PUBLIC + "lib/use-live.js", PUBLIC + "lib/collection.js"];
+const files = [...["app/market", "app/artist", "app/post", "app/wishlist", "app/collection", "app/posts.xml", "app/api/cards", "app/api/history", "app/api/worth", "lib/market"].flatMap((d) => walk(PUBLIC + d)), PUBLIC + "app/page.js", PUBLIC + "app/CardChart.js", PUBLIC + "app/Pct.js", PUBLIC + "app/KeepButtons.js", PUBLIC + "app/AddCard.js", PUBLIC + "lib/use-live.js", PUBLIC + "lib/collection.js", PUBLIC + "lib/since.js"];
 for (const f of files) {
   const src = read(f);
   ok(`${f} can't spend a SoldComps request`, !/api\/price|fetchSoldComps|soldcomps\.js|SOLDCOMPS_API/.test(src));
