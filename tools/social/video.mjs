@@ -1,6 +1,8 @@
 /**
- * The countdown video, made from the frames render.mjs drew: the cover, then
- * each card from 5 to 1 with its price held back a moment, then the full list.
+ * The day's two videos, each made from frames render.mjs drew. The countdown: the
+ * cover, then each card from 5 to 1 with its price held back a moment, then the full list.
+ * Guess the price: the card and the question at once, three prices, 3, 2, 1, the
+ * answer, then the sales behind it.
  * It draws no words of its own, so nothing can be in the video that wasn't
  * checked as a picture. The sound is silence: some apps refuse a file with none.
  */
@@ -20,10 +22,21 @@ export const PLAN = [
   ]),
   ["4-video-7-outro", 4, "slideup", SLIDE]
 ];
+/** The card is in the first frame, which is also the Reel's cover, so that one is kept. */
+export const GUESS_PLAN = [
+  ["6-guess-1-ask", 1.8],
+  ["6-guess-2-three", 2.2, "fade", 0.2],
+  ["6-guess-3-two", 1.2, "fade", 0.1],
+  ["6-guess-4-one", 1.2, "fade", 0.1],
+  ["6-guess-5-answer", 3.8, "wiperight", REVEAL],
+  ["6-guess-6-end", 3.8, "slideup", SLIDE]
+];
+export const TOP_VIDEO = { plan: PLAN, name: "4-top5-video.mp4", min: MIN_SECONDS, max: MAX_SECONDS };
+export const GUESS_VIDEO = { plan: GUESS_PLAN, name: "6-guess-the-price.mp4", min: 10, max: 16, keep: "6-guess-1-ask" };
 export const seconds = (plan = PLAN) => plan.reduce((t, [, s, , over = 0]) => t + s - over, 0);
 
-function args(dir, out) {
-  const T = seconds().toFixed(3), inputs = PLAN.flatMap(([f, s]) => ["-loop", "1", "-framerate", String(FPS), "-t", String(s), "-i", join(dir, `${f}.png`)]);
+function args(dir, out, PLAN) {
+  const T = seconds(PLAN).toFixed(3), inputs = PLAN.flatMap(([f, s]) => ["-loop", "1", "-framerate", String(FPS), "-t", String(s), "-i", join(dir, `${f}.png`)]);
   const steps = PLAN.map((_, i) => `[${i}:v]format=yuv420p,setsar=1,settb=1/${FPS}[f${i}]`);
   let last = "f0", at = PLAN[0][1];
   PLAN.slice(1).forEach(([, s, how, over], i) => {
@@ -35,27 +48,27 @@ function args(dir, out) {
 }
 
 /** What is wrong with a finished file, from ffprobe's answer. Empty means it can go out. */
-export function faults(probe) {
+export function faults(probe, { plan, min, max } = TOP_VIDEO) {
   const v = probe?.streams?.find((s) => s.codec_type === "video"), a = probe?.streams?.find((s) => s.codec_type === "audio"), long = Number(probe?.format?.duration), bad = [];
   if (!v) return ["there is no picture in it"];
   if (v.codec_name !== "h264" || v.pix_fmt !== "yuv420p") bad.push(`it is ${v.codec_name} ${v.pix_fmt}, not h264 yuv420p`);
   if (v.width !== 1080 || v.height !== 1920) bad.push(`it is ${v.width}x${v.height}`);
   if (!a) bad.push("it has no sound track");
-  if (!(long >= MIN_SECONDS && long <= MAX_SECONDS)) bad.push(`it runs ${long || 0} seconds`);
-  if (Math.abs(long - seconds()) > 0.2) bad.push("a frame is missing or too long");
+  if (!(long >= min && long <= max)) bad.push(`it runs ${long || 0} seconds`);
+  if (Math.abs(long - seconds(plan)) > 0.2) bad.push("a frame is missing or too long");
   return bad;
 }
 
-/** Makes `<dir>/4-top5-video.mp4` and clears its frames away. { file } or { why }. */
-export function makeVideo(dir) {
-  const missing = PLAN.map(([f]) => f).filter((f) => !existsSync(join(dir, `${f}.png`)));
+/** Makes `<dir>/<name>` and clears its frames away. { file } or { why }. */
+export function makeVideo(dir, video = TOP_VIDEO) {
+  const { plan, name, keep } = video, missing = plan.map(([f]) => f).filter((f) => !existsSync(join(dir, `${f}.png`)));
   if (missing.length) return { why: `no frame for ${missing.join(", ")}` };
-  const file = join(dir, "4-top5-video.mp4"), run = spawnSync("ffmpeg", args(dir, file), { encoding: "utf8", timeout: 300000 });
+  const file = join(dir, name), run = spawnSync("ffmpeg", args(dir, file, plan), { encoding: "utf8", timeout: 300000 });
   const fail = (why) => { rmSync(file, { force: true }); return { why }; };
   if (run.error || run.status !== 0) return fail(`ffmpeg failed: ${run.error?.message || String(run.stderr).trim().slice(-300)}`);
   const probe = spawnSync("ffprobe", ["-v", "error", "-of", "json", "-show_streams", "-show_format", file], { encoding: "utf8", timeout: 30000 });
-  let bad; try { bad = faults(JSON.parse(probe.stdout)); } catch { bad = ["it couldn't be read back"]; }
+  let bad; try { bad = faults(JSON.parse(probe.stdout), video); } catch { bad = ["it couldn't be read back"]; }
   if (bad.length) return fail(bad.join("; "));
-  PLAN.forEach(([f]) => rmSync(join(dir, `${f}.png`)));
+  plan.filter(([f]) => f !== keep).forEach(([f]) => rmSync(join(dir, `${f}.png`)));
   return { file };
 }

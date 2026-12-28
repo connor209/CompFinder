@@ -7,7 +7,7 @@
  * platform is left as "not sure" and is never tried again by itself.
  */
 const V = "v27.0", G = `https://graph.facebook.com/${V}`, UP = `https://rupload.facebook.com/video-upload/${V}`;
-export const KIND = { comp: "feed", movers: "feed", top: "feed", video: "reel", quiz: "story", answer: "story" };
+export const KIND = { comp: "feed", movers: "feed", top: "feed", video: "reel", guess: "reel", quiz: "story", answer: "story" };
 
 export function makeMeta(given, { fetch: get = fetch, sleep = (ms) => new Promise((r) => setTimeout(r, ms)) } = {}) {
   let token = given;

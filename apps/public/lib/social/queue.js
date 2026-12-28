@@ -10,7 +10,7 @@ import { createHmac, timingSafeEqual } from "node:crypto";
 
 /** The site's own address: any other one redirects, and Telegram doesn't follow. */
 export const HOOK_URL = "https://www.lastcomp.co.uk/api/social/telegram";
-export const NAMES = { answer: "Yesterday's answer", comp: "Comp of the Day", top: "Top 5", movers: "Movers", video: "Top 5 video", quiz: "Higher or Lower" };
+export const NAMES = { answer: "Yesterday's answer", comp: "Comp of the Day", top: "Top 5", movers: "Movers", video: "Top 5 video", guess: "Guess the price", quiz: "Higher or Lower" };
 const mac = (key, text) => createHmac("sha256", key).update(text).digest("hex");
 export const same = (a, b) => timingSafeEqual(createHmac("sha256", "lc").update(String(a)).digest(), createHmac("sha256", "lc").update(String(b)).digest());
 

@@ -9,7 +9,7 @@
 # Started on time by Postgres (migration 060); GitHub's own timer runs hours late,
 # and a late one stops at once because the day is already made.
 #
-# Needs migrations 054, 058 (yesterday's answer) and 059 (approving).
+# Needs migrations 054, 058 (yesterday's answer) and 059 (approving), and 063 for Guess the price.
 name: Build today's social posts
 
 on:
@@ -28,7 +28,7 @@ on:
       only:
         description: "Draw just this one again, same card and figures. It has to be approved again; the rest are left alone"
         type: choice
-        options: ['', comp, quiz]
+        options: ['', comp, quiz, guess]
         default: ''
       only_print:
         description: "Only print what a day would be, saving and sending nothing: a date like 2026-12-30"

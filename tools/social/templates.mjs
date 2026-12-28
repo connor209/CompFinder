@@ -194,19 +194,42 @@ export function higherLowerAnswer(c) {
 <p class="muted" style="font-size:28px;margin-top:22px">eBay UK sold, junk left out.<br>Check yours at <b style="color:var(--ink)">lastcomp.co.uk</b></p>`);
 }
 
+/* Slot 6: the frames of the guess the price Reel. The card never moves, so the eye stays on it. */
+export const GUESS = ["ask", "three", "two", "one", "answer"];
+export function guessFrame(c, stage) {
+  const told = stage === "answer", left = { three: 3, two: 2, one: 1 }[stage], prices = [0, 1, 2].map((i) => c.options?.[i]);
+  const row = (p, i) => {
+    const on = told && i === c.right;
+    return `<div style="display:flex;align-items:center;gap:32px;height:112px;padding:0 32px;border:4px solid var(--ink);font-weight:800;letter-spacing:-.03em;white-space:nowrap;${on ? "background:var(--ink);color:var(--paper);" : told ? "opacity:.32;" : ""}"><span style="font-size:46px;width:44px">${"ABC"[i]}</span><span style="font-size:68px">${stage === "ask" ? "£ ?" : gbp(p)}</span></div>`;
+  };
+  const side = told ? `<p class="label" style="color:var(--ink)">30-day median</p><p class="muted" style="font-size:32px;margin-top:10px">Middle of ${count(c.sales)} eBay UK sales</p>` : left ? `<p class="big" style="font-size:270px;line-height:.8;margin-left:-10px">${left}</p>` : "";
+  return page(TALL, "dark reel", `<h1 style="font-size:108px;white-space:nowrap">${told ? `It's <span class="box">${"ABC"[c.right] || "[Answer]"}.</span>` : `Guess the <span class="box">price.</span>`}</h1>
+<div style="display:flex;gap:44px;margin-top:44px">${scan(c, 440)}<div style="flex:1;min-width:0;display:flex;flex-direction:column">${fit("h2", name(c), 62, 3)}<p class="muted" style="font-size:32px;margin-top:16px">${setOf(c)}<br>${num(c)}</p><div style="margin-top:auto">${side}</div></div></div>
+<div style="margin-top:auto;display:flex;flex-direction:column;gap:20px">${prices.map(row).join("")}</div>`);
+}
+export function guessEnd(c) {
+  return page(TALL, "dark reel", `${head("dark", "")}
+<div style="margin-top:64px">${fit("h2", name(c), 70, 2)}<p class="muted" style="font-size:32px;margin-top:12px">${setOf(c)} · ${num(c)}</p></div>
+${fit("p", gbp(c.medianPence), 190, 1, "font-weight:900;letter-spacing:-.05em;line-height:1;margin:22px 0 0 -8px;white-space:nowrap")}
+<div style="margin-top:auto">${strip(c.strip, 240, { price: false })}</div>
+<p class="muted" style="font-size:30px;margin-top:20px">Each bar is a sale, ${gbp(c.loPence)} to ${gbp(c.hiPence)}. White is the latest.<br>eBay UK, last 30 days.</p>
+<div style="margin-top:44px;height:120px;background:var(--ink);color:var(--paper);display:flex;align-items:center;justify-content:center;font-weight:800;font-size:46px;letter-spacing:-.02em">Check yours: lastcomp.co.uk</div>`);
+}
+
 /** Every picture a day needs: [file name, html, size]. A slot that is held (null) has none. */
-export function daySet({ comp, top, moves, quiz, answer }) {
+export function daySet({ comp, top, moves, guess, quiz, answer }) {
   return [
     ...(comp ? [["1-comp-of-the-day", compOfTheDay(comp), POST]] : []),
     ...(top ? [["2-top5-1-cover", topCover(top), POST], ...top.cards.map((c, i) => [`2-top5-${6 - i}-number-${i + 1}`, topCard(c, i + 1, top), POST]).reverse()] : []),
     ...(moves ? [["3-movers", movers(moves), POST]] : []),
     ...(top ? [["4-video-1-intro", videoIntro(top), TALL], ...top.cards.flatMap((c, i) => [false, true].map((hidden) => [`4-video-${6 - i}-number-${i + 1}${hidden ? "-hidden" : ""}`, videoCard(c, i + 1, { hidden }), TALL])).reverse(), ["4-video-7-outro", videoOutro(top), TALL]] : []),
     ...(quiz ? [["5-higher-or-lower", higherLower(quiz), TALL]] : []),
-    ...(answer ? [["5-higher-or-lower-answer", higherLowerAnswer(answer), TALL]] : [])
+    ...(answer ? [["5-higher-or-lower-answer", higherLowerAnswer(answer), TALL]] : []),
+    ...(guess ? [...GUESS.map((s, i) => [`6-guess-${i + 1}-${s}`, guessFrame(guess, s), TALL]), ["6-guess-6-end", guessEnd(guess), TALL]] : [])
   ];
 }
 /** The same set with nothing filled in. */
-export const PLACEHOLDER = { comp: {}, top: { cards: [{}, {}, {}, {}, {}] }, moves: { up: [{}, {}, {}], down: [{}, {}, {}] }, quiz: {}, answer: {} };
+export const PLACEHOLDER = { comp: {}, top: { cards: [{}, {}, {}, {}, {}] }, moves: { up: [{}, {}, {}], down: [{}, {}, {}] }, guess: {}, quiz: {}, answer: {} };
 
 /** What is still a placeholder in a page, or was never a value at all. Empty means it may go out. */
 export function unfilled(html) {

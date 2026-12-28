@@ -520,7 +520,8 @@ stream` (the relay, only while streaming).
   figure, name or picture missing is held rather than drawn, a price always has
   its pence, the black bar is the last counted sale, a sale we left
   out is never drawn, no counted sales means the post is held, and the video
-  runs 20 to 30 seconds and is read back before it goes out.
+  runs 20 to 30 seconds and is read back before it goes out. And that Guess the
+  price has its card in the first frame and nothing about the answer before its own.
 
 - `scripts/check-socialday.mjs` — which cards the daily posts pick and when they
   refuse: UK sales only, a Top 5 held when a card that could rank has no price

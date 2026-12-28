@@ -44,6 +44,7 @@ assert.equal(whole, null); assert.deepEqual([album.media_type, album.children, a
 assert.ok(r.m.calls.filter((c) => c.path === "P/photos").every((c) => c.body.published === false), "never five posts instead of one");
 assert.ok(r.m.calls.every((c) => !c.url.includes("SECRET")), "the token never goes in an address");
 r = await go("quiz", ["a"]); assert.deepEqual(r.m.paths(), ["I/media", "I/media_publish", "P/photos", "P/photo_stories"]); assert.equal(r.m.calls.find((c) => c.path === "I/media").body.media_type, "STORIES");
+r = await go("guess", ["https://x.test/v.mp4", "https://x.test/v.jpg"]); assert.deepEqual(r.m.paths(), ["I/media", "I/media_publish", "P/video_reels", "video-upload/v27.0/v1", "P/video_reels"]); assert.equal(r.m.calls.find((c) => c.path === "I/media").body.video_url, "https://x.test/v.mp4");
 r = await go("video", ["https://x.test/v.mp4"]); assert.deepEqual(r.m.paths(), ["I/media", "I/media_publish", "P/video_reels", "video-upload/v27.0/v1", "P/video_reels"]);
 // A system user's key: swapped for its one Page's. Two Pages is a refusal, not a guess.
 const page = (n) => ({ id: `P${n}`, name: `Page ${n}`, access_token: `PAGE${n}`, instagram_business_account: { id: "I", username: "lastcomp" } });
@@ -88,6 +89,14 @@ console.log("social queue: ok");
   const got = dailyFrom([row("comp"), row("quiz", "approved"), row("top", "posted", { due_at: "2026-12-28T11:00:00Z" }), row("video"), row("movers", "rejected"), row("answer")], days);
   if (got.map((x) => x.slot).join() !== "top,comp") throw new Error(`daily posts shown: ${got.map((x) => x.slot)}`);
   if (got[0].cards.map((x) => x.q).join() !== "d,e" || got[0].title !== "Top 5: Evolving Skies") throw new Error("the Top 5 lists its own cards");
+  const reel = dailyFrom([row("guess", "posted", { files: ["https://x/1.mp4", "https://x/2.jpg"] }), row("guess", "posted", { files: ["https://x/1.mp4"] })], [{ day: "2026-12-28", payload: { guess: { ...c("h"), medianPence: 999, options: [1, 999, 3] } } }]);
+  if (reel.length !== 1 || reel[0].picture !== "https://x/2.jpg" || !reel[0].tall || /999/.test(JSON.stringify(reel))) throw new Error("a Reel shows its first frame, and never its answer");
   // The quiz's answer is on the row beside it.
   if (/999|Pence/.test(JSON.stringify(got))) throw new Error("no price leaves with a daily post");
+}
+// The table lists the posts it will take, so a new one needs a migration, and until then it can't take the others down with it.
+{
+  const slots = read("supabase/migrations/063_guess_the_price.sql").match(/slot in \(([^)]*)\)/)[1].match(/\w+/g), q = read("scripts/queue-social.mjs");
+  assert.deepEqual(slots.sort(), Object.keys(NAMES).sort());
+  assert.ok(q.indexOf('upsert("social_posts", [g]') > 0 && q.indexOf('upsert("social_posts", [g]') < q.indexOf('upsert("social_posts", [...rows'));
 }

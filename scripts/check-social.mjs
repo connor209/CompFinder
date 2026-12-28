@@ -4,13 +4,13 @@
  * that the words keep the house style. No browser: render.mjs does the fitting.
  */
 import assert from "node:assert/strict";
-import { MAX_SECONDS, MIN_SECONDS, PLAN, faults, makeVideo, seconds } from "../tools/social/video.mjs";
-import { PLACEHOLDER, compOfTheDay, daySet, day, gbp, higherLower, higherLowerAnswer, move, strip, unfilled, videoCard } from "../tools/social/templates.mjs";
+import { GUESS_PLAN, GUESS_VIDEO, MAX_SECONDS, MIN_SECONDS, PLAN, faults, makeVideo, seconds } from "../tools/social/video.mjs";
+import { PLACEHOLDER, compOfTheDay, daySet, day, gbp, guessEnd, guessFrame, higherLower, higherLowerAnswer, move, strip, unfilled, videoCard } from "../tools/social/templates.mjs";
 
 const pic = "data:image/png;base64,AAAA";
 const card = (o = {}) => ({ name: "Umbreon VMAX", set: "Evolving Skies", number: "215/203", image: pic, medianPence: 102519, loPence: 90000, hiPence: 114065, sales: 9, lastPence: 100000, lastDate: "2026-12-06",
-  linePence: 102000, lineSales: 8, wasPence: 100, nowPence: 120, pct: 0.2, strip: [{ pence: 90000, on: "2026-12-02" }, { pence: 900000, junk: true }, { pence: 100000, on: "2026-12-06" }], ...o });
-const full = () => ({ comp: card(), top: { set: "Evolving Skies", cards: [1, 2, 3, 4, 5].map(() => card()), asOf: "2026-12-07" }, moves: { up: [card()], down: [card({ pct: -0.2 })], asOf: "2026-12-07" }, quiz: card(), answer: card() });
+  linePence: 102000, lineSales: 8, right: 1, options: [68319, 102519, 153719], wasPence: 100, nowPence: 120, pct: 0.2, strip: [{ pence: 90000, on: "2026-12-02" }, { pence: 900000, junk: true }, { pence: 100000, on: "2026-12-06" }], ...o });
+const full = () => ({ comp: card(), top: { set: "Evolving Skies", cards: [1, 2, 3, 4, 5].map(() => card()), asOf: "2026-12-07" }, moves: { up: [card()], down: [card({ pct: -0.2 })], asOf: "2026-12-07" }, guess: card(), quiz: card(), answer: card() });
 
 for (const [name, html] of daySet(PLACEHOLDER)) if (name !== "4-video-7-outro") assert.ok(unfilled(html).length, `${name} with nothing filled in must be held`);
 assert.ok(unfilled(daySet(PLACEHOLDER).find(([n]) => n === "4-video-7-outro")[1]).length);
@@ -64,5 +64,22 @@ for (const none of [undefined, [], [{ pence: 900, junk: true }]]) assert.ok(unfi
   assert.deepEqual(faults(ok), []);
   assert.ok(faults({ ...ok, format: { duration: "12" } }).length && faults({ ...ok, streams: ok.streams.slice(0, 1) }).length && faults(null).length, "a short, silent or unreadable file is held");
   assert.match(makeVideo("/nowhere-at-all").why, /no frame for/);
+}
+// Guess the price: the card from the first frame, and nothing about the answer until its own.
+{
+  const frames = GUESS_PLAN.map(([f]) => f), drawn = daySet(full()).filter(([f]) => f.startsWith("6-")), body = (h) => h.replace(/<style>.*?<\/style>/gs, "");
+  assert.deepEqual(drawn.map(([f]) => f), frames, "every frame drawn is used, in order");
+  assert.ok(seconds(GUESS_PLAN) >= GUESS_VIDEO.min && seconds(GUESS_PLAN) <= GUESS_VIDEO.max);
+  const [ask, three, two, one, answer, end] = drawn.map(([, h]) => body(h));
+  assert.ok(ask.includes(pic) && ask.includes("Guess the") && GUESS_VIDEO.keep === frames[0], "the first frame has the card on it, and is the cover");
+  const other = (right) => body(guessFrame(card({ right }), "one"));
+  assert.equal(other(0), other(2), "before the answer, every frame is the same whichever is right");
+  for (const h of [ask, three, two, one]) assert.ok(!/median|sales|opacity/i.test(h));
+  assert.ok(!/£\d/.test(ask), "no price to read before the question has been");
+  for (const h of [three, two, one]) for (const p of ["£683.19", "£1,025.19", "£1,537.19"]) assert.ok(h.includes(p));
+  assert.ok(answer.includes('<span class="box">B.</span>') && (answer.match(/opacity/g) || []).length === 2 && end.includes("£1,025.19"));
+  for (const k of ["options", "name", "image", "medianPence", "loPence", "sales", "strip"]) assert.ok([...["three", "answer"].map((s) => guessFrame(card({ [k]: undefined }), s)), guessEnd(card({ [k]: undefined }))].some((h) => unfilled(h).length), `no ${k}: held`);
+  assert.ok(unfilled(guessFrame(card({ right: undefined }), "answer")).length);
+  assert.match(makeVideo("/nowhere-at-all", GUESS_VIDEO).why, /6-guess-1-ask/);
 }
 console.log("social: ok");

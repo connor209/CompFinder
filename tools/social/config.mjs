@@ -1,7 +1,7 @@
 /** Every number and list the daily posts run on. Change them here. */
 export const CONFIG = {
   /** When each post goes out, London time. A price is checked for freshness at this time, not when it was drawn. */
-  at: { comp: "08:00", top: "11:00", movers: "13:30", video: "16:00", quiz: "19:00" },
+  at: { comp: "08:00", top: "11:00", movers: "13:30", video: "16:00", guess: "18:00", quiz: "19:00" },
   closes: "22:00",    // approved later than this, it doesn't go out
   minSales: 4,        // UK sales a card needs in 30 days, and in each week for Movers
   maxSpread: 1.8,     // the sale four fifths of the way up over the one a fifth of the way up
@@ -24,5 +24,10 @@ export const CONFIG = {
   // Comp of the Day and Higher or Lower
   oddOnes: 2,         // these two show single sales, so none may be over this many times the median, or under it by as much
   compMinPence: 2000, compMinSales: 8, lastWithinDays: 3, cardRestDays: 30, setRestDays: 3,
-  quizMinPence: 1000, quizGap: [0.05, 0.4] // closer than this is a coin toss, further gives it away
+  quizMinPence: 1000, quizGap: [0.05, 0.4], // closer than this is a coin toss, further gives it away
+
+  // Guess the price
+  guessMinPence: 2000, guessMinSales: 8,
+  guessRange: 1.45, // every sale is within this many times the median, or a wrong answer could be what somebody paid
+  guessSteps: [1.5, 1.6, 1.7, 1.8] // how far apart the three prices are
 };

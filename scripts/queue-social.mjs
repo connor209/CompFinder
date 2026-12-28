@@ -43,7 +43,7 @@ catch (err) {
 }
 const gone = new Set(before.filter((r) => r.status === "posting" || r.status === "posted").map((r) => r.slot));
 
-const FILES = { answer: /^5-higher-or-lower-answer\.png$/, comp: /^1-/, top: /^2-/, movers: /^3-/, video: /^4-.*\.mp4$/, quiz: /^5-higher-or-lower\.png$/ };
+const FILES = { answer: /^5-higher-or-lower-answer\.png$/, comp: /^1-/, top: /^2-/, movers: /^3-/, video: /^4-.*\.mp4$/, guess: /^6-guess-(?:1-ask\.png|the-price\.mp4)$/, quiz: /^5-higher-or-lower\.png$/ };
 const storage = (path, init) => fetch(`${url}/storage/v1/${path}`, { ...init, headers: { apikey: key, Authorization: `Bearer ${key}`, ...init.headers }, signal: AbortSignal.timeout(120000) });
 /** Instagram takes JPEG and nothing else. */
 function asJpeg(file) {
@@ -60,26 +60,35 @@ async function put(file, rev, n) {
 
 await tg.call("setWebhook", { url: HOOK_URL, secret_token: hookSecret(token), allowed_updates: ["message", "callback_query"] });
 
-const names = readdirSync(out).sort(), rows = [], held = [];
+const names = readdirSync(out).sort(), rows = [], held = []; let unready = null;
 for (const slot of Object.keys(NAMES)) {
   if (gone.has(slot) || (only && slot !== only)) continue;
-  const mine = names.filter((f) => FILES[slot].test(f)), rev = randomBytes(6).toString("hex"), at = CONFIG.at[slot] || CONFIG.at.comp;
+  const mine = names.filter((f) => FILES[slot].test(f)).sort((a, b) => b.endsWith(".mp4") - a.endsWith(".mp4")), rev = randomBytes(6).toString("hex"), at = CONFIG.at[slot] || CONFIG.at.comp;
   const why = picked.held[slot] || (mine.length && picked.captions[slot] ? null : "it wasn't drawn");
   const files = []; if (!why) for (const [n, f] of mine.entries()) files.push(await put(join(out, f), rev, n + 1));
   const row = { day, slot, rev, status: why ? "held" : "pending", caption: picked.captions[slot] || "", files, why, due_at: new Date(londonTime(day, at)).toISOString(), until_at: new Date(londonTime(day, CONFIG.closes)).toISOString(), results: {}, decided_at: null, nudged_at: null, posted_at: null };
   (why ? held : rows).push(row);
 }
+// Until 063 has been run the table refuses this one, and a refusal takes every row sent with it.
+const g = [...rows, ...held].find((r) => r.slot === "guess");
+if (g) await upsert("social_posts", [g], "day,slot").catch((err) => {
+  if (!/23514/.test(err.message)) throw err;
+  if (rows.includes(g)) rows.splice(rows.indexOf(g), 1); else held.splice(held.indexOf(g), 1);
+  unready = "\nNot sent: Guess the price. It needs migration 063_guess_the_price.sql run in Supabase first.";
+});
 // Saved before anybody is asked, or a quick press would find nothing there.
 if (rows.length || held.length) await upsert("social_posts", [...rows, ...held], "day,slot");
 
 const nice = new Date(`${day}T12:00:00Z`).toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long" });
 await tg.say([`${nice}: ${rows.length} ${rows.length === 1 ? "post" : "posts"} to look at. Nothing goes out unless you approve it.`,
   ...(E.META_PAGE_TOKEN ? [] : ["Instagram and Facebook aren't connected yet, so approving only marks a post for now."]),
+  ...(unready ? [unready] : []),
   ...held.map((h) => `\nHeld: ${NAMES[h.slot]}. ${h.why}`)].join("\n"));
 for (const row of rows) {
   const text = `${NAMES[row.slot]}, ${CONFIG.at[row.slot] || CONFIG.at.comp}\n\n${row.caption}`, reply_markup = buttons(token, chat, row);
-  if (row.files.length > 1) { await tg.send("sendMediaGroup", { media: row.files.map((media) => ({ type: "photo", media })) }); await tg.say(text, reply_markup); }
-  else await tg.send(row.slot === "video" ? "sendVideo" : "sendPhoto", { [row.slot === "video" ? "video" : "photo"]: row.files[0], caption: text.slice(0, 1024), reply_markup, ...(row.slot === "video" && { width: 1080, height: 1920, supports_streaming: true }) });
+  const reel = row.files[0].endsWith(".mp4");
+  if (row.files.length > 1 && !reel) { await tg.send("sendMediaGroup", { media: row.files.map((media) => ({ type: "photo", media })) }); await tg.say(text, reply_markup); }
+  else await tg.send(reel ? "sendVideo" : "sendPhoto", { [reel ? "video" : "photo"]: row.files[0], caption: text.slice(0, 1024), reply_markup, ...(reel && { width: 1080, height: 1920, supports_streaming: true }) });
 }
 console.log(`${rows.length} sent to be approved, ${held.length} held`);
 
