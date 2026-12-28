@@ -58,6 +58,13 @@ base card whose search was mostly a variant), `wide_spread`, `no_uk_comps`
 (see `worldwide_comps`), `price_held` (a stamped or graded card with too few
 of its own sales — no price, never a fall back to the ordinary copies).
 
+Two reasons to know in `excluded[]` for a Pokémon card. `otherSet` is our number
+printed over another set's total: 4/130 when the card is number 4 of Base Set,
+which is out of 102. It is only used when the card came with a bare number
+("4"); with "4/102" the same sale is `wrongNumber`. `graded` also covers slabs
+whose grade isn't straight after the company ("ACE Gem Mint 10"), with
+`detail: "names a grading company"`.
+
 `csv` on the response is `sku,suggested_price` for every card. **An unpriced
 card is `0.00`, not blank** — eBay refuses it, which is the point; type a price
 before uploading. `summary.unpriced_skus` names them.

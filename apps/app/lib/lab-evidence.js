@@ -20,6 +20,7 @@ export const REASON_SHORT = {
   nameMismatch: "different name",
   wrongNumber: "different number",
   setMismatch: "different set",
+  otherSet: "different set",
   graded: "graded",
   rawCopy: "raw copy",
   otherGrade: "other grade",
@@ -91,7 +92,7 @@ export function evidenceFrom(result) {
 }
 
 /** Reasons that say the sale was a DIFFERENT card, not this card turned away. */
-export const OTHER_CARD = new Set(["setMismatch", "wrongNumber", "nameMismatch", "notACard", "multiCardLot", "notThisLanguage"]);
+export const OTHER_CARD = new Set(["setMismatch", "otherSet", "wrongNumber", "nameMismatch", "notACard", "multiCardLot", "notThisLanguage"]);
 
 /**
  * "found 14 · counted 5 · 4 other printing · 3 language not stated" — the

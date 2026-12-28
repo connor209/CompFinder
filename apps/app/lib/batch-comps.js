@@ -29,6 +29,7 @@ import { housePrice, houseTotal, resolveRules, rulesForGame, conditionCode, deci
 import { UNPRICED_PENCE } from "./zero-price.js";
 import { japaneseSetCode } from "./japanese-sets.js";
 import { saleBreaksRule } from "./price-rules.js";
+import { guardFor, guardSales } from "./sale-guards.js";
 
 /** Most cards one request will take. A page of 50 is the normal batch. */
 export const MAX_CARDS = 100;
@@ -63,6 +64,7 @@ export const REASON_TEXT = {
   wrongVariant: "Wrong variant",
   missingVariant: "Doesn't say it's this variant",
   wrongNumber: "Different collector number",
+  otherSet: "Same number in a different set",
   nonUkLocation: "Non-UK seller",
   setMismatch: "Doesn't name the set",
   catalogMismatch: "eBay catalogue says a different product",
@@ -120,6 +122,9 @@ export function normaliseCard(raw = {}, index = 0) {
     // foreign-language copy is evidence about the card, not another card.
     anyLanguage: raw.any_language === true || raw.anyLanguage === true || /^(any|all)(\s+languages?)?$/i.test(strip(pick("language"))),
     game: gameCode(pick("game", "Game", "*C:Game", "category")),
+    // What the file actually said: gameCode() answers "" for One Piece and for
+    // nothing at all, and sale-guards.js has to tell those apart.
+    gameGiven: strip(pick("game", "Game", "*C:Game", "category")),
     // Count sales from sellers outside the UK (a per-batch choice on Add
     // copies): for cards whose UK supply is thin, mostly Japanese. Postage is
     // capped in the total either way, so £31 of shipping cannot inflate one.
@@ -422,6 +427,10 @@ export function planCard(card) {
     game: card.game || "pokemon",
     anyLanguage: !!card.anyLanguage,
     overseas: !!card.overseas,
+    guard: guardFor({
+      name: baseName, number, set: setUsable ? card.set : "", setCode, language: card.language, anyLanguage: card.anyLanguage,
+      game: card.game, gameGiven: card.gameGiven, promo, text: `${card.name} ${card.variant} ${card.title}`
+    }),
     coreName: coreNameOf(baseName),
     jpPromo
   };
@@ -535,6 +544,7 @@ export function prefilterComps(plan, comps) {
   const hardened = softKeys.filter((k) => (comps || []).filter((c) => compVariants(c.title || "").includes(k)).length >= 2);
   const ours = plan.promo ? promoNumberPattern(plan.number) : null;
   const anyCode = plan.promo ? anyPromoOfPrefix(plan.number) : null;
+  const guarded = guardSales(plan, comps);
   for (const c of comps || []) {
     const t = c.title || "";
     // Your rule for this card (lib/price-rules.js): a sale you've said isn't
@@ -554,6 +564,13 @@ export function prefilterComps(plan, comps) {
     // down — core keeps the stamped sales and drops the ordinary ones instead.
     if (!plan.settings?.subjectStamp?.stamped && CompFinderPricing.isStampedTitle(t)) {
       excluded.push({ ...c, exclusionReason: "stampedCopy" });
+      continue;
+    }
+    // A slab core reads as raw ("ACE Gem Mint 10"), or our number printed over
+    // another set's total (4/130 for a Base Set 4): sale-guards.js.
+    const g = guarded.get(c);
+    if (g) {
+      excluded.push({ ...c, ...g });
       continue;
     }
     if (ours) {
