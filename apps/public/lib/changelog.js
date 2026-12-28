@@ -25,6 +25,22 @@
  */
 export const CHANGELOG = [
   {
+    date: "2026-12-29",
+    changes: [
+      "Base Set Charizard was priced partly off Base Set 2 Charizards, because both are number 4. Half the sales behind it were the other card. We now read the number after the slash, 4/102 or 4/130, on every card that prints one.",
+      "Graded cards listed as \"ACE Gem Mint 10\" were being counted as ordinary raw copies, which pushed some prices up. They're now left out like any other slab.",
+      "\"16 sales in 90 days\" was wrong for cards that sell fast. We only see the newest sales, so the page now says which day they start from.",
+      "The grading list could put a card first on the strength of three sales. A grade now needs five to be on it.",
+      "Card pages now list every sale we left out. Ones for a different card number were missing.",
+      "New: The receipts, a page that adds up what we count, what we leave out and why, with a link to check any of it.",
+      "New: Higher or Lower. Two cards, which one sells for more? Five pairs a day, the same for everyone.",
+      "New: Flowing Fists has a page before it's out, with the dates and what we know so far.",
+      "Your collection now says what moved since you last looked.",
+      "Sharing a card sends a link as well as the picture.",
+      "On a phone, the search box is now at the top of every page."
+    ]
+  },
+  {
     date: "2026-12-28",
     changes: [
       "Set pages now list a set's most expensive cards, up to 20, in order of what they sell for on eBay UK. 151 starts with Charizard ex, as it should. 45 sets have a page for the first time, Base Set included.",

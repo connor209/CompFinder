@@ -1683,6 +1683,20 @@ Sylveon ex 156 read £125.55, between about £25 and about £225.
   `audit-big.mjs` has its own copy of the pipeline and only sees the title step.
 - The app still pools these.
 
+## Other cards and slabs that got into a price (Last Comp, 2026-12-28)
+
+Both public only, both in `priceCard()`, both measured on 553 cards with none
+losing a price. Core has the same two gaps and the app still has them.
+
+- **Base Set 2's Charizard (4/130) was half of Base Set's price.** The catalogue
+  holds "4", never "4/102". `lib/set-totals.js` has each set's total and drops a
+  sale printing our number over another. Only for plain numbers, and never when
+  no sale prints our total. A new set can wait: without a line it prices as before.
+- **"ACE Gem Mint 10" counted as raw**, on 60 cards. `lib/slabs.js` is what core's
+  rule misses. ACE SPEC, "good for ace grading" and Ace Trainer are pinned as raw.
+- **"In 90 days" is only said when it is.** `salesSince()` gives the day a capped
+  search really starts, and the page, picture and shared words use it.
+
 ## Every card of one Pokémon (2026-12-27)
 
 `/pokemon/<name>` is every card we price for one Pokémon, English and Japanese

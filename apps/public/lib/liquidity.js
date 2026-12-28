@@ -53,6 +53,18 @@ function visibleDaysFrom(comps, now = Date.now()) {
 }
 
 /**
+ * The day the sales really start, when that is later than the window asked
+ * for. A search brings back only the newest page, so "16 sales in 90 days" on
+ * a card selling fifty a week was four days of sales. Null when the whole
+ * window is there.
+ */
+export function salesSince(response, comps, windowDays, now = Date.now()) {
+  if (!saturatedFrom(response, comps)) return null;
+  const days = visibleDaysFrom(comps, now);
+  return days == null || days > windowDays - 2 ? null : new Date(now - days * 86400000).toISOString();
+}
+
+/**
  * The page's liquidity read, in one place.
  *
  * Same reasoning as priceCard() in lib/price.js: a harness that computes this

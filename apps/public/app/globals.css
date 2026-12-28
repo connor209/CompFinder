@@ -73,7 +73,7 @@ button.link { border:0; background:none; padding:0; font-size:inherit; cursor:po
 .wordmark i, .sp-mark i { font-style:normal; margin-left:.14em; padding:.13em .3em .17em; background:var(--ink); color:#fff; }
 .topbar { border-bottom:1px solid var(--rule); }
 .topbar-in { display:flex; flex-wrap:wrap; align-items:center; gap:14px 34px; padding-top:14px; padding-bottom:14px; }
-.topsearch { display:none; flex:1; min-width:0; }
+.topsearch { flex:1; min-width:0; }
 .topbar[data-home] { border:0; }
 .topbar[data-home] .topsearch { display:block; flex:1 0 100%; }
 .sitenav { position:fixed; left:0; right:0; bottom:0; z-index:40; background:var(--bg); border-top:1px solid var(--rule); padding-bottom:env(safe-area-inset-bottom); }
@@ -135,6 +135,7 @@ button.link { border:0; background:none; padding:0; font-size:inherit; cursor:po
 .tries { margin:10px 0 0; color:var(--soft); font-size:15px; }
 
 /* --- front page --- */
+.lead + .chart-head { margin-top:34px; }
 .chart-head { display:grid; grid-template-columns:minmax(0,1fr); gap:16px; margin-bottom:22px; }
 .lead { margin:9px 0 0; font-size:17px; }
 .cardchart { --cw:54px; position:relative; height:520px; margin:0 calc(var(--pad) * -1); border-bottom:2px solid var(--ink); }
@@ -521,6 +522,9 @@ button.pl-card:hover .art { transform:rotate(0) scale(1.02); }
   .pfill { width:100%; opacity:.4; }
 }
 
+/* Beside the name there is only room for the words. The keyboard has its own search key. */
+@media (max-width:599px) { .topbar:not([data-home]) .searchfield .go { display:none; } }
+
 @media (max-width:420px) {
   /* These two are drawn 720 wide and shrunk, so the words start bigger. */
   .lc-axis { font-size:23px; }
@@ -546,7 +550,6 @@ button.pl-card:hover .art { transform:rotate(0) scale(1.02); }
   .screen { padding-top:32px; padding-bottom:72px; }
   .phead { padding-top:36px; }
   .topbar-in { flex-wrap:nowrap; min-height:70px; padding-top:12px; padding-bottom:12px; }
-  .topsearch { display:block; }
   .sitenav { position:static; flex:none; border:0; padding:0; }
   .sitenav-in { max-width:none; gap:24px; }
   .sitenav a { padding:6px 0 4px; font-size:16px; color:var(--ink); border-bottom:3px solid transparent; }

@@ -3,7 +3,7 @@ import { cachedAllSets } from "../sets/cached-sets";
 import { MarketTabs } from "../market/parts";
 import { Note, PageHead } from "../Brand";
 import { CardArt } from "../ui";
-import { EXAMPLE_FEE, MIN_SALES, gradingBoard } from "@/lib/grading";
+import { BOARD_SALES, EXAMPLE_FEE, gradingBoard } from "@/lib/grading";
 import { feeWords } from "@/lib/verdict";
 import { cardPath, longDate, money } from "@/lib/market/format";
 
@@ -58,7 +58,7 @@ export default async function GradingPage() {
             </p>
             <section className="panel board">
               {b.rows.map((r, i) => (
-                <Link className="mover" href={cardPath(r.q)} key={r.id}>
+                <Link className="mover" prefetch={false} href={cardPath(r.q)} key={r.id}>
                   <span className="rank">{i + 1}</span>
                   <CardArt src={r.image} alt={r.name} className="xs" />
                   <span className="who">
@@ -77,7 +77,7 @@ export default async function GradingPage() {
             <p className="micro basis">
               From eBay sales over 90 days for the {b.compared} cards we follow that have enough raw and graded sales to
               compare. {b.behind > 0 && <>{b.behind} of them came out behind even at the top grade we could price, so they aren&rsquo;t here. </>}
-              It takes {MIN_SALES} sales to put a figure on a grade. Each one is after eBay&rsquo;s {feeWords()} and £{EXAMPLE_FEE.pence / 100} for
+              A grade needs {BOARD_SALES} sales to be on this list. Each one is after eBay&rsquo;s {feeWords()} and £{EXAMPLE_FEE.pence / 100} for
               grading, which is {EXAMPLE_FEE.who}&rsquo;s {EXAMPLE_FEE.service} price on {longDate(EXAMPLE_FEE.asOf)} and only an example: other companies charge their own.
               Postage isn&rsquo;t taken off. Tap a card to put in your own costs. Past prices, not advice.
             </p>

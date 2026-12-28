@@ -196,6 +196,7 @@ function Answer({ query, card, d, set = null, siblings = [], pokemon = [], pendi
     used: d.used,
     uk: d.ukLeads,
     windowDays: days,
+    since: d.since,
     lastSale: d.sales && d.sales[0]
       ? { pence: d.sales[0].pence, endedAt: d.sales[0].endedAt }
       : null
@@ -309,8 +310,8 @@ function Answer({ query, card, d, set = null, siblings = [], pokemon = [], pendi
                 <b className="block">{gbp(d.marketPence)}</b>
               </div>
               <div className="price-r">
-                {move && Math.abs(move.pct) >= 0.01 && <p>Last 30 days: {money(move.is)}, <Pct value={move.pct} /> on {money(move.was)} before</p>}
-                <p><b>{d.used}</b> {d.ukLeads && "UK "}sale{d.used === 1 ? "" : "s"} counted{d.excludedCount > 0 && <>, <b>{d.excludedCount}</b> left out</>}</p>
+                {move && Math.abs(move.pct) >= 0.01 && <p>Middle sale, last 30 days: {money(move.is)}, <Pct value={move.pct} /> on {money(move.was)} before</p>}
+                <p><b>{d.used}</b> {d.ukLeads && "UK "}sale{d.used === 1 ? "" : "s"} counted{d.excludedCount > 0 && <>, <b>{d.excludedCount}</b> left out</>}{d.since && <>, all since {longDate(String(d.since).slice(0, 10))}</>}</p>
                 {paid && <p>Most people paid <b>{money(paid.lo)} to {money(paid.hi)}</b></p>}
                 {lookedUp && <p>Sales looked up {longDate(String(lookedUp).slice(0, 10))}</p>}
                 {d.ukLeads && d.wideUsed > d.used && d.widePence != null && (

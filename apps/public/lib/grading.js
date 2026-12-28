@@ -199,6 +199,7 @@ export function costWords({ feePence = null, postPence = null }) {
 /** Fewer cards than this isn't a list worth a page: it says so, and stays out of the index. */
 export const MIN_BOARD = 12;
 export const BOARD_SIZE = 50;
+export const BOARD_SALES = 5;
 
 /** One card for the list, at the example fee and with no postage. Null when no grade comes out ahead. */
 export function boardRow({ raw, tiers }) {
@@ -206,8 +207,12 @@ export function boardRow({ raw, tiers }) {
   if (!first) return null;
   const a = gradingAnswer({ raw, tiers, company: first.company, feePence: EXAMPLE_FEE.pence });
   if (!a.rows.length) return null;
-  const top = a.rows[0];
-  return { rawPence: raw.pence, rawCount: raw.count, top, next: a.rows[1] || null, ahead: top.diff > 0 };
+  // First place on a list is a bigger claim than a line on a card page, and
+  // three sales once put a £38,627 slab at the top.
+  const strong = a.rows.filter((r) => r.count >= BOARD_SALES);
+  if (!strong.length) return null;
+  const top = strong[0];
+  return { rawPence: raw.pence, rawCount: raw.count, top, next: strong[1] || null, ahead: top.diff > 0 };
 }
 
 /** The list as the page draws it. Takes whatever the hourly read handed back, including nothing. */

@@ -36,7 +36,7 @@ export function fit(text, max) {
  * `now` is a parameter rather than a call to Date.now() so the tests can pin
  * it — the same reason the audit scripts take a timestamp.
  */
-export function shareFields({ card, marketPence, used = 0, windowDays = 90, lastSale = null, grade = null, uk = false, now = new Date() } = {}) {
+export function shareFields({ card, marketPence, used = 0, windowDays = 90, since = null, lastSale = null, grade = null, uk = false, now = new Date() } = {}) {
   // Not a default parameter: a default only fires on undefined, and the caller
   // that hands this a null card is exactly the one that has nothing to draw.
   const c = card || {};
@@ -64,7 +64,7 @@ export function shareFields({ card, marketPence, used = 0, windowDays = 90, last
     // actually sold for, which is a narrower and more defensible claim.
     figureLabel: gradeLabel ? `${gradeLabel} sells for` : "Sells for",
     basis: used
-      ? `${used} ${uk === true ? "UK" : "sold"} ${askedGrade ? (used === 1 ? "slab" : "slabs") : `${uk === true ? "sale" : "listing"}${used === 1 ? "" : "s"}`} · last ${windowDays} days`
+      ? `${used} ${uk === true ? "UK" : "sold"} ${askedGrade ? (used === 1 ? "slab" : "slabs") : `${uk === true ? "sale" : "listing"}${used === 1 ? "" : "s"}`} · ${since && shortDate(since) ? `since ${shortDate(since)}` : `last ${windowDays} days`}`
       : `No sales in the last ${windowDays} days`,
     lastSale: lastSale && lastSale.pence != null
       ? `Last one ${gbp(lastSale.pence)}${lastSale.endedAt ? ` on ${shortDate(lastSale.endedAt)}` : ""}`

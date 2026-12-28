@@ -24,13 +24,13 @@ export function shareLink({ site, query, q, days }) {
   return site + cardHref(facts(proper) === facts(query) ? proper : query, days);
 }
 
-export function shareWords({ query, card, marketPence, used = 0, windowDays = 90, looked = null, now = new Date() }) {
+export function shareWords({ query, card, marketPence, used = 0, windowDays = 90, since = null, looked = null, now = new Date() }) {
   const f = CompFinderPricing.subjectFactsFrom(query);
   const grade = gradeAskFrom(query);
   const copy = [f.subjectReverse && "reverse holo", f.subjectStamp && f.subjectStamp.kind, grade && (grade === "graded" ? "graded slab" : `${grade} slab`)].filter(Boolean).join(", ");
   const name = [card.name, card.number].filter(Boolean).join(" ") + (copy ? ` (${copy})` : "");
   if (marketPence == null || !used) return `${name} on Last Comp`;
-  return `${name} usually sells for ${gbp(marketPence)}. From ${used} eBay UK sale${used === 1 ? "" : "s"} in ${windowDays} days, looked up ${shortDate(looked || now) || shortDate(now)}.`;
+  return `${name} usually sells for ${gbp(marketPence)}. From ${used} eBay UK sale${used === 1 ? "" : "s"} ${since ? `since ${shortDate(since)}` : `in ${windowDays} days`}, looked up ${shortDate(looked || now) || shortDate(now)}.`;
 }
 
 /**
