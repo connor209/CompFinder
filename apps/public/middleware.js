@@ -9,14 +9,17 @@
  */
 import { NextResponse } from "next/server";
 import { canonicalRedirect } from "./lib/canonical-host.js";
+import { countable, countPage } from "./lib/page-counts.js";
 
-export function middleware(request) {
+export function middleware(request, event) {
   const target = canonicalRedirect(
     request.headers.get("host"),
     request.nextUrl.pathname,
     request.nextUrl.search
   );
   if (target) return NextResponse.redirect(target, 308);
+  // After the page has gone, so nobody waits for it. Previews and our own runs aren't visitors.
+  if (countable(request)) event.waitUntil(countPage(request.nextUrl.pathname));
   return NextResponse.next();
 }
 

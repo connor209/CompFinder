@@ -133,6 +133,8 @@ button.link { border:0; background:none; padding:0; font-size:inherit; cursor:po
 .sugs .mt { margin-left:auto; font-size:14.5px; font-weight:500; color:var(--soft); text-align:right; }
 .sugs-h { display:flex; justify-content:space-between; margin:0; padding:10px 14px 8px; color:var(--soft); font-size:14.5px; }
 .tries { margin:10px 0 0; color:var(--soft); font-size:15px; }
+/* A thumb needs more than a line of small print. */
+@media (max-width:700px) { .tries { font-size:16px; line-height:1.5; } .tries .link { padding:9px 0; } }
 
 /* --- front page --- */
 .lead + .chart-head { margin-top:34px; }
@@ -188,6 +190,8 @@ a.ln:hover > :first-child, a.ln:hover .title { text-decoration:underline; }
 .caveat[data-tone="info"] { color:var(--soft); font-weight:500; }
 .basis { margin-top:36px; max-width:80ch; }
 .empty { margin-top:30px; }
+.steps { margin:16px 0 0; padding-left:22px; max-width:56ch; line-height:1.5; }
+.steps li + li { margin-top:8px; }
 
 /* --- card pictures --- */
 .art { position:relative; display:block; aspect-ratio:63/88; overflow:hidden; border-radius:4.6%/3.3%; background:var(--band); }
@@ -231,7 +235,7 @@ a.ln:hover > :first-child, a.ln:hover .title { text-decoration:underline; }
 .price-l { margin:0; font-size:17px; font-weight:600; }
 .price-r p + p { margin-top:2px; }
 .cd-buy .btn { flex:1 1 140px; }
-.cd-buy .keep { margin-top:0; }
+.cd-buy .keep { margin-top:22px; }
 .cd-side > section + section, .cd-rest > * + * { margin-top:38px; }
 .saleschart { margin-top:24px; min-width:0; }
 .saleschart svg { display:block; width:100%; touch-action:pan-y; overflow:visible; }

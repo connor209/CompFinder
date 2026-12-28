@@ -27,6 +27,9 @@ export const CHANGELOG = [
   {
     date: "2026-12-29",
     changes: [
+      "Set what you'd pay for a card on your wishlist, and the front page now tells you when it sells for that on eBay UK. It used to count a European average as reaching your price, which it isn't.",
+      "Some cards said we were highly sure of a price and to treat it as a ballpark, both at once. If the sales are a long way apart, it now says medium.",
+      "We now count how many times each kind of page is opened. It's one number a day with nothing about you in it, and the privacy page says exactly what's kept.",
       "Base Set Charizard was priced partly off Base Set 2 Charizards, because both are number 4. Half the sales behind it were the other card. We now read the number after the slash, 4/102 or 4/130, on every card that prints one.",
       "Graded cards listed as \"ACE Gem Mint 10\" were being counted as ordinary raw copies, which pushed some prices up. They're now left out like any other slab.",
       "\"16 sales in 90 days\" was wrong for cards that sell fast. We only see the newest sales, so the page now says which day they start from.",

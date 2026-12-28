@@ -1,7 +1,7 @@
 import { notFound } from "next/navigation";
 import { setView } from "./view";
 import { Upcoming } from "./Upcoming";
-import { upcomingMeta } from "@/lib/upcoming";
+import { upcomingMeta, upcomingPicture } from "@/lib/upcoming";
 import { Crumb, CardArt } from "../../ui";
 import { ebaySearchUrl } from "@compfinder/core/marketplace.js";
 import { relFor } from "@compfinder/core/epn.js";
@@ -34,8 +34,8 @@ export async function generateMetadata({ params }) {
   const set = await setView(slug);
   if (!set) return { title: "Set not found" };
   if (set.upcoming) {
-    const m = upcomingMeta(set);
-    return { ...m, alternates: { canonical: `/set/${slug}` }, openGraph: { ...m, type: "website" }, twitter: { card: "summary", ...m } };
+    const m = upcomingMeta(set), images = [{ url: `/set/${slug}/share.png`, width: 1200, height: 630, alt: `${set.name}, ${upcomingPicture(set).line}` }];
+    return { ...m, alternates: { canonical: `/set/${slug}` }, openGraph: { ...m, type: "website", images }, twitter: { card: "summary_large_image", ...m, images: [images[0].url] } };
   }
   const top = set.cards.find((c) => c.pence != null);
   const title = set.ranked ? `Most expensive ${set.name} cards: top ${set.cards.length}` : `${set.name} card values`;

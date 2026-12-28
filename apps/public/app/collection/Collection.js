@@ -154,7 +154,8 @@ export default function Collection() {
       </div>
       {note && <p className="notice" role="status">{note}</p>}
       {state === "error" && <p className="caveat" style={{ marginTop: 10 }}>Some prices couldn&rsquo;t be read just now, so the totals may be short. Reload to try again.</p>}
-      {list && !holdings.length && <div className="empty"><Note>Nothing here yet. Add a card above, press I own this on any card, or load a CSV from another app. It needs a Name column, and Number and Set make the match certain.</Note></div>}
+      {list && !holdings.length && <div className="empty"><Note>Nothing here yet. Add a card above, press I own this on any card, or load a CSV from another app. It needs a Name column, and Number and Set make the match certain.</Note>
+        <ol className="steps"><li>Add your cards, and what you paid if you remember.</li><li>See what they come to, and what you&rsquo;d keep after eBay&rsquo;s fees.</li><li>Come back another day and it shows which ones moved.</li></ol></div>}
 
       {rows.length > 1 && <div className="boardhead" style={{ margin: "38px 0 8px" }}><h2>{t.cards} {t.cards === 1 ? "card" : "cards"}</h2><span className="seg">{[["value", "Value"], ["move", "Rising"], ["added", "Newest"]].map(([k, l]) => <button key={k} type="button" aria-pressed={sort === k} onClick={() => setSort(k)}>{l}</button>)}</span></div>}
       {rows.length > 0 && <div className="board wide">

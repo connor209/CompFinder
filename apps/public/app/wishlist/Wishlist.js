@@ -5,6 +5,7 @@ import { relFor } from "@compfinder/core/epn.js";
 import { ebaySearchUrl } from "@compfinder/core/marketplace.js";
 import { cardCustomId } from "@/lib/epn-tag";
 import { readWatch, writeWatch } from "@/lib/collection";
+import { hitsOf, isHit, marks, readTold, writeTold } from "@/lib/hits";
 import { useLive } from "@/lib/use-live";
 import { cardPath, money, pctText, tone } from "@/lib/market/format";
 import AddCard from "../AddCard";
@@ -18,7 +19,9 @@ export default function Wishlist() {
   const { live, state } = useLive((list || []).map((w) => w.id));
   const save = (next) => { setList(next); writeWatch(next); };
   const priceOf = (w) => live.get(w.id)?.soldPence ?? live.get(w.id)?.guidePence ?? null;
-  const hit = (w) => w.targetPence && priceOf(w) != null && priceOf(w) <= w.targetPence;
+  const hit = (w) => isHit(w, live.get(w.id));
+  // Seen here, so the front page needn't say it again.
+  useEffect(() => { if (list && live.size) writeTold([...readTold(), ...marks(hitsOf(list, live))]); }, [list, live]);
   const rows = [...(list || [])].sort((a, b) => sort === "added" ? 0
     : sort === "price" ? (priceOf(b) ?? -1) - (priceOf(a) ?? -1)
     : (live.get(b.id)?.month ?? -9) - (live.get(a.id)?.month ?? -9));
@@ -31,7 +34,8 @@ export default function Wishlist() {
       <AddCard onPick={(c) => save([c, ...list.filter((w) => w.id !== c.id)])} label="Add a card you want" />
       {hits > 0 && <p className="notice">{hits === 1 ? "One card is" : `${hits} cards are`} at or under your price.</p>}
       {state === "error" && <p className="caveat" style={{ marginTop: 10 }}>Some prices couldn&rsquo;t be read just now. Reload to try again.</p>}
-      {list && !list.length && <div className="empty"><Note>Nothing here yet. Search above, or press Add to wishlist on any card.</Note></div>}
+      {list && !list.length && <div className="empty"><Note>Nothing here yet. Search above, or press Add to wishlist on any card.</Note>
+        <ol className="steps"><li>Add a card you want, like <Link className="link" href={cardPath("Umbreon VMAX 215 Evolving Skies")}>Umbreon VMAX 215</Link>.</li><li>Type what you&rsquo;d pay for it.</li><li>When it sells for that on eBay UK, the front page tells you next time you visit.</li></ol></div>}
       {rows.length > 1 && (
         <div className="boardhead" style={{ margin: "38px 0 8px" }}>
           <h2>{rows.length} cards</h2>
@@ -62,7 +66,7 @@ export default function Wishlist() {
           );
         })}
       </div>}
-      {rows.length > 0 && <p className="micro basis">&ldquo;UK&rdquo; is what it sells for on eBay UK, from a search in the last five weeks. &ldquo;Guide price&rdquo; is Cardmarket&rsquo;s European average, all conditions together. Open a card for its latest UK price.</p>}
+      {rows.length > 0 && <p className="micro basis">&ldquo;UK&rdquo; is what it sells for on eBay UK, from a search in the last five weeks. &ldquo;Guide price&rdquo; is Cardmarket&rsquo;s European average, all conditions together. Only a UK price counts as reaching yours. Open a card for its latest one.</p>}
     </div></div>
     </main>
   );

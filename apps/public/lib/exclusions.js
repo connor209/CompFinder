@@ -30,6 +30,7 @@ export const EXCLUSION_LABELS = {
   catalogMismatch: "Different product",
   catalogSignal: "Different product",
   promoVariant: "A promo printing, not this one",
+  preorder: "Sold before the set was out",
   reprint: "An anniversary reprint, not this card",
   likelyReprint: "Priced like the anniversary reprint",
   plainPrinting: "Ordinary copies (you asked about a stamped one)",
@@ -44,7 +45,7 @@ const SHORT = {
   nameMismatch: "Other card", variantMismatch: "Other printing", graded: "Slab", rawCopy: "Raw copy", otherGrade: "Other grade",
   multiCardLot: "Bundle", bundle: "Bundle", pickYourOwn: "Pick-list", notACard: "Not a card", proxy: "Fake", nonUkLocation: "Overseas",
   foreignPrint: "Not English", setMismatch: "Other set", catalogMismatch: "Other item", catalogSignal: "Other item",
-  promoVariant: "Promo", reprint: "Reprint", likelyReprint: "Likely reprint", plainPrinting: "Unstamped", priceOutlier: "Far too dear", priceOutlierLow: "Far too cheap",
+  promoVariant: "Promo", preorder: "Pre-order", reprint: "Reprint", likelyReprint: "Likely reprint", plainPrinting: "Unstamped", priceOutlier: "Far too dear", priceOutlierLow: "Far too cheap",
   highPostage: "Odd postage", damaged: "Damaged"
 };
 export const shortLabel = (reason) => SHORT[reason] || "Left out";

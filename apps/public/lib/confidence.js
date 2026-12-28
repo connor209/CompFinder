@@ -15,6 +15,8 @@ import { shortDate } from "./share-card.js";
  * confident-sounding sentence that stops being true on the next card.
  */
 const LEVELS = { High: "high", Medium: "medium", Low: "low" };
+/** The highest counted sale this many times the cheapest isn't agreement. */
+const WIDE = 3;
 const SEGMENTS = { High: 3, Medium: 2, Low: 1 };
 
 
@@ -23,15 +25,18 @@ const DAMAGE = /\b(damag|crease|bent|creased|water|torn|tear|played|poor|scratch
 
 export function assessConfidence({ rec, comps = [], windowDays = 90, since = null }) {
   const over = since ? `since ${shortDate(since)}` : `in ${windowDays} days`;
-  const tier = (rec && rec.confidence) || "Low";
-  const level = LEVELS[tier] || "low";
-  const filled = SEGMENTS[tier] || 1;
-
+  const engine = (rec && rec.confidence) || "Low";
   const used = (rec && rec.included) || [];
   const prices = used
     .map((c) => c.totalPence ?? c.itemPricePence)
     .filter((p) => typeof p === "number" && p > 0)
     .sort((a, b) => a - b);
+  // Plenty of sales a long way apart is not "High". The page said High and
+  // "treat it as a ballpark" in one breath.
+  const apart = prices.length > 1 && prices[prices.length - 1] / prices[0] >= WIDE;
+  const tier = engine === "High" && apart ? "Medium" : engine;
+  const level = LEVELS[tier] || "low";
+  const filled = SEGMENTS[tier] || 1;
 
   if (!prices.length) {
     return { tier, level, filled, prose: `No sales in the last ${windowDays} days matched this card.` };
@@ -40,7 +45,6 @@ export function assessConfidence({ rec, comps = [], windowDays = 90, since = nul
   const lo = prices[0];
   const hi = prices[prices.length - 1];
   const n = prices.length;
-  const spread = lo > 0 ? hi / lo : 1;
 
   const sentences = [];
   sentences.push(
@@ -69,11 +73,13 @@ export function assessConfidence({ rec, comps = [], windowDays = 90, since = nul
   const price = rec && rec.rawPence;
   if (price != null) {
     sentences.push(
-      tier === "High" && spread < 3
+      tier === "High"
         ? `They agree closely, so ${gbp(price)} is a fair read.`
         : `Treat ${gbp(price)} as a ballpark, not a fixed price.`
     );
   }
+
+  if (n > 1 && price != null) sentences.push("Newer sales count for more than older ones.");
 
   return { tier, level, filled, prose: sentences.join(" ") };
 }

@@ -509,6 +509,9 @@ stream` (the relay, only while streaming).
   keeps, shows no price before release even when cards have sold early, and hands
   over to the ordinary set page by itself.
 
+- `scripts/check-hits.mjs` — wishlist cards reaching your price: UK sold prices
+  only, said once, and that "High" is never said beside "a ballpark".
+
 - `scripts/check-play.mjs` — Higher or Lower (`/play`): which cards may be an
   answer, that a pair is 1.25 to 3 times apart and no card comes up twice, that a
   game that has started never changes, the run of days, and greps that it can't
@@ -1839,6 +1842,21 @@ next two days, prices included, off `lib/play-pick.js`. Prices are looked up aga
 all day, so a page that picked for itself would change the answers mid-game. **A
 day that has started is never written again**; days ahead are picked afresh each
 morning. The page's prices are that day's, and say when they were looked up.
+
+## Pages are counted, visitors aren't (Last Comp, 2026-12-28)
+
+`lib/page-counts.js`, called from `middleware.js` after the page has gone; migration
+065. One number a day per KIND of page, and per Studio post. Never which card, no
+address, no device, nothing on the visitor's device: the privacy page says so word
+for word, so a new field means changing that page first. Only whole pages opened
+from outside or reloaded, by browsers that don't call themselves robots, so it is a
+low estimate. The morning message shows yesterday's.
+
+**Wishlist hits** (`lib/hits.js`, `app/WishHits.js`): the front page says once when a
+card reaches what you'd pay. UK sold prices only, never the guide.
+
+**Pre-orders** (`preorders()` in `lib/upcoming.js`): a set listed there never counts
+a sale from before its prerelease day, as `preorder`.
 
 ## Visitors get the lookups first (Last Comp, 2026-12-28)
 

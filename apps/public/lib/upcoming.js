@@ -52,10 +52,23 @@ export function withUpcoming(sets, now) {
   return { sets: listed, soon: all.filter((s) => !has.has(s.slug)) };
 }
 
+/**
+ * Sales made before anybody could have had the card in hand. A pre-order is a
+ * bet on a card, not a price for one, and ninety days of sales would still be
+ * carrying them in May. A sale with no date stays.
+ */
+export function preorders(comps, setName) {
+  const slug = slugify(setName || ""), set = slug && UPCOMING.find((s) => slugify(s.name) === slug);
+  return set ? comps.filter((c) => { const at = Date.parse(c.endedAt || ""); return Number.isFinite(at) && ukDay(at) < set.prerelease; }) : [];
+}
+
 /** 6 February 2027 */
 export const fullDate = (date) => new Date(`${date}T00:00:00Z`).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" });
 /** Saturday 6 February. The heading above it has the year. */
 export const rowDate = (date) => new Date(`${date}T00:00:00Z`).toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long", timeZone: "UTC" }).replace(",", "");
+
+/** What its link unfurls as. No price on it, and the date is its own. */
+export const upcomingPicture = (s) => ({ title: s.name, line: s.out ? `Out since ${fullDate(s.released)}` : `Out in the UK on ${fullDate(s.released)}`, features: s.features.slice(0, 4), foot: s.out ? "Card prices as soon as enough have sold" : "Card prices start once they really sell" });
 
 export function upcomingMeta(s) {
   const lead = s.features.slice(0, 2).join(" and ");

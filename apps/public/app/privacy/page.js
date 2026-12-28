@@ -20,7 +20,7 @@ import { PageHead } from "../Brand";
 export const metadata = {
   title: "Privacy & affiliate disclosure",
   description:
-    "What Last Comp stores, what it doesn't, and how the eBay affiliate links work. No accounts, no analytics, no ad tracking.",
+    "What Last Comp stores, what it doesn't, and how the eBay affiliate links work. No accounts, no analytics scripts, no ad tracking.",
   alternates: { canonical: "/privacy" }
 };
 
@@ -33,7 +33,7 @@ export default function PrivacyPage() {
       <div className="sheet narrow"><div className="screen prose">
 
         <p className="body">
-          The short version: there are no accounts here, nothing you type is tied to you, and there is no analytics
+          The short version: there are no accounts here, nothing you type is tied to you, and there are no analytics scripts
           or advertising. Some links to eBay earn us a commission, and that never changes the prices shown or which
           listing appears first.
         </p>
@@ -56,6 +56,12 @@ export default function PrivacyPage() {
             and comes back faster. What&rsquo;s stored is the search text and the sold listings that came back — not
             who searched it. The cache is shared by everyone and kept for up to 180 days.
           </li>
+          <li>
+            <b>How many times each kind of page is opened.</b> When a page is asked for, our server adds one
+            to that day&rsquo;s number for its kind, such as card pages or set pages, and for a page behind one of our
+            posts, to that post&rsquo;s number. That number is all we keep. It holds nothing about who opened the page,
+            what device they used or which card it was, and it puts nothing on your device.
+          </li>
         </ul>
 
         <h2>What stays on your device</h2>
@@ -67,8 +73,9 @@ export default function PrivacyPage() {
           </li>
           <li>
             <b>Your wishlist and collection.</b> The cards, how many you have, what you paid and what you&rsquo;d pay
-            are kept in your own browser. To show prices, those pages ask us for a list of cards by number. They never
-            send quantities, costs or your target prices, and we don&rsquo;t record who asked. Clearing your browser
+            are kept in your own browser. To show prices, those pages ask us for a list of cards by number, and so does the front page for cards you&rsquo;ve set a price on. They never
+            send quantities, costs or your target prices, and we don&rsquo;t record who asked. Which cards we&rsquo;ve told
+            you have reached your price is kept in your browser too. Clearing your browser
             data removes both lists, so save a copy from the collection page if you want one.
           </li>
           <li>
@@ -94,7 +101,7 @@ export default function PrivacyPage() {
         <h2>What we don&rsquo;t collect</h2>
         <ul className="body">
           <li>No accounts, names, email addresses or payment details. There is nothing to sign up for.</li>
-          <li>No analytics or measurement scripts. We don&rsquo;t know how many pages you viewed or where you came from.</li>
+          <li>No analytics or measurement scripts. We don&rsquo;t know which pages you viewed, how many, or where you came from.</li>
           <li>
             No advertising, ad cookies or ad networks. If that changes, this page changes first and you will be asked
             for consent before anything is set.
