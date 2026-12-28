@@ -10,7 +10,7 @@ import { BufferTarget, CanvasSource, Mp4OutputFormat, Output, Quality, canEncode
 import { OG } from "../palette.js";
 import { INK, MARK_CARD, POUND, POUND_AT } from "../mark.js";
 import { LEAN, basisLine, exact, factsOf, formatOf, linkFor, numbered, pictureName, pounds, priceText, totalOf, underLine } from "./post.js";
-import { VIDEO, endLine, sceneAt, videoPlan } from "./video-plan.js";
+import { PLACE, VIDEO, endLine, sceneAt, videoPlan } from "./video-plan.js";
 import { longDate } from "../market/format.js";
 import { qrPath } from "../qr.js";
 
@@ -19,7 +19,7 @@ const quality = () => new Quality({ bitrate: 7_000_000 });
 export const NO_VIDEO = "This browser can't make videos. Use an up to date Chrome, Edge or Safari.";
 export const canMakeVideo = async () => typeof VideoEncoder !== "undefined" && canEncodeVideo("avc", { width: W, height: H, quality: quality() });
 
-// Apps cover the top, the bottom and some of the right with their own buttons.
+// Where the scenes are laid out. PLACE then moves all of it clear of what the apps crop and cover.
 const L = 70, R = W - 70, TOP = 210, FLOOR = 1545;
 const clamp = (v) => Math.min(1, Math.max(0, v));
 const out = (v) => 1 - (1 - clamp(v)) ** 3;
@@ -128,7 +128,7 @@ export async function stageFor(post, canvas, { signal } = {}) {
   const RULE = 495;
   const small = `${basisLine(post)}.`;
   const clear = () => { ctx.globalAlpha = 1; ctx.fillStyle = C.ground; ctx.fillRect(0, 0, W, H); };
-  const basisAt = (y) => write(small, W / 2, y, fitted(small, 29, R - L, 600, 0), { colour: C.soft, align: "center" });
+  const basisAt = (y) => write(small, W / 2, y, fitted(small, 34, R - L, 600, 0), { colour: C.soft, align: "center" });
   const top = (left = 1) => {
     lockup(L, TOP + 44, 48);
     write(longDate(post.asOf), R, TOP + 43, 30, { align: "right" });
@@ -239,13 +239,13 @@ export async function stageFor(post, canvas, { signal } = {}) {
       ctx.save(); ctx.translate((W - side) / 2, y); ctx.scale(k, k); ctx.fillStyle = OG.ink; ctx.fill(dots); ctx.restore();
     }
     const dated = `${basisLine(post)}, ${longDate(post.asOf)}.`;
-    write(dated, W / 2, FLOOR, fitted(dated, 29, R - L, 600, 0), { colour: C.soft, align: "center" });
+    write(dated, W / 2, FLOOR, fitted(dated, 34, R - L, 600, 0), { colour: C.soft, align: "center" });
   };
 
   const scenes = { intro, item, guess: item, spotlight, versus, end };
   return {
     plan, blanks: art.filter((a) => !a).length,
-    frame(t) { const s = sceneAt(plan, t); clear(); scenes[s.kind](s, t - s.at); },
+    frame(t) { const s = sceneAt(plan, t); clear(); ctx.save(); ctx.transform(PLACE.scale, 0, 0, PLACE.scale, PLACE.x, PLACE.y); scenes[s.kind](s, t - s.at); ctx.restore(); },
     close() { for (const a of art) a?.close?.(); }
   };
 }

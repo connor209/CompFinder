@@ -37,8 +37,8 @@ body{width:var(--w);height:var(--h)}
 .light{--paper:#FFFFFF;--ink:#14161A;--muted:#5C626C;--soft:#F1F2F4;--hair:#E3E5E8;--bar:#D3D6DB;--up:#0B7A43;--down:#C22B1F}
 .dark{--paper:#14161A;--ink:#FFFFFF;--muted:#A3A9B2;--soft:#23262C;--hair:#33373E;--bar:#3E434B;--up:#3CCB7F;--down:#FF6B61}
 .post{padding:52px 48px 44px}.tall{padding:270px 80px 270px}
-/* TikTok, Reels and Shorts put their buttons down the right and their words along the bottom. */
-.reel{padding:200px 140px 400px 80px}
+/* TikTok, Reels and Shorts put their buttons down the right and their words along the bottom, and Instagram's feed crops a Reel to 4:5, which takes 285 off the top. */
+.reel{padding:295px 140px 400px 80px}
 header{display:flex;justify-content:space-between;align-items:center;flex:none}
 header img{height:55px;width:auto;display:block}.tall header img{height:72px}
 .label{font-weight:700;font-size:20px;letter-spacing:.07em;text-transform:uppercase;color:var(--muted)}
@@ -160,7 +160,7 @@ export function videoIntro({ set, asOf }) {
 export function videoCard(c, rank, { hidden = false } = {}) {
   const wait = hidden ? "visibility:hidden;" : "";
   return page(TALL, "dark reel", `<div style="display:flex;justify-content:space-between;align-items:flex-start">
-<p class="big" style="font-size:300px;line-height:.78;margin-left:-12px">${rank}</p>${scan(c, 560)}</div>
+<p class="big" style="font-size:300px;line-height:.78;margin-left:-12px">${rank}</p>${scan(c, 490)}</div>
 <div style="margin-top:auto">${fit("h2", name(c), 84, 2)}<p class="muted" style="font-size:34px;margin-top:14px">${setOf(c)} · ${num(c)}</p>
 ${fit("p", gbp(c.medianPence), 210, 1, "font-weight:900;letter-spacing:-.05em;line-height:1;margin:18px 0 0 -8px;white-space:nowrap;" + wait)}
 <p class="muted" style="font-size:30px;margin-top:10px;${wait}">Median of ${count(c.sales)} eBay UK sales, last 30 days</p></div>`);

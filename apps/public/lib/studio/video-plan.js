@@ -7,6 +7,16 @@
 import { formatOf } from "./post.js";
 
 export const VIDEO = { width: 1080, height: 1920, fps: 30, least: 8, most: 15 };
+/**
+ * What a phone leaves alone. In the feed a Reel is cropped to 4:5, which takes
+ * 285 off the top; the caption lies along the bottom and the buttons run down
+ * the right. Even side to side, because the cards are centred.
+ */
+export const CLEAR = { left: 140, right: 940, top: 295, bottom: 1500 };
+/** The scenes are laid out on 70 to 1010 across, from 205 down, then drawn at this size inside CLEAR. */
+const DRAWN = { left: 70, right: 1010, top: 205 };
+const scale = (CLEAR.right - CLEAR.left) / (DRAWN.right - DRAWN.left);
+export const PLACE = { scale, x: CLEAR.left - DRAWN.left * scale, y: CLEAR.top - DRAWN.top * scale };
 /** A guess needs time to be made, so fewer fit. */
 export const VIDEO_MAX = { grid: 15, budget: 15, guess: 5, swing: 8, spotlight: 1, versus: 2 };
 const INTRO = 1, END = 2.9;
@@ -41,4 +51,4 @@ export function endLine(post) {
   const daily = post.basis === "guide" ? ", with today’s prices" : "";
   return { grid: `See the full list${daily}`, budget: `See the full list${daily}`, swing: `See them all${daily}`, versus: `See them both${daily}`, guess: `See every answer${daily}`, spotlight: "Look up any card" }[formatOf(post)];
 }
-export default { VIDEO, VIDEO_MAX, videoPlan, sceneAt, endLine };
+export default { VIDEO, CLEAR, PLACE, VIDEO_MAX, videoPlan, sceneAt, endLine };
