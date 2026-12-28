@@ -45,7 +45,7 @@ export async function generateMetadata({ params, searchParams }) {
   const { lang } = await viewOf(searchParams);
   if (!species || !cards?.length) return { title: "Pokémon card prices", robots: { index: false, follow: true } };
   const title = `How much are ${species.name} cards worth?`;
-  const description = `${many(cards.length, `${species.name} card`)} with pictures and prices, dearest first. ${label(cards[0])}${cards[0].set ? ` from ${cards[0].set}` : ""} leads at about ${money(cards[0].pence)}. European averages from Cardmarket, in pounds.`;
+  const description = `${many(cards.length, `${species.name} card`)} with pictures and prices, most expensive first. ${label(cards[0])}${cards[0].set ? ` from ${cards[0].set}` : ""} leads at about ${money(cards[0].pence)}. European averages from Cardmarket, in pounds.`;
   return {
     title, description, ...pokemonDirectives(pokemonPath(species.slug), { count: cards.length, plain: !lang }),
     openGraph: { title, description, type: "website" }, twitter: { card: "summary", title, description }
@@ -101,7 +101,7 @@ export default async function PokemonPage({ params, searchParams }) {
     <main>
       <Crumb back="/pokemon" label="All Pokémon" />
       <PageHead title={`${species.name} card prices`}>
-        What {species.name} cards go for, dearest first. Prices are Cardmarket&rsquo;s European averages in pounds, all conditions together, not UK sold prices.
+        What {species.name} cards go for, most expensive first. Prices are Cardmarket&rsquo;s European averages in pounds, all conditions together, not UK sold prices.
       </PageHead>
       <div className="sheet"><div className="screen">
         {lang ? (
@@ -114,7 +114,7 @@ export default async function PokemonPage({ params, searchParams }) {
             <section className="pk-top">
               <Link className="pk-pic" href={itemPath(top)} prefetch={false} aria-label={label(top)}><CardArt src={top.image} alt={top.name} /></Link>
               <div className="pk-price">
-                <p className="price-l">{cards.length === 1 ? "The one we price, on average" : "The dearest, on average"}</p>
+                <p className="price-l">{cards.length === 1 ? "The one we price, on average" : "The most expensive, on average"}</p>
                 <b className="block">{money(top.pence)}</b>
               </div>
               <div className="pk-facts">

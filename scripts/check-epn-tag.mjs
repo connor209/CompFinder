@@ -105,6 +105,10 @@ ok(
 const USED_IN = {
   "buy-hero": SCREEN,
   "buy-row": SCREEN,
+  "buy-wait": SCREEN,
+  "buy-error": SCREEN,
+  "item-sold": "apps/public/app/item/[slug]/page.js",
+  "set-browse": "apps/public/app/set/[slug]/page.js",
   "buy-see-all": SCREEN,
   "watch-row": "apps/public/app/wishlist/Wishlist.js",
   "item-buy": "apps/public/app/item/[slug]/page.js",
@@ -116,7 +120,7 @@ for (const slot of Object.keys(SLOTS)) {
   if (!file) continue;
   let src = "";
   try { src = read(file); } catch { /* reported below */ }
-  ok(`${file} still uses the ${slot} slot`, src.includes(file === SCREEN ? `tag("${slot}")` : `cardCustomId("${slot}"`));
+  ok(`${file} still uses the ${slot} slot`, src.includes(`tag("${slot}")`) || src.includes(`cardCustomId("${slot}"`));
   ok(`${file} never writes a customId by hand`, !/customId:\s*["'`]/.test(src));
 }
 // Every tag() call on the screen names a slot we know about.
@@ -124,6 +128,10 @@ for (const used of screen.match(/tag\("([^"]+)"\)/g) || []) {
   const slot = used.slice(5, -2);
   ok(`${SCREEN} tags with a declared slot (${slot})`, Object.hasOwn(SLOTS, slot));
 }
+
+// Every page with a tagged link says so above it, in words eBay accepts ("Affiliate link" isn't one).
+for (const file of new Set(Object.values(USED_IN))) ok(`${file} carries the ad note`, /<AdNote/.test(read(file)));
+ok("the note says Ad", /<b>Ad:<\/b> eBay pays us commission/.test(read("apps/public/app/Brand.js")));
 
 if (failed) {
   console.error(`\ncheck-epn-tag: ${failed} failed`);

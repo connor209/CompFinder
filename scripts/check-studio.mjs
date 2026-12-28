@@ -303,7 +303,7 @@ ok("a Japanese card is searched for as one", itemSearch(card(1, { lang: "ja" }))
 /* -- the page a post leads to --------------------------------------------- */
 {
   const page = read("apps/public/app/p/[code]/page.js"), draw = read("apps/public/app/p/draw.js");
-  ok("it says the eBay links are affiliate links, above the list", page.indexOf("affiliate link") > 0 && page.indexOf("affiliate link") < page.indexOf("{items.map((it"));
+  ok("it says the eBay links are affiliate links, above the list", page.indexOf("<AdNote") > 0 && page.indexOf("<AdNote") < page.indexOf("{items.map((it"));
   ok("and tags them with the post", /cardCustomId\("post-card", \{ set: post\.code/.test(page));
   ok("noindex, with no canonical", /index: false/.test(page) && !/canonical/.test(page));
   ok("reads nothing that costs a request", !/api\/price|soldcomps/i.test(page + draw));

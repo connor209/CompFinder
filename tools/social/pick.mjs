@@ -121,8 +121,8 @@ const gbp = (p) => `£${(p / 100).toLocaleString("en-GB", { minimumFractionDigit
 const SITE = "lastcomp.co.uk";
 export const CAPTIONS = {
   comp: (c) => `Comp of the Day. ${c.name} (${c.set} ${c.number}). Last comp ${gbp(c.lastPence)}. ${c.sales} eBay UK sales in 30 days, junk left out. Full comps at ${SITE}`,
-  top: (t) => `Top 5 in ${t.set}, by eBay UK sold median, last 30 days. Number 1 might surprise you.`,
-  movers: () => "Movers. Biggest ▲ and ▼ this week on eBay UK sold.",
+  top: (t) => `Top 5 in ${t.set}, by eBay UK sold median, last 30 days. Which one surprises you? Every sale behind them: ${SITE}/links`,
+  movers: () => "Movers. Biggest ▲ and ▼ this week on eBay UK sold. Every sale behind them: lastcomp.co.uk/links",
   quiz: (c) => `Higher or lower? ${c.name} last sold for above or below ${gbp(c.linePence)}? Answer tomorrow.`,
   answer: (c) => `Yesterday's answer: ${c.lastPence > c.linePence ? "higher" : "lower"}. ${c.name} last sold for ${gbp(c.lastPence)}, against ${gbp(c.linePence)}. eBay UK sold.`
 };

@@ -9,7 +9,7 @@ import { useLive } from "@/lib/use-live";
 import { cardPath, money, pctText, tone } from "@/lib/market/format";
 import AddCard from "../AddCard";
 import { CardArt } from "../ui";
-import { Note, PageHead } from "../Brand";
+import { AdNote, Note, PageHead } from "../Brand";
 
 export default function Wishlist() {
   const [list, setList] = useState(null);
@@ -38,6 +38,7 @@ export default function Wishlist() {
           <span className="seg">{[["added", "Newest"], ["price", "Dearest"], ["move", "Rising"]].map(([k, l]) => <button key={k} type="button" aria-pressed={sort === k} onClick={() => setSort(k)}>{l}</button>)}</span>
         </div>
       )}
+      {rows.length > 0 && <AdNote>It costs you nothing extra.</AdNote>}
       {rows.length > 0 && <div className="board wide wish">
         {rows.map((w) => {
           const c = live.get(w.id);
@@ -61,7 +62,7 @@ export default function Wishlist() {
           );
         })}
       </div>}
-      {rows.length > 0 && <p className="micro basis">&ldquo;UK&rdquo; is what it sells for on eBay UK, from a search in the last five weeks. &ldquo;Guide price&rdquo; is Cardmarket&rsquo;s European average, all conditions together. Open a card for its latest UK price. eBay links are affiliate links: we may earn from a purchase, at no cost to you.</p>}
+      {rows.length > 0 && <p className="micro basis">&ldquo;UK&rdquo; is what it sells for on eBay UK, from a search in the last five weeks. &ldquo;Guide price&rdquo; is Cardmarket&rsquo;s European average, all conditions together. Open a card for its latest UK price.</p>}
     </div></div>
     </main>
   );

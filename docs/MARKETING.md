@@ -1,5 +1,7 @@
 # Marketing Last Comp
 
+> Replaced by [GROWTH_PLAN.md](GROWTH_PLAN.md), 28 December 2026.
+
 Research report, 2026-08-25. Question: with the public page live on a domain,
 indexed, and earning affiliate commission, how do we best acquire traffic?
 

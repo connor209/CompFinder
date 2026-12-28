@@ -79,3 +79,15 @@ assert.match(read(".github/workflows/social-publish.yml"), /group: social-publis
   assert.ok(!/gh[pousr]_|github_pat_/.test(timer)); assert.match(timer, /revoke all on function private\.start_job/); }
 for (const f of ["scripts/queue-social.mjs", "scripts/build-social-day.mjs"]) assert.ok(!read(f).includes("makeMeta"), `${f} can't post`);
 console.log("social queue: ok");
+
+// The page the bio link opens: only posts that went out, each with its own cards.
+{
+  const { dailyFrom } = await import("../apps/public/lib/social/daily.js");
+  const c = (q) => ({ q, name: q, number: "1", set: "S", lastPence: 999 }), row = (slot, status = "posted", o = {}) => ({ day: "2026-12-28", slot, status, files: ["https://x/1.jpg"], due_at: "2026-12-28T08:00:00Z", ...o });
+  const days = [{ day: "2026-12-28", payload: { comp: c("a"), quiz: c("b"), top: { set: "Evolving Skies", cards: [c("d"), c("e")] }, moves: { up: [c("f")], down: [c("g")] } } }];
+  const got = dailyFrom([row("comp"), row("quiz", "approved"), row("top", "posted", { due_at: "2026-12-28T11:00:00Z" }), row("video"), row("movers", "rejected"), row("answer")], days);
+  if (got.map((x) => x.slot).join() !== "top,comp") throw new Error(`daily posts shown: ${got.map((x) => x.slot)}`);
+  if (got[0].cards.map((x) => x.q).join() !== "d,e" || got[0].title !== "Top 5: Evolving Skies") throw new Error("the Top 5 lists its own cards");
+  // The quiz's answer is on the row beside it.
+  if (/999|Pence/.test(JSON.stringify(got))) throw new Error("no price leaves with a daily post");
+}

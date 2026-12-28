@@ -3,7 +3,10 @@ import { unstable_cache } from "next/cache";
 import { notFound } from "next/navigation";
 import { loadSetCards, publishedSets } from "@/lib/card-page";
 import { Crumb, CardArt } from "../../ui";
-import { PageHead } from "../../Brand";
+import { ebaySearchUrl } from "@compfinder/core/marketplace.js";
+import { relFor } from "@compfinder/core/epn.js";
+import { cardCustomId } from "@/lib/epn-tag";
+import { AdNote, PageHead } from "../../Brand";
 // gbp from lib/money, NOT from ui: ui.js is "use client", so calling one of
 // its exports on the server throws at request time. This page did exactly
 // that, and only once the cards had prices to format.
@@ -42,7 +45,7 @@ export async function generateMetadata({ params }) {
   const top = set.cards.find((c) => c.pence != null);
   const title = `${set.name} card values`;
   const description = top
-    ? `What the ${set.name} chase cards are worth on eBay UK. ${top.name} leads at about ${gbp(top.pence)}, from real sold listings — junk comps thrown out, and you can see the workings.`
+    ? `What ${set.name} cards sell for on eBay UK, such as ${top.name} at about ${gbp(top.pence)}. From real sold listings, with the junk left out and every sale there to see.`
     : `What the ${set.name} cards are worth on eBay UK, from real sold listings.`;
 
   // Only claimed when there is a leaderboard to draw — the same rule as a card
@@ -51,7 +54,7 @@ export async function generateMetadata({ params }) {
   // link it replaced. `top` is that test, already loaded, so it costs nothing.
   const og = top
     ? [{ url: `/set/${slug}/share.png`, width: 1200, height: 630,
-         alt: `Most valuable cards in ${set.name} — recent eBay UK sold prices` }]
+         alt: `${set.name} cards and their recent eBay UK sold prices` }]
     : null;
 
   return {
@@ -74,10 +77,11 @@ export default async function SetPage({ params }) {
 
   return (
     <main>
-      <Crumb back="/sets" label="All sets" scope={`${set.cards.length} cards`} />
+      <Crumb back="/sets" label="All sets" scope={`${set.cards.length} ${set.cards.length === 1 ? "card" : "cards"}`} />
 
       <PageHead title={`${set.name} card values`}>
-          Priced from real eBay UK sold listings, dearest first.
+          {/* The published cards were picked once, and not by price, so this can't claim to be a set's top cards. */}
+          Priced from real eBay UK sold listings. This isn&rsquo;t every card in the set, and some of the most expensive may be missing. Search for any other.
           {priced.length < set.cards.length
             ? ` ${priced.length} of ${set.cards.length} have a current price. The rest are waiting on their next refresh.`
             : ""}
@@ -94,6 +98,10 @@ export default async function SetPage({ params }) {
             </a>
           ))}
         </div>
+
+        <AdNote style={{ marginTop: 26 }} />
+        <p><a className="link" href={ebaySearchUrl(`Pokemon ${set.name}`, { sold: false, customId: cardCustomId("set-browse", { set: set.name }) })}
+              target="_blank" rel={relFor("https://www.ebay.co.uk/", "noopener noreferrer")}>See {set.name} cards for sale on eBay</a></p>
 
         <p className="body soft" style={{ marginTop: 22 }}>
           Every price comes from real {set.name} sales on eBay UK, with the listings that would distort the

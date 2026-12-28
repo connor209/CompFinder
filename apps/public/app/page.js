@@ -105,10 +105,10 @@ export default async function Home() {
             Card prices come from real eBay UK sold listings, and market moves from Cardmarket&rsquo;s price guide. Card images from{" "}
             <a className="link" href="https://tcgdex.dev" rel="noopener noreferrer nofollow" target="_blank">TCGdex</a>.
             Not affiliated with eBay, Cardmarket, Nintendo, Creatures or The Pok&eacute;mon Company.
-            {" "}Some eBay links are affiliate links: we may earn a commission at no extra cost to you, and it
-            never changes the prices shown.{" "}
+            {" "}eBay pays us commission if you buy through our eBay links, which are marked as ads. It costs you nothing
+            extra and never changes the prices shown.{" "}
             <a className="link" href="/privacy">Privacy</a> &middot;{" "}
-            <a className="link" href="/privacy#affiliate">Affiliate disclosure</a> &middot;{" "}
+            <a className="link" href="/privacy#affiliate">How we make money</a> &middot;{" "}
             <a className="link" href="/changelog">What&rsquo;s changed</a>
           </p>
         </footer>

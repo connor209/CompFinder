@@ -46,8 +46,8 @@ ok("both lists name Cardmarket's average before any price", (shared.match(/lead:
 ok("and again under them", /Cardmarket&rsquo;s European averages/.test(shared) && /aren&rsquo;t UK sold prices/.test(shared));
 ok("the item page's price is labelled where it stands", /Cardmarket&rsquo;s European average<\/p>\s*<b className="block">/.test(item));
 ok("and says it isn't a UK sold price", /This isn&rsquo;t\s+a UK sold price/.test(item));
-ok("the item page discloses the affiliate link", /className="disclosure">Affiliate links?: we get a small cut/.test(item));
-eq("both eBay links are tagged and marked", (item.match(/ebaySearchUrl\(search, \{ sold: (true|false), customId \}\)\} target="_blank" rel=\{rel\}/g) || []).length, 2);
+ok("the item page discloses the affiliate link", item.indexOf("<AdNote>") > 0 && item.indexOf("<AdNote>") < item.indexOf("ebaySearchUrl(search"));
+eq("both eBay links are tagged and marked", (item.match(/ebaySearchUrl\(search, \{ sold: (true|false), customId(?:: soldId)? \}\)\} target="_blank" rel=\{rel\}/g) || []).length, 2);
 ok("an unknown item is a 404", /notFound\(\)/.test(item));
 for (const type of Object.keys(SEALED_TYPES)) ok(`${type} has a name for one of them`, new RegExp(`["\\s]${type}"?: "`).test(shared));
 

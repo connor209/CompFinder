@@ -45,7 +45,7 @@ Start Stream…    double-click launchers for the relay, at the root because the
                  point of them is not having to find a folder
 supabase/        migrations, shared by both
 scripts/build-market.mjs   Last Comp's market pages, built daily by Actions
-docs/            research reports; MARKETING.md is the current acquisition plan
+docs/            research reports; GROWTH_PLAN.md is the current growth plan
                  HOW_PRICING_WORKS.md is the app's pricing in plain English
                  PRICING_RESEARCH.md is where to strengthen it next
 ```
@@ -1752,6 +1752,19 @@ cards or sealed. It is ours, behind `STUDIO_PASSWORD` on `compfinder-public`
   once eBay's prices are on it; one ordered by hand is left alone.
 - UK sold and PSA 10 lookups go through `/api/price` one card at a time on a
   press, and share its cache. Fifteen cold cards is fifteen requests.
+
+## eBay links are ads, and say so (Last Comp, 2026-12-28)
+
+`docs/GROWTH_PLAN.md` is the current growth plan; it replaces MARKETING.md.
+
+- **`AdNote` (`app/Brand.js`) goes above the eBay links on every page that has
+  one.** eBay lists "Ad:" as accepted wording and "Affiliate link" as not. The
+  old line was the second. `check-epn-tag.mjs` holds every page to it.
+- **Pokémon pages carry no eBay link**, by an earlier decision. Set pages have one.
+- **A set page may not claim to rank its set.** The 455 published cards weren't
+  picked by price, so 151 has no Charizard ex.
+- **`/links` is the bio address**: `lib/social/daily.js` puts the last two days'
+  daily posts on it, only once they have gone out.
 
 ## eBay sold prices, kept over time (Last Comp, 2026-12-28)
 

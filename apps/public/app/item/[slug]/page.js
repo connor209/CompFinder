@@ -6,7 +6,7 @@ import { relFor } from "@compfinder/core/epn.js";
 import { ItemArt, ItemShelf, SEALED_TYPE } from "../../ItemPages";
 import LineChart from "../../LineChart";
 import { Pct } from "../../Pct";
-import { Note, PageHead } from "../../Brand";
+import { AdNote, Note, PageHead } from "../../Brand";
 import { Crumb } from "../../ui";
 import { pokemonLinks } from "../../pokemon/cached";
 import { cardCustomId } from "@/lib/epn-tag";
@@ -83,6 +83,7 @@ export default async function ItemPage({ params }) {
   ]);
   const points = (history?.points || []).map((p) => ({ date: p.date, value: p.pence }));
   const customId = cardCustomId("item-buy", { set: it.set, number: it.number });
+  const soldId = cardCustomId("item-sold", { set: it.set, number: it.number });
   const search = itemSearch(it);
   const rel = relFor("https://www.ebay.co.uk/", "noopener noreferrer");
   const facts = [
@@ -99,9 +100,9 @@ export default async function ItemPage({ params }) {
         <div className="cd-left">
           <div className="cd-pic"><ItemArt item={it} big /></div>
           <div className="cd-buy">
+            <AdNote>It never changes the price.</AdNote>
             <a className="cta" href={ebaySearchUrl(search, { sold: false, customId })} target="_blank" rel={rel}>See it on eBay</a>
-            <p className="disclosure">Affiliate links: we get a small cut if you buy. It never changes the price.</p>
-            <a className="link" href={ebaySearchUrl(search, { sold: true, customId })} target="_blank" rel={rel}>See what they sold for</a>
+            <a className="link" href={ebaySearchUrl(search, { sold: true, customId: soldId })} target="_blank" rel={rel}>See what they sold for</a>
           </div>
         </div>
         <div className="cd-right">

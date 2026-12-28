@@ -99,4 +99,12 @@ ok("both ways of drawing the picture pass it on", /uk: priced\.ukLeads/.test(rea
 ok("the page says whose price it is", /d\.ukLeads && " in the UK"/.test(read("app/card/[q]/CardScreen.js")));
 
 if (failed) { console.error(`check-ukprice: ${failed} failed`); process.exit(1); }
+// Every reason the engine gives has words. 71 of 125 live card pages printed "highPostage" as it stands.
+{
+  const { readFileSync: file } = await import("node:fs"), { EXCLUSION_LABELS, shortLabel } = await import("../apps/public/lib/exclusions.js");
+  const src = ["packages/core/pricing.js", "apps/public/lib/price.js"].map((f) => file(new URL(`../${f}`, import.meta.url), "utf8")).join("\n");
+  const codes = [...new Set([...src.matchAll(/exclusionReason: "(\w+)"|return "([a-z]+[A-Z]\w+)"/g)].map((m) => m[1] || m[2]))];
+  const bare = codes.filter((c) => !EXCLUSION_LABELS[c] || shortLabel(c) === "Left out");
+  if (codes.length < 10 || bare.length) { console.error(`check-ukprice: no words for ${bare.join(", ") || "anything: the engine wasn't read"}`); process.exit(1); }
+}
 console.log("check-ukprice: ok");

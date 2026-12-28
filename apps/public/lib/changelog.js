@@ -25,6 +25,17 @@
  */
 export const CHANGELOG = [
   {
+    date: "2026-12-28",
+    changes: [
+      "Set pages said \"dearest first\", but some were missing their most expensive cards: 151 didn't have Charizard ex on it. The pages now say they aren't the whole set. Adding the missing cards is next.",
+      "Our eBay links are now marked \"Ad\" above the links, because eBay pays us commission if you buy through them. The privacy page was also wrong about this: eBay can tell us which item sold through a link, though not who bought it.",
+      "The price move on a card could look like it contradicted the price, such as \"£1,248, down 11% from £1,235\". It now gives the last 30 days' own figure.",
+      "One reason for leaving a sale out showed as computer code. It now says the postage was out of line with the item.",
+      "Searching for a slab and then going to eBay now looks for that slab, not the raw card.",
+      "Seen one of our daily posts? They're all on one page now, with every card in them."
+    ]
+  },
+  {
     date: "2026-12-27",
     changes: [
       "Sylveon ex 156 said £125.55, and nobody was paying that. Real ones were going for over £200. We were also counting much cheaper anniversary cards listed under its number. Those are left out now, and the page says when we've done it. Shining Magikarp 66 had the same problem with its Celebrations reprint.",

@@ -9,7 +9,7 @@ import { itemPath, itemSearch, loadItemsById } from "@/lib/market/items";
 import { longDate } from "@/lib/market/format";
 import { siteUrl } from "@/lib/indexing";
 import { CardArt } from "../../ui";
-import { PageHead } from "../../Brand";
+import { AdNote, PageHead } from "../../Brand";
 import SearchField from "../../SearchField";
 import { TrayButton } from "../../PostTray";
 
@@ -50,7 +50,7 @@ export default async function PostPage({ params }) {
       <PageHead title={post.title}>{post.subtitle}</PageHead>
       <div className="sheet"><div className="screen">
         <p className="micro">{format === "guess" && "Here are the answers. "}{live ? <>Prices to {longDate(newest)}. The post went out with {longDate(post.asOf)}&rsquo;s. </> : <>Prices from {longDate(post.asOf)}. </>}{basisLine(post)}. Tap a card for what it sells for{post.items.every((x) => x.kind === "card" && x.lang === "en") ? " on eBay UK" : ""}.</p>
-        <p className="disclosure" style={{ maxWidth: "62ch" }}>&ldquo;Find on eBay&rdquo; is an affiliate link: we get a small cut if you buy. It never changes the price or the order of this list.</p>
+        <AdNote style={{ maxWidth: "62ch" }}>It never changes the price or the order of this list.</AdNote>
         {format === "budget" && <p className="body"><b>{items.length === 1 ? "It comes" : `All ${items.length} come`} to {exact(today)}</b>{today !== posted && `, against ${exact(posted)} when we posted it`}.</p>}
         <div className="gallery">
           {items.map((it, i) => {

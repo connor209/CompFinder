@@ -24,7 +24,7 @@ export const metadata = {
   alternates: { canonical: "/privacy" }
 };
 
-const UPDATED = "27 December 2026";
+const UPDATED = "28 December 2026";
 
 export default function PrivacyPage() {
   return (
@@ -107,7 +107,7 @@ export default function PrivacyPage() {
         <h2 id="affiliate">Affiliate links</h2>
         <p className="body">
           Some links from this site to eBay carry an eBay Partner Network tracking code. If you buy something on eBay
-          after following one, eBay may pay us a small commission. <b>It costs you nothing extra</b> — the price on
+          after following one, eBay pays us a small commission. <b>It costs you nothing extra</b> — the price on
           eBay is exactly what it would be without the link.
         </p>
         <p className="body">
@@ -120,12 +120,13 @@ export default function PrivacyPage() {
         </p>
         <p className="body">
           Following a tagged link sets a cookie on <i>eBay&rsquo;s</i> domain so they can attribute the visit. That
-          cookie is theirs and is governed by their privacy notice. We can&rsquo;t read it and never learn what you
-          browsed or bought — eBay reports commission as totals, not purchases.
+          cookie is theirs and is governed by their privacy notice. We can&rsquo;t read it. If somebody
+          buys, eBay can tell us which item sold, when, and which of our links it came through, so that we can check
+          our commission. It doesn&rsquo;t tell us who they are.
         </p>
         <p className="body">
-          Affiliate links are marked <code>rel=&quot;sponsored&quot;</code> in the page source, and the buying
-          section says so on the page itself.
+          Affiliate links are marked <code>rel=&quot;sponsored&quot;</code> in the page source, and they are
+          labelled as ads beside the links themselves.
         </p>
 
         <h2>Your rights</h2>

@@ -32,9 +32,13 @@ import { setSlug, slugify } from "./slug.js";
 export const SLOTS = {
   "buy-hero": "the cheapest-listing CTA — the money module",
   "buy-row": "a row in the listings table under it",
+  "buy-wait": "the main button while we are still finding the cheapest listing",
+  "buy-error": "the way to eBay when our own search failed",
   "buy-see-all": "the standing eBay search, when our six rows aren't enough",
   "watch-row": "a card on the visitor's own wishlist",
   "item-buy": "the eBay button on a sealed or Japanese item's page",
+  "item-sold": "that page's link to what they sold for",
+  "set-browse": "the one eBay search on a set page",
   "post-card": "a card on the page a social post leads to"
 };
 

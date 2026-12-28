@@ -41,3 +41,12 @@ export function Note({ children }) {
 export function PageHead({ title, children }) {
   return <header className="phead"><h1>{title}</h1>{children && <p>{children}</p>}</header>;
 }
+
+/**
+ * Goes ABOVE the eBay links it is about. eBay's own list of wording it accepts
+ * has "Ad:" on it and "Affiliate link" on the list it doesn't, and "may earn"
+ * is what the ASA calls ambiguous.
+ */
+export function AdNote({ children, style }) {
+  return <p className="disclosure" style={style}><b>Ad:</b> eBay pays us commission if you buy through our eBay links. {children}</p>;
+}

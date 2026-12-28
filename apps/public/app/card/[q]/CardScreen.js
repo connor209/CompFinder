@@ -21,7 +21,7 @@ import KeepButtons from "../../KeepButtons";
 import GuidePanel from "./GuidePanel";
 import SalesChart from "./SalesChart";
 import GradingPanel from "./GradingPanel";
-import { Note, PageHead } from "../../Brand";
+import { AdNote, Note, PageHead } from "../../Brand";
 import { Pct } from "../../Pct";
 import { money } from "@/lib/market/format";
 import { mostPaid, soldMove } from "@/lib/sold-stats";
@@ -88,6 +88,9 @@ export default function CardScreen({ query, initial = null, set = null, siblings
         <PageHead title={state.needsChallenge ? "Still there?" : "No luck"} />
         <div className="sheet narrow"><div className="screen">
           <Note>{state.error}</Note>
+          <AdNote style={{ marginTop: 18 }} />
+          <p><a className="link" href={ebaySearchUrl(query, { sold: false, customId: cardCustomId("buy-error", state.card || {}) })} target="_blank"
+                rel={relFor("https://www.ebay.co.uk/", "noopener noreferrer")}>Look for it on eBay instead</a></p>
           <p className="keep" style={{ marginTop: 22 }}>
             <button type="button" className="btn" onClick={state.retry}>Try again</button>
             <Link className="btn ghost" href="/">Try another card</Link>
@@ -195,7 +198,9 @@ function Answer({ query, card, d, set = null, siblings = [], pokemon = [], pendi
       ? { pence: d.sales[0].pence, endedAt: d.sales[0].endedAt }
       : null
   };
-  const searchUrl = ebaySearchUrl(card.q || query, { sold: false, customId: tag("buy-see-all") });
+  // card.q has any grade taken off, and somebody pricing a PSA 10 wants to see PSA 10s.
+  const wanted = card.q ? carryGrade(query, card.q) : query;
+  const searchUrl = ebaySearchUrl(wanted, { sold: false, customId: tag("buy-see-all") });
 
   const move = days >= 90 ? soldMove(d.sales) : null;
   const name = [card.name, card.number].filter(Boolean).join(" ");
@@ -218,15 +223,17 @@ function Answer({ query, card, d, set = null, siblings = [], pokemon = [], pendi
         <div className="cd-pic"><CardArt src={card.image} alt={card.name} className="lg" big /></div>
 
         <div className="cd-buy">
+          <AdNote>It never changes the price or which listing we show first.</AdNote>
           {cheapest && cheapest.url ? (
             <a className="cta" href={epnLink(cheapest.url, { customId: tag("buy-hero") })}
                target="_blank" rel={relFor(cheapest.url, "noopener noreferrer")}>
               Buy one today for {gbp(cheapest.totalPence)}
             </a>
           ) : pending ? (
-            // The sold figure is on screen within a second; what's listed right
-            // now takes longer, and saying so beats holding the answer back.
-            <span className="cta" data-pending="true">Checking what&rsquo;s for sale right now&hellip;</span>
+            // What's listed right now takes a few seconds longer than the sold
+            // figure. The search is ready at once, so the button works meanwhile.
+            <a className="cta" href={ebaySearchUrl(wanted, { sold: false, customId: tag("buy-wait") })} target="_blank"
+               rel={relFor("https://www.ebay.co.uk/", "noopener noreferrer")}>See it on eBay</a>
           ) : (
             // Nothing to buy is a real state: the useful next move is a
             // standing eBay search rather than a dead button.
@@ -235,12 +242,12 @@ function Answer({ query, card, d, set = null, siblings = [], pokemon = [], pendi
               {d.listings.length > 0 ? "Only auctions right now. See them on eBay" : "None for sale. Watch for one on eBay"}
             </a>
           )}
-          <p className="disclosure">
+          {(cheapest || pending) && <p className="disclosure">
+            {!cheapest && <>Finding the cheapest one you can buy now&hellip;</>}
             {cheapest?.read && <b>The seller says to read the description, so check it before you buy. </b>}
             {cheapest && <>The cheapest of {d.buyNowCount} UK listing{d.buyNowCount === 1 ? "" : "s"} you can buy now,{" "}
               {cheapest.postagePence ? <>with {gbp(cheapest.postagePence)} postage in the price</> : "with free postage"}. </>}
-            Affiliate link: we get a small cut if you buy. It never changes the price or which listing we show first.
-          </p>
+          </p>}
           <KeepButtons card={{ ...card, q: card.q || query }} />
           <TrayButton id={card.id} className="btn ghost tray-one" />
         </div>
@@ -298,7 +305,7 @@ function Answer({ query, card, d, set = null, siblings = [], pokemon = [], pendi
                 <b className="block">{gbp(d.marketPence)}</b>
               </div>
               <div className="price-r">
-                {move && Math.abs(move.pct) >= 0.01 && <p><Pct value={move.pct} /> in 30 days, from {money(move.was)}</p>}
+                {move && Math.abs(move.pct) >= 0.01 && <p>Last 30 days: {money(move.is)}, <Pct value={move.pct} /> on {money(move.was)} before</p>}
                 <p><b>{d.used}</b> {d.ukLeads && "UK "}sale{d.used === 1 ? "" : "s"} counted{d.excludedCount > 0 && <>, <b>{d.excludedCount}</b> left out</>}</p>
                 {paid && <p>Most people paid <b>{money(paid.lo)} to {money(paid.hi)}</b></p>}
                 {d.ukLeads && d.wideUsed > d.used && d.widePence != null && (
@@ -363,6 +370,7 @@ function Answer({ query, card, d, set = null, siblings = [], pokemon = [], pendi
           {d.listings.length > 0 && (
             <section>
               <h2>Cheapest for sale now</h2>
+              <AdNote />
               {/* Said out loud rather than quietly dropped: a count that shrinks
                   with no explanation reads as having found less than we did. */}
               {d.suppressedListings > 0 && (
