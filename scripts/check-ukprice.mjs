@@ -28,6 +28,15 @@ const US = "from United States";
 
 eq("five UK sales is the bar", MIN_UK_SALES, 5);
 
+{ // A set whose name starts another's: the total printed on the card tells them apart.
+  const bs = { name: "Charizard", number: "4", set: "Base Set", language: "English", q: "Charizard 4 Base Set" }, run = (...cs) => priceCard(bs, cs), ours = many(6, "Charizard 4/102 Base Set Holo", 150);
+  const r = run(...ours, ...many(4, "Charizard 4/130 Base Set 2 Holo", 300), comp("Charizard #4 Base Set Holo", 150));
+  eq("Base Set 2 isn't Base Set, and a title with no total is kept", [r.pence, r.used, r.excludedComps.map((c) => c.exclusionReason)], [15000, 7, Array(4).fill("setMismatch")]);
+  eq("no title prints our total: likelier we're wrong, so nothing goes", run(...many(5, "Charizard 4/130 Base Set", 300)).used, 5);
+  const cel = priceCard({ ...bs, set: "Celebrations" }, many(5, "Charizard 4/102 Celebrations", 90));
+  eq("the Celebrations sets print the old number, so they're never judged by it", cel.excludedComps.some((c) => c.exclusionReason === "setMismatch"), false);
+}
+
 const a = page([...many(5, Q, 100), ...many(9, Q, 150, US), comp(Q + " Japanese", 90, US)]);
 eq("five UK sales make the price", [a.ukLeads, a.marketPence, a.used], [true, 10000, 5]);
 eq("the pooled figure is still there, and it is dearer", [a.widePence > 12000, a.wideUsed], [true, 14]);
