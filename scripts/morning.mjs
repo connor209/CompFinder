@@ -96,11 +96,13 @@ const looks = await part("the sold tracker", async () => {
 const lookups = await readLookups(E.PUBLIC_SITE_URL || "https://comp-finder-public.vercel.app");
 // Paused to leave room for visitors isn't the same as didn't run, and the message says it is paused.
 if (looks && (!lookups?.usage || ours(lookups.usage, DAILY_LIMIT, now) > 0)) times.tracker = looks;
+// Quiet until migration 065 has been run.
+const pages = await part("how many pages were opened", () => call(`page_counts?select=day,kind,key,opens&day=gte.${addDays(today, -8)}&day=lt.${today}&limit=1000`).catch((err) => { if (err.missing) return null; throw err; }));
 const timer = await part("the timer", () => call("rpc/job_timer_health", { method: "POST", rows: true, body: "{}" }));
 
 const cat = reports?.("catalogue");
 const text = message({
-  now, orders, sales, showMoney, market, lookups, unread, late,
+  now, orders, sales, showMoney, market, pages, lookups, unread, late,
   catalogue: cat?.day === today ? cat.detail : null,
   wrong: problems({ now, times, reports: { sync: sync?.day === today ? sync : null, lab: lab?.day === today ? lab : null }, user, priceErrors: (sources || []).filter((s) => s.last_error), timer })
 });

@@ -18,6 +18,7 @@ import Fold from "./Fold";
 import { isPromoCard, promoNumber } from "@/lib/promo.js";
 import { VARIANTS, detectVariants, nameWithoutVariants, queryWordsFor, subjectTextFor, variantLabel } from "@/lib/variants.js";
 import { prefilterComps, REASON_TEXT } from "@/lib/batch-comps.js";
+import { guardFor } from "@/lib/sale-guards.js";
 
 const settings = APP_SETTINGS;
 
@@ -504,6 +505,10 @@ export default function QuickSearch({ seed }) {
     // prefilterComps reads the subject off the settings: a stamped card keeps
     // its stamped sales, an ordinary one drops them.
     plan.settings = cardSettings;
+    plan.guard = guardFor({
+      name: card.name, number: card.number, set: card.set, setCode: card.series, language: lang, game: gameArg, gameGiven: gameArg, promo,
+      text: `${rawName} ${typedRef.current || ""}`
+    });
     // The card database is English-first: a card's English collector number and
     // set name don't map to Japanese/Korean/Chinese prints (different numbering,
     // localised set names). When a language is selected, drop them so comp

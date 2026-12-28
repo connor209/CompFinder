@@ -1,0 +1,35 @@
+# What the app's two sale guards do to batches already priced:
+# scripts/probe-sale-guards.mjs.
+#
+# READ-ONLY: reads lab_batches, price_batch_items and app_comp_cache, writes
+# nothing, spends no SoldComps request. The answer is in the run's summary and
+# in sale-guards.json. Manual only.
+name: "Probe: other sets and unread slabs"
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: '22'
+      - run: npm ci
+      - name: Measure
+        env:
+          NEXT_PUBLIC_SUPABASE_URL: ${{ secrets.NEXT_PUBLIC_SUPABASE_URL }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+        run: node scripts/probe-sale-guards.mjs --out sale-guards.json
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: sale-guards
+          path: sale-guards.json
+          if-no-files-found: ignore

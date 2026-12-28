@@ -3,7 +3,8 @@ import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { readFileSync, readdirSync } from "node:fs";
 import { KEY_MINUTES, appUrl, countWaiting, keyFits, useKey } from "../apps/app/lib/job-report.js";
-import { JOBS, lastDue, lookupsWarning, message, problems, ran, salesTotals } from "./lib/morning.mjs";
+import { countPage, countable, pageKind } from "../apps/public/lib/page-counts.js";
+import { JOBS, lastDue, lookupsWarning, message, pagesLine, problems, ran, salesTotals } from "./lib/morning.mjs";
 
 const T = (s) => Date.parse(s), winter = T("2026-12-29T07:00:00Z"), summer = T("2026-07-01T06:00:00Z");
 // A job still inside its time is judged on the day before.
@@ -51,6 +52,23 @@ assert.ok(/couldn't read: orders to pack/.test(bad) && !/No orders|Everything ra
 assert.ok(!message({ ...base, wrong: ["x"] }).includes("Everything ran"));
 assert.ok(!message({ ...base, market: { ...base.market, asOf: "2026-12-20" } }).includes("Biggest moves"), "old moves aren't this week's");
 assert.match(message({ ...base, late: true }), /should have come at 7/);
+
+// Pages opened: quiet until it exists, and a count that stops says so.
+const P = (day, kind, opens, key = "") => ({ day, kind, key, opens });
+assert.equal(pagesLine(null, winter), null); assert.equal(pagesLine([], winter), null); assert.ok(!/opened/.test(all));
+assert.deepEqual(pagesLine([P("2026-12-28", "card", 1080), P("2026-12-28", "post", 12, "gengar"), P("2026-12-28", "post", 30, "151"), P("2026-12-21", "card", 900), P("2026-12-27", "card", 5)], winter),
+  ["👀 Last Comp was opened 1,122 times yesterday, 900 a week before", "card pages 1,080, post pages 42", "From posts: 151 30, gengar 12"]);
+assert.match(pagesLine([P("2026-12-27", "card", 5)], winter)[0], /may have stopped/);
+assert.match(message({ ...base, pages: [P("2026-12-28", "card", 1)] }), /opened 1 time yesterday/);
+const kindsOf = (p) => pageKind(p) && Object.values(pageKind(p)).join("|");
+for (const [path, want] of [["/", "home|"], ["/card/Umbreon%20215", "card|"], ["/card/x/share.png", null], ["/set/151", "set|"], ["/p/gengar", "post|gengar"], ["/p/a/b", null], ["/p/<x>", null], ["/p", null], ["/studio", null], ["/api/price", null], ["/constructor", null], ["/privacy", null]]) assert.equal(kindsOf(path), want, path);
+const ask = (h, method = "GET") => countable({ method, headers: new Headers({ "user-agent": "Mozilla/5.0 (iPhone)", "sec-fetch-dest": "document", ...h }) });
+assert.ok(ask({})); assert.ok(!ask({}, "POST")); assert.ok(!ask({ rsc: "1" })); assert.ok(!ask({ "sec-purpose": "prefetch" })); assert.ok(!ask({ "sec-fetch-dest": "image" })); assert.ok(!ask({ "user-agent": "Googlebot/2.1" })); assert.ok(!ask({ "user-agent": "WhatsApp/2" }));
+const sent = [], env = { NEXT_PUBLIC_SUPABASE_URL: "https://x", SUPABASE_SERVICE_ROLE_KEY: "k", VERCEL_ENV: "production" };
+await countPage("/card/secret card", env, async (u, o) => { sent.push(u + o.body); return { ok: true }; });
+assert.deepEqual(sent, ['https://x/rest/v1/rpc/count_page{"p_kind":"card","p_key":""}'], "a kind and nothing else: never which card");
+assert.equal(await countPage("/", env, async () => { throw new Error("down"); }), false); assert.equal(await countPage("/", { ...env, VERCEL_ENV: "preview" }, () => assert.fail()), false, "previews aren't visitors"); assert.equal(await countPage("/", {}, () => assert.fail()), false);
+assert.match(readFileSync(new URL("../apps/public/app/privacy/page.js", import.meta.url), "utf8"), /How many times each kind of page is opened/);
 
 // The order count: a fresh key, once, and only numbers.
 const key = "ab".repeat(32), row = { at: new Date().toISOString(), detail: { user: "us", hash: createHash("sha256").update(key).digest("hex") } };

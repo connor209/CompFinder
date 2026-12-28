@@ -20,6 +20,7 @@ import { settingsForCard } from "./settings.js";
 import { reprintCut } from "./reprints.js";
 import { otherSets } from "./set-totals.js";
 import { missedSlab } from "./slabs.js";
+import { preorders } from "./upcoming.js";
 
 /**
  * How many sales by UK sellers it takes for the price to be theirs alone.
@@ -46,8 +47,10 @@ export function priceCard(card, comps = [], { market = UK } = {}) {
   const settings = settingsForCard(card);
   const tokens = buildCompTokens({ name: card.name, number: card.number }, card.q);
   const numbered = sameNumber(comps, card.number), elsewhere = new Set(otherSets(numbered, card));
-  const slabs = new Set(settings.subjectGrade ? [] : numbered.filter((c) => missedSlab(c.title, card)));
-  const guarded = numbered.filter((c) => !elsewhere.has(c) && !slabs.has(c));
+  const aceSpec = numbered.some((c) => /\bace\s*-?\s*spec\b/i.test(c.title || ""));
+  const slabs = new Set(settings.subjectGrade ? [] : numbered.filter((c) => missedSlab(c.title, { ...card, aceSpec })));
+  const early = new Set(preorders(numbered, card.set));
+  const guarded = numbered.filter((c) => !elsewhere.has(c) && !slabs.has(c) && !early.has(c));
   const { chosen, rest } = splitByMarket(guarded, market);
   const all = [...chosen, ...rest];
 
@@ -102,7 +105,7 @@ export function priceCard(card, comps = [], { market = UK } = {}) {
   // Another card's number in the title goes before anything is priced. It is a
   // sale we left out like any other, and "every sale we left out" has to be true.
   const kept = new Set(guarded);
-  excludedComps = [...excludedComps, ...comps.filter((c) => !kept.has(c)).map((c) => ({ ...c, totalPence: totalOf(c), exclusionReason: slabs.has(c) ? "graded" : elsewhere.has(c) ? "setMismatch" : "nameMismatch" }))];
+  excludedComps = [...excludedComps, ...comps.filter((c) => !kept.has(c)).map((c) => ({ ...c, totalPence: totalOf(c), exclusionReason: slabs.has(c) ? "graded" : elsewhere.has(c) ? "setMismatch" : early.has(c) ? "preorder" : "nameMismatch" }))];
   const lead = ukLeads ? marketRec : rec;
   const leadUsed = lead ? lead.included || [] : [];
   const totals = leadUsed.map((c) => c.totalPence);

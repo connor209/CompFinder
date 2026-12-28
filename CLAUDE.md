@@ -509,6 +509,9 @@ stream` (the relay, only while streaming).
   keeps, shows no price before release even when cards have sold early, and hands
   over to the ordinary set page by itself.
 
+- `scripts/check-hits.mjs` — wishlist cards reaching your price: UK sold prices
+  only, said once, and that "High" is never said beside "a ballpark".
+
 - `scripts/check-play.mjs` — Higher or Lower (`/play`): which cards may be an
   answer, that a pair is 1.25 to 3 times apart and no card comes up twice, that a
   game that has started never changes, the run of days, and greps that it can't
@@ -544,6 +547,12 @@ stream` (the relay, only while streaming).
   or posted one can't be approved, a platform that never answered is never tried
   again by itself, one album is one post, and no key ends up in an address or an
   error.
+
+- `scripts/check-autoposts.mjs`: auto mode for the daily posts, run through the
+  real posting script against a fake database: off unless the switch can be read
+  and says on, every reason a post still waits for a press, what a clean week is,
+  that only our own chat can switch it on and only with a press, and that anything
+  going wrong switches it off.
 
 - `scripts/check-morning.mjs` — the morning message in Telegram: that a job
   still inside its time is judged on the day before, that the daily posts' own
@@ -1686,7 +1695,7 @@ Sylveon ex 156 read £125.55, between about £25 and about £225.
 ## Other cards and slabs that got into a price (Last Comp, 2026-12-28)
 
 Both public only, both in `priceCard()`, both measured on 553 cards with none
-losing a price. Core has the same two gaps and the app still has them.
+losing a price. Core has the same two gaps. The app has its own copy: next section.
 
 - **Base Set 2's Charizard (4/130) was half of Base Set's price.** The catalogue
   holds "4", never "4/102". `lib/set-totals.js` has each set's total and drops a
@@ -1696,6 +1705,25 @@ losing a price. Core has the same two gaps and the app still has them.
   rule misses. ACE SPEC, "good for ace grading" and Ace Trainer are pinned as raw.
 - **"In 90 days" is only said when it is.** `salesSince()` gives the day a capped
   search really starts, and the page, picture and shared words use it.
+
+## The same two guards in the app's house pricing (2026-12-28)
+
+`apps/app/lib/sale-guards.js`, called by `prefilterComps`, so it covers
+`/api/batch-comps`, the pricing queue and Quick Search. Core is untouched.
+
+- **`set-totals.js` and `slabs.js` are copies of Last Comp's**, because the
+  products never import each other. `check-batchcomps.mjs` fails if the code in
+  either pair differs. `sale-guards.js` is the app's own and decides when to ask.
+- **The set fault only bites on a bare number.** "4/102" was already covered by
+  the number guards. "4" let 4/130 through, and Quick Search's catalogue holds
+  bare numbers. It goes as `otherSet`, and needs a certain English Pokémon card,
+  a plain number and a set we hold a total for.
+- **A slab goes as `graded`**, for Pokémon only. It stands down when ours is a
+  slab, and bare "ACE" stands down when any sale calls the card an ACE SPEC.
+  "PSA/ACE ready", "ACE worthy" and "Ace Cards" stay raw here; Last Comp drops them.
+- **Not measured on real batches yet.** Actions → **Probe: other sets and unread
+  slabs** (`scripts/probe-sale-guards.mjs`, read-only) says which cards move,
+  which way, and which would lose a price.
 
 ## Every card of one Pokémon (2026-12-27)
 
@@ -1839,6 +1867,21 @@ next two days, prices included, off `lib/play-pick.js`. Prices are looked up aga
 all day, so a page that picked for itself would change the answers mid-game. **A
 day that has started is never written again**; days ahead are picked afresh each
 morning. The page's prices are that day's, and say when they were looked up.
+
+## Pages are counted, visitors aren't (Last Comp, 2026-12-28)
+
+`lib/page-counts.js`, called from `middleware.js` after the page has gone; migration
+065. One number a day per KIND of page, and per Studio post. Never which card, no
+address, no device, nothing on the visitor's device: the privacy page says so word
+for word, so a new field means changing that page first. Only whole pages opened
+from outside or reloaded, by browsers that don't call themselves robots, so it is a
+low estimate. The morning message shows yesterday's.
+
+**Wishlist hits** (`lib/hits.js`, `app/WishHits.js`): the front page says once when a
+card reaches what you'd pay. UK sold prices only, never the guide.
+
+**Pre-orders** (`preorders()` in `lib/upcoming.js`): a set listed there never counts
+a sale from before its prerelease day, as `preorder`.
 
 ## Visitors get the lookups first (Last Comp, 2026-12-28)
 
@@ -3683,6 +3726,14 @@ The width is a **preference about stationery**, remembered in `localStorage` —
 Short 20, Medium 30, Long 44 characters — and the sticker panel lists the cut
 text with a count of how many were shortened, so a wrong choice is visible
 before a hundred labels come off the roll.
+
+## The daily posts' auto mode is OFF, and only the owner turns it on
+
+Nothing is posted without an Approve press unless auto mode is on (migration 066,
+`apps/public/lib/social/auto.js`, rules in `tools/social/README.md`). **Never set
+`social_auto.is_on` by hand, in a migration or from a job**: it goes on by "auto on"
+in our own Telegram chat and a press, after seven clean days. Code may only switch it
+off. Anything that can't be read means off.
 
 ## eBay messages in Telegram (2026-12-27)
 

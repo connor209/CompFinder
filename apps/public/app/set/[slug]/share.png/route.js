@@ -1,4 +1,5 @@
 import { boardImage } from "@/lib/og-board";
+import { upcomingImage } from "@/lib/og-upcoming";
 import { setShareFields } from "@/lib/set-share";
 import { setView } from "../view";
 
@@ -30,6 +31,7 @@ export async function GET(request, { params }) {
   } catch {
     return new Response("Not found", { status: 404 });
   }
+  if (set?.upcoming) return await settled(await upcomingImage(set), { "Cache-Control": "public, max-age=0, s-maxage=3600" });
   if (!set || !set.cards.length) return new Response("Not found", { status: 404 });
 
   const fields = setShareFields({ set, cards: set.cards, ranked: set.ranked, now: new Date() });

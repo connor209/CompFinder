@@ -1,6 +1,7 @@
 /** What the morning message says. No network and no clock, so check-morning.mjs can pin it. */
 import { money, pctText } from "../../apps/public/lib/market/format.js";
 import { HELD_A_DAY, ours } from "../../apps/public/lib/budget.js";
+import { WORDS } from "../../apps/public/lib/page-counts.js";
 import { DAILY_LIMIT } from "../../apps/public/lib/studio/builds.js";
 import { costIndex, saleCost } from "../../apps/app/lib/card-costs.js";
 import { addDays, londonDay } from "../../tools/social/pick.mjs";
@@ -84,6 +85,18 @@ export function lookupsLine(l, now) {
     cut < DAILY_LIMIT && (cut ? `Ours are cut to ${cut} a day to leave room for visitors.` : `Ours are paused to keep ${HELD_A_DAY} a day for visitors.`)].filter(Boolean);
 }
 
+/** How many pages were opened yesterday. `rows` is page_counts for the last eight days, null until migration 065. */
+export function pagesLine(rows, now) {
+  if (!rows?.length) return null;
+  const day = addDays(londonDay(now), -1), on = (d) => rows.filter((r) => r.day === d), sum = (rs) => rs.reduce((t, r) => t + r.opens, 0), was = on(day);
+  if (!was.length) return ["👀 No Last Comp pages were counted yesterday, so the count may have stopped."];
+  const weekAgo = sum(on(addDays(day, -7))), kinds = new Map(), posts = was.filter((r) => r.kind === "post").sort((a, b) => b.opens - a.opens);
+  for (const r of was) kinds.set(r.kind, (kinds.get(r.kind) || 0) + r.opens);
+  const top = [...kinds].sort((a, b) => b[1] - a[1]).slice(0, 4).map(([k, c]) => `${WORDS[k] || k} ${c.toLocaleString("en-GB")}`);
+  return [`👀 Last Comp was opened ${n(sum(was), "time")} yesterday${weekAgo ? `, ${weekAgo.toLocaleString("en-GB")} a week before` : ""}`, top.join(", "),
+    posts.length > 0 && `From posts: ${posts.slice(0, 3).map((p) => `${p.key} ${p.opens.toLocaleString("en-GB")}`).join(", ")}`].filter(Boolean);
+}
+
 /** What to say the moment it matters, or null. One message a day for each. */
 export function lookupsWarning(l) {
   if (l?.mode === "full") return { job: "lookups-full", say: `⚠️ Last Comp has used up today's price lookups (${l.visitors.today.toLocaleString("en-GB")} by visitors${l.usage ? `, ${l.usage.left.toLocaleString("en-GB")} left this month` : ""}). Cards we've priced before still work. New ones say to try tomorrow.\n\nMore can be bought at sold-comps.com.` };
@@ -92,7 +105,7 @@ export function lookupsWarning(l) {
 }
 
 /** `null` for a part we couldn't read, and why is in `unread`. */
-export function message({ now, orders, sales, showMoney, catalogue, market, lookups, wrong, unread = [], late = false }) {
+export function message({ now, orders, sales, showMoney, catalogue, market, pages, lookups, wrong, unread = [], late = false }) {
   const today = londonDay(now), out = [];
   const p = (...lines) => out.push(lines.filter(Boolean).join("\n"));
   p(`Good morning. ${new Date(`${today}T12:00:00Z`).toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long", timeZone: "UTC" })}`, late && "This should have come at 7. Jobs are starting late.");
@@ -104,6 +117,8 @@ export function message({ now, orders, sales, showMoney, catalogue, market, look
   if (catalogue?.added || catalogue?.left) p(`🃏 ${n(catalogue.added, "new card")} added to Last Comp`, catalogue.left > 0 && `${n(catalogue.left, "more", "more")} it wasn't sure of`);
   const b = market && market.asOf >= addDays(today, -2) ? market.boards?.all?.week : null;
   if (b?.up?.length || b?.down?.length) p("📈 Biggest moves this week (Cardmarket averages)", ...b.up.slice(0, 3).map(move), ...b.down.slice(0, 2).map(move));
+  const seen = pagesLine(pages, now);
+  if (seen) p(...seen);
   const l = lookupsLine(lookups, now);
   if (l) p(...l);
   if (unread.length) p(`I couldn't read: ${unread.join(", ")}.`);

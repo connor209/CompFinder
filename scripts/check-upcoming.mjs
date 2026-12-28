@@ -47,4 +47,12 @@ assert.match(readFileSync(new URL("build-set-boards.mjs", import.meta.url), "utf
 assert.match(read("app/sitemap.js"), /withUpcoming/);
 assert.match(read("app/sets/page.js"), /soon\.map/);
 assert.ok(!/dearest|\bchase\b|expected|rumou?r|might be|around £|—|–/i.test([...words, page.replace(/\/\*[\s\S]*?\*\//g, "")].join("\n")), "plain words, and only what is confirmed");
+{
+  const { preorders } = await import("../apps/public/lib/upcoming.js"), { priceCard } = await import("../apps/public/lib/price.js");
+  const sale = (endedAt, pence = 1000) => ({ title: "Mega Lucario Z ex 150/110 Flowing Fists", itemPricePence: pence, postagePence: 0, endedAt, itemLocation: "London, United Kingdom", soldCurrency: "GBP" });
+  const s = [sale("2027-01-10T12:00:00Z", 9000), sale("2027-01-22T23:30:00Z", 9000), sale("2027-01-23T10:00:00Z"), sale("2027-02-10T10:00:00Z"), sale(null)];
+  assert.equal(preorders(s, "Flowing Fists").length, 2, "sold before the prerelease"); assert.equal(preorders(s, "Surging Sparks").length, 0); assert.equal(preorders(s, null).length, 0);
+  const r = priceCard({ name: "Mega Lucario Z ex", number: "150", set: "Flowing Fists", q: "Mega Lucario Z ex 150 Flowing Fists" }, s);
+  assert.equal(r.excludedComps.filter((c) => c.exclusionReason === "preorder").length, 2, "each is left out, with why"); assert.equal(r.used + r.excluded, s.length);
+}
 console.log("upcoming sets: confirmed facts at the address the set keeps, no price before it's out, and the ranking takes over by itself.");

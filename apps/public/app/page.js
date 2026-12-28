@@ -1,5 +1,6 @@
 import Splash from "./Splash";
 import CardChart from "./CardChart";
+import WishHits from "./WishHits";
 import Link from "next/link";
 import { CardArt } from "./ui";
 import { snapshot } from "./market/cached";
@@ -52,6 +53,7 @@ export default async function Home() {
     <main className="home">
       <Splash />
       <div className="screen">
+        <WishHits />
         <h1>Found a card? See what it really sells for.</h1>
         <p className="lead">Type its name and number into the box. You get the price people paid on eBay UK, and every sale behind it.</p>
         {lanes.length > 0 && (
