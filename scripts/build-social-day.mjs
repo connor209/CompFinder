@@ -5,6 +5,7 @@
  *   node scripts/build-social-day.mjs --dry-run            # pick and print; draws and saves nothing
  *   node scripts/build-social-day.mjs --out posts          # and draw them, and save the day
  *   node scripts/build-social-day.mjs --day 2026-12-30     # another day
+ *   node scripts/build-social-day.mjs --only quiz --out posts  # draw one saved post again (comp or quiz), same card and figures
  *
  * Spends no SoldComps requests: `track-sold.mjs --social`, run just before it,
  * looks up tonight's set. Nothing is posted from here. A post that can't be
@@ -14,14 +15,14 @@ import { appendFileSync, existsSync, mkdirSync, readdirSync, rmSync, writeFileSy
 import { basename, join } from "node:path";
 import { allowedPicture } from "../apps/public/lib/studio/pictures.js";
 import { CONFIG } from "../tools/social/config.mjs";
-import { CAPTIONS, addDays, londonDay, pickDay } from "../tools/social/pick.mjs";
+import { CAPTIONS, addDays, londonDay, pickDay, redraw } from "../tools/social/pick.mjs";
 import { makeVideo } from "../tools/social/video.mjs";
 import { daySet } from "../tools/social/templates.mjs";
 import { setSize } from "./lib/image-sources.mjs";
 import { chunks, makeRest, pool } from "./lib/rest.mjs";
 
 const args = process.argv.slice(2), dry = args.includes("--dry-run"), argOf = (n) => { const i = args.indexOf(n); return i >= 0 ? args[i + 1] : null; };
-const day = argOf("--day") || londonDay(Date.now()), out = argOf("--out") || "tools/social/out";
+const day = argOf("--day") || londonDay(Date.now()), out = argOf("--out") || "tools/social/out", only = argOf("--only");
 if (!/^\d{4}-\d\d-\d\d$/.test(day)) { console.error("--day wants a date like 2026-12-30."); process.exit(1); }
 const url = process.env.NEXT_PUBLIC_SUPABASE_URL, key = process.env.SUPABASE_SERVICE_ROLE_KEY;
 if (!url || !key) { console.error("NEXT_PUBLIC_SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY are required."); process.exit(1); }
@@ -72,7 +73,13 @@ const cardsOn = (d) => [d.comp, ...(d.top?.cards || []), ...(d.moves?.up || []),
 // A card whose picture won't load has a reason against it like any other, so the day is picked again without it.
 const noPicture = new Set();
 let picked;
-for (let go = 0; ; go++) {
+if (only) {
+  const r = redraw(history.find((h) => h.day === day)?.payload, only, sales);
+  if (r.why) { console.error(`Not drawn again: ${r.why}.`); process.exit(1); }
+  picked = r.day; canSave = false;
+  if (!(await picture(picked[only].image))) { console.error("Not drawn again: its picture won't load."); process.exit(1); }
+}
+for (let go = 0; !only; go++) {
   picked = pickDay({ day, items, looks, sales, history, asked, noPicture });
   const bad = (await pool(cardsOn(picked), 4, async (c) => ((await picture(c.image)) ? null : c.id))).filter(Boolean).filter((id) => !noPicture.has(id));
   if (!bad.length) break;
@@ -95,9 +102,9 @@ const each = async (d, f) => {
   const one = (c) => (c ? f(c) : null), many = async (cs) => { const r = []; for (const c of cs) r.push(await f(c)); return r; };
   return { ...d, comp: await one(d.comp), quiz: await one(d.quiz), answer: await one(d.answer), top: d.top && { ...d.top, cards: await many(d.top.cards) }, moves: d.moves && { ...d.moves, up: await many(d.moves.up), down: await many(d.moves.down) } };
 };
-if (!picked.top) picked.held.video = "there is no Top 5 today to make it from";
+if (!picked.top && !only) picked.held.video = "there is no Top 5 today to make it from";
 picked = await each(picked, withTotal);
-if (picked.comp) picked.captions.comp = CAPTIONS.comp(picked.comp);
+if (picked.comp && !only) picked.captions.comp = CAPTIONS.comp(picked.comp);
 
 const pic = await each(picked, async (c) => ({ ...c, image: pictures.get(c.image) }));
 if (!dry) {
@@ -105,6 +112,8 @@ if (!dry) {
   if (existsSync(out)) readdirSync(out).filter((f) => /^[1-5]-[\w-]+\.(png|mp4)$/.test(f)).forEach((f) => rmSync(join(out, f)));
   const { render } = await import("../tools/social/render.mjs");
   const { made, held } = await render(daySet(pic), out);
+  // The one already waiting is better than none.
+  if (only && held.length) { console.error(`Not drawn again: ${held[0].why.join("; ")}.`); process.exit(1); }
   // One bad picture holds its whole post: half a carousel isn't one.
   const slotOf = (name) => ({ 1: "comp", 2: "top", 3: "movers", 4: "video" })[name[0]] || (name.endsWith("answer") ? "answer" : "quiz");
   for (const h of held) {
@@ -124,7 +133,7 @@ if (!dry) {
 
 const pounds = (p) => `£${(p / 100).toFixed(2)}`, NAMES = { comp: "Comp of the Day", top: "Top 5", movers: "Movers", video: "Top 5 video", quiz: "Higher or Lower", answer: "Yesterday's answer" };
 const lines = [`# Posts for ${day}`, ""];
-for (const [k, name] of Object.entries(NAMES)) lines.push(picked.held[k] ? `- **${name}: HELD.** ${picked.held[k]}` : `- **${name} (${CONFIG.at[k === "answer" ? "comp" : k]}):** ${picked.captions[k] || "not made on a dry run"}`);
+for (const [k, name] of Object.entries(NAMES)) if (!only || k === only) lines.push(picked.held[k] ? `- **${name}: HELD.** ${picked.held[k]}` : `- **${name} (${CONFIG.at[k === "answer" ? "comp" : k]}):** ${picked.captions[k] || "not made on a dry run"}`);
 if (picked.top) lines.push("", `Top 5: ${picked.top.cards.map((c) => `${c.name} ${c.number} ${pounds(c.medianPence)} (${c.sales} sales)`).join(", ")}`);
 if (picked.moves) lines.push("", `Movers: ${[...picked.moves.up, ...picked.moves.down].map((c) => `${c.name} ${c.number} ${pounds(c.wasPence)} to ${pounds(c.nowPence)}`).join(", ")}`);
 if (picked.passedOver.length) lines.push("", ...picked.passedOver.map((w) => `Passed over: ${w}`));

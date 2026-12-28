@@ -57,6 +57,19 @@ export function facts(item, look, sales, asOf, { noPicture = new Set(), config: 
   return c;
 }
 
+/**
+ * A saved day cut down to one post, to draw that one again. The card, figures
+ * and caption stay as saved: only each sale's day is read afresh, and if the
+ * sales aren't the ones it was made from any more, it says so instead.
+ */
+export function redraw(saved, slot, sales) {
+  const c = saved?.[slot];
+  if (!["comp", "quiz"].includes(slot) || !c || !saved.captions?.[slot]) return { why: `there is no saved ${slot} for that day` };
+  const { strip } = facts(c, null, sales.filter((s) => s.card_id === c.id), saved.asOf);
+  if (strip.map((s) => s.pence).join() !== c.strip.map((s) => s.pence).join()) return { why: `${c.name}'s sales have changed since it was picked` };
+  return { day: { day: saved.day, asOf: saved.asOf, comp: null, top: null, moves: null, quiz: null, answer: null, [slot]: { ...c, strip }, held: {}, passedOver: [], captions: { [slot]: saved.captions[slot] } } };
+}
+
 /** Why a card's price is too old for a post going out at `when` (ms), or null. */
 const stale = (c, when, C) => (!c.lookedAt || when - Date.parse(c.lookedAt) > C.staleHours * 3600000 ? `price is over ${C.staleHours} hours old when it goes out` : null);
 

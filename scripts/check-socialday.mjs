@@ -6,7 +6,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { CONFIG } from "../tools/social/config.mjs";
-import { addDays, chase, facts, londonDay, londonTime, pickDay, pictureOk, rotation, spread, tonight } from "../tools/social/pick.mjs";
+import { addDays, chase, facts, londonDay, londonTime, pickDay, pictureOk, redraw, rotation, spread, tonight } from "../tools/social/pick.mjs";
 
 const DAY = "2026-12-28", ASOF = "2026-12-27", FRESH = "2026-12-28T02:10:00Z", H = 3600000;
 let n = 0;
@@ -108,6 +108,14 @@ assert.match(some([{ day: "2026-12-26", payload: { quiz: asked } }]).held.answer
 for (const text of Object.values(some([{ day: "2026-12-27", payload: { quiz: asked } }]).captions)) assert.ok(!/undefined|NaN|null|—|dearest|circle back/i.test(text), text);
 assert.ok(!some().captions.quiz.includes("90.00"), "the question doesn't give the answer away");
 assert.deepEqual(Object.keys(pickDay({ day: DAY, items: [], looks: [], sales: [] }).held).sort(), ["answer", "comp", "movers", "quiz", "top"], "with no data every post is held");
+
+/* -- drawing one again ----------------------------------------------------------- */
+{
+  const day = some(), rows = four.flatMap((x) => x.s), old = { ...day, quiz: { ...day.quiz, strip: day.quiz.strip.map(({ pence }) => ({ pence })) } }, r = redraw(old, "quiz", rows).day;
+  assert.deepEqual([r.quiz, r.captions, r.comp, r.top], [day.quiz, { quiz: day.captions.quiz }, null, null], "the same card, figures and words, with each sale's day, and nothing else");
+  assert.match(redraw(old, "quiz", rows.slice(0, -1).filter((s) => s.pence !== 9000)).why, /sales have changed/);
+  for (const [d, slot] of [[old, "top"], [null, "quiz"], [{ ...old, quiz: null }, "quiz"]]) assert.match(redraw(d, slot, rows).why, /no saved/);
+}
 
 /* -- the jobs ------------------------------------------------------------------- */
 const job = readFileSync(new URL("./build-social-day.mjs", import.meta.url), "utf8"), track = readFileSync(new URL("./track-sold.mjs", import.meta.url), "utf8"), flow = readFileSync(new URL("../.github/workflows/social-day.yml", import.meta.url), "utf8");
