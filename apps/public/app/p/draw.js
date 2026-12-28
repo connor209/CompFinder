@@ -2,7 +2,7 @@ import { ImageResponse } from "next/og";
 import { OG, OG_FACE, ogFonts } from "@/lib/og";
 import { fit } from "@/lib/share-card";
 import { longDate, money } from "@/lib/market/format";
-import { LEAN, SHAPES, basisLine, exact, factsOf, formatOf, layout, linkFor, numbered, pagesOf, pictureName, priceText, swingLine, swingPct, totalOf, underLine } from "@/lib/studio/post";
+import { LEAN, SHAPES, basisLine, exact, factsOf, formatOf, layout, linkFor, numbered, pagesOf, pictureName, priceText, sideTrim, swingLine, swingPct, totalOf, underLine } from "@/lib/studio/post";
 import { loadArt } from "@/lib/studio/art";
 import { qrPath } from "@/lib/qr";
 import { Lockup, Mark } from "../Brand";
@@ -28,7 +28,7 @@ export async function drawPost(post, shape = "portrait", page = 1) {
   const only = items[0], title = kind === "one" ? pictureName(only, post) : kind === "end" ? "What are yours worth?" : post.title;
   const subtitle = kind === "one" ? [only.set, only.kind === "card" && only.number].filter(Boolean).join(", ") : kind === "end" ? "Type any card, see what it sells for in the UK. Free." : [post.subtitle, format === "guess" && (hide ? "Answers in the next picture" : "The answers")].filter(Boolean).join(". ");
   const wide = shape === "landscape", story = shape === "story";
-  const side = wide ? 40 : 46;
+  const side = (wide ? 40 : 46) + sideTrim(SHAPES[shape]);
   // Instagram covers the top and bottom of a story with its own buttons.
   const top = story ? 200 : wide ? 26 : 42, bottom = story ? 250 : wide ? 22 : 36;
   const inner = W - side * 2;

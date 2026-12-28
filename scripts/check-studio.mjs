@@ -7,7 +7,7 @@ import { evidenceCsv, evidenceFor, pricesFrom } from "../apps/public/lib/studio/
 import { readFileSync, readdirSync, statSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { BASES, FORMATS, MAX_ITEMS, SHAPES, basisLine, captions, cleanPost, codeFor, codeFrom, factsOf, formatOf, isCode, layout, linkFor, numbered, pagesOf, pictureName, priceText, problems, swingLine, swingPct, totalOf, underLine } from "../apps/public/lib/studio/post.js";
+import { BASES, FORMATS, MAX_ITEMS, SHAPES, basisLine, captions, cleanPost, codeFor, codeFrom, factsOf, formatOf, isCode, layout, linkFor, numbered, pagesOf, pictureName, priceText, sideTrim, problems, swingLine, swingPct, totalOf, underLine } from "../apps/public/lib/studio/post.js";
 import { swingOf } from "../apps/public/lib/studio/swings.js";
 import { fillBudget, ideasFor, mixed, wordsFor, wordsForFormat } from "../apps/public/lib/studio/ideas.js";
 import { artUrl } from "../apps/public/lib/studio/art.js";
@@ -70,12 +70,14 @@ known.set(9, card(9, { kind: "sealed", number: null, name: "Elite Trainer Box" }
 
 /* -- laying it out ------------------------------------------------------- */
 for (const [shape, [w, h]] of Object.entries(SHAPES)) for (const n of [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15]) {
-  const b = layout(n, w - 92, h * 0.68, { words: 70 });
+  const across = w - 92 - sideTrim([w, h]) * 2, b = layout(n, across, h * 0.68, { words: 70 });
   ok(`${n} on ${shape} all have a place`, b.cols * b.rows >= n && b.w > 40);
-  ok(`${n} on ${shape} fit across`, b.cols * b.w <= w - 92);
+  ok(`${n} on ${shape} fit across`, b.cols * b.w <= across);
   ok(`${n} on ${shape} fit down (${b.cols}x${b.rows}, ${b.h})`, b.rows * (b.h + 70) <= h * 0.68 + 1);
 }
-eq("fifteen on a feed post is five by three", layout(15, 988, 900).cols, 5);
+eq("Instagram's 3:4 frame takes 34px off each side of a feed post, and nothing off the rest", Object.values(SHAPES).map(sideTrim), [34, 0, 0, 0]);
+for (const f of ["apps/public/app/p/draw.js", "apps/public/app/post/[date]/[kind]/[shape]/route.js"]) ok(`${f} keeps clear of what Instagram trims`, /const side = .*sideTrim\(/.test(read(f)));
+eq("fifteen on a feed post is five by three", layout(15, 920, 900).cols, 5);
 {
   const post = { items: Array.from({ length: 32 }, (_, i) => card(i + 1)), per: 15 };
   eq("carousel pages", pagesOf(post).map((p) => p.items.length), [15, 15, 2]);

@@ -13,6 +13,13 @@ import { LANGS } from "../market/items-shared.js";
 
 export const MAX_ITEMS = 60;
 export const SHAPES = { portrait: [1080, 1350], square: [1080, 1080], story: [1080, 1920], landscape: [1200, 675] };
+/**
+ * What Instagram trims off each side of a shape. It shows posts in 3:4 frames
+ * and enlarges a 4:5 picture until it fills one, so a feed post loses 34px a
+ * side. The file stays 4:5, the tallest Meta's posting API takes; nothing that
+ * matters goes in the strip.
+ */
+export const sideTrim = ([w, h]) => (w * 5 === h * 4 ? Math.ceil((w - h * 3 / 4) / 2) : 0);
 export const SHAPE_LABELS = { portrait: "Feed", square: "Square", story: "Story", landscape: "X" };
 export const PER_PAGE = [15, 12, 9, 8, 6, 4, 1];
 
