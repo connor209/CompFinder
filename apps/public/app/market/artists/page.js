@@ -29,7 +29,7 @@ export default async function ArtistsPage() {
             <span className="stand fan">{a.top.slice(0, 3).map((c) => <CardArt key={c.id} src={c.image} alt={c.name} />)}</span>
             <b>{a.name}</b>
             <span>{a.cards} cards, {money(a.totalPence)} together</span>
-            <span>{flat(a.month) ? "Steady over 30 days" : <><Pct value={a.month} /> in 30 days</>}</span>
+            {a.month != null && <span>{flat(a.month) ? "Steady over 30 days" : <><Pct value={a.month} /> in 30 days</>}</span>}
           </Link>
         ))}
       </div>

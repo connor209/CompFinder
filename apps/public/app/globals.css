@@ -189,6 +189,7 @@ a.ln:hover > :first-child, a.ln:hover .title { text-decoration:underline; }
 .caveat { margin:12px 0 0; color:var(--warn); font-size:15.5px; font-weight:600; max-width:46em; }
 .caveat[data-tone="info"] { color:var(--soft); font-weight:500; }
 .basis { margin-top:36px; max-width:80ch; }
+.home .notice { margin:0 0 30px; }
 .empty { margin-top:30px; }
 .steps { margin:16px 0 0; padding-left:22px; max-width:56ch; line-height:1.5; }
 .steps li + li { margin-top:8px; }
