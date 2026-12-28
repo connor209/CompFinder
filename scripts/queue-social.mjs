@@ -3,6 +3,7 @@
  * build-social-day.mjs. Publishes nothing: that needs a press.
  *
  *   node scripts/queue-social.mjs --out posts
+ *   node scripts/queue-social.mjs --out posts --only quiz   # one post drawn again; the rest keep their approvals
  *   node scripts/queue-social.mjs --made        # only says whether today's are already made
  *
  * A post already going out or posted today is left alone. Anything else drawn
@@ -18,7 +19,7 @@ import { addDays, londonDay, londonTime } from "../tools/social/pick.mjs";
 import { makeTelegram } from "../tools/social/telegram.mjs";
 import { makeRest } from "./lib/rest.mjs";
 
-const i = process.argv.indexOf("--out"), out = i > 0 ? process.argv[i + 1] : "posts", E = process.env;
+const i = process.argv.indexOf("--out"), out = i > 0 ? process.argv[i + 1] : "posts", E = process.env, o = process.argv.indexOf("--only"), only = o > 0 ? process.argv[o + 1] : null;
 const url = (E.NEXT_PUBLIC_SUPABASE_URL || "").replace(/\/+$/, ""), key = E.SUPABASE_SERVICE_ROLE_KEY, token = E.AUDIT_TOKEN, chat = E.TELEGRAM_CHAT_ID;
 if (process.argv.includes("--made")) {
   // Drawing a day again undoes its approvals, so a timer that goes off late must find it done.
@@ -61,7 +62,7 @@ await tg.call("setWebhook", { url: HOOK_URL, secret_token: hookSecret(token), al
 
 const names = readdirSync(out).sort(), rows = [], held = [];
 for (const slot of Object.keys(NAMES)) {
-  if (gone.has(slot)) continue;
+  if (gone.has(slot) || (only && slot !== only)) continue;
   const mine = names.filter((f) => FILES[slot].test(f)), rev = randomBytes(6).toString("hex"), at = CONFIG.at[slot] || CONFIG.at.comp;
   const why = picked.held[slot] || (mine.length && picked.captions[slot] ? null : "it wasn't drawn");
   const files = []; if (!why) for (const [n, f] of mine.entries()) files.push(await put(join(out, f), rev, n + 1));

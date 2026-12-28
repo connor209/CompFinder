@@ -34,6 +34,8 @@ minutes, **Post what's approved**) posts rows that say approved and are due.
 
 - **Nothing goes out without a press**, and nothing after 22:00 or on another day.
 - **Drawn again means asked again.** Buttons are signed with the drawing and the chat.
+- **One post can be drawn again** (`only` in the workflow: comp or quiz). Same card, figures
+  and words, and the other posts keep their approvals. `again` redoes the whole day.
 - **Never twice.** Progress is saved per platform. If Meta never answered the last
   call, that platform is left for a person to look at and isn't retried.
 - Secrets, in GitHub only: `TELEGRAM_BOT_TOKEN`, `TELEGRAM_CHAT_ID`,

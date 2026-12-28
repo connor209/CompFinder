@@ -25,6 +25,11 @@ on:
         description: "Draw today's again if they're already made. Anything approved has to be approved again"
         type: boolean
         default: false
+      only:
+        description: "Draw just this one again, same card and figures. It has to be approved again; the rest are left alone"
+        type: choice
+        options: ['', comp, quiz]
+        default: ''
       only_print:
         description: "Only print what a day would be, saving and sending nothing: a date like 2026-12-30"
         type: string
@@ -60,7 +65,7 @@ jobs:
           node scripts/build-social-day.mjs --dry-run --day "$DAY"
       - name: Already made?
         id: day
-        if: ${{ !inputs.only_print && !inputs.again }}
+        if: ${{ !inputs.only_print && !inputs.again && !inputs.only }}
         run: node scripts/queue-social.mjs --made
       - name: Install
         if: ${{ !inputs.only_print && !steps.day.outputs.made }}
@@ -70,7 +75,7 @@ jobs:
           npx playwright install --with-deps chromium
           command -v ffprobe || sudo apt-get install -y -q ffmpeg
       - name: Look up tonight's set
-        if: ${{ !inputs.only_print && !steps.day.outputs.made && (github.event_name == 'schedule' || inputs.look_up) }}
+        if: ${{ !inputs.only_print && !steps.day.outputs.made && !inputs.only && (github.event_name == 'schedule' || inputs.look_up) }}
         # A few cards that won't look up is ordinary, and what is missing is held.
         continue-on-error: true
         env:
@@ -79,15 +84,18 @@ jobs:
         run: node scripts/track-sold.mjs --social
       - name: Pick and draw
         if: ${{ !inputs.only_print && !steps.day.outputs.made }}
-        run: node scripts/build-social-day.mjs --out posts
+        env:
+          ONLY: ${{ inputs.only }}
+        run: node scripts/build-social-day.mjs --out posts ${ONLY:+--only "$ONLY"}
       - name: Ask for approval
         if: ${{ !inputs.only_print && !steps.day.outputs.made }}
         env:
+          ONLY: ${{ inputs.only }}
           AUDIT_TOKEN: ${{ secrets.AUDIT_TOKEN }}
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
           META_PAGE_TOKEN: ${{ secrets.META_PAGE_TOKEN }}
-        run: node scripts/queue-social.mjs --out posts
+        run: node scripts/queue-social.mjs --out posts ${ONLY:+--only "$ONLY"}
       - if: ${{ failure() || cancelled() }}
         env:
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
