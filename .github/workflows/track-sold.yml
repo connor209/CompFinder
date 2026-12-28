@@ -49,6 +49,7 @@ jobs:
       - name: Install
         run: npm ci --no-audit --no-fund
       - name: Track
+        id: track
         env:
           NEXT_PUBLIC_SUPABASE_URL: ${{ secrets.NEXT_PUBLIC_SUPABASE_URL }}
           SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
@@ -76,9 +77,11 @@ jobs:
         if: always()
         run: |
           { echo '```'; cat run.log 2>/dev/null || echo "(no output)"; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
-      - if: ${{ failure() || cancelled() }}
+      # Not on a dry run, which loses nothing and is watched by whoever pressed it.
+      - if: ${{ (failure() || cancelled()) && !inputs.dry_run }}
         env:
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+          WHAT: ${{ steps.track.outcome == 'success' && 'The eBay prices were looked up, but the list of sets on Last Comp was not refreshed.' || 'The sold tracker stopped early. Some eBay prices were not looked up.' }}
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
-        run: node scripts/tell-social.mjs "The sold tracker stopped early. Some eBay prices weren't looked up."
+        run: node scripts/tell-social.mjs "$WHAT"
