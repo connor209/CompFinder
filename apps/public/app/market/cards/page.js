@@ -31,7 +31,7 @@ export default async function CardsPage({ searchParams }) {
         <label>Era<select name="lane" defaultValue={f.lane}><option value="">All eras</option>{Object.values(LANES).map((l) => <option key={l.key} value={l.key}>{l.label}</option>)}</select></label>
         <label>From £<input name="min" inputMode="decimal" defaultValue={f.min} placeholder="0" /></label>
         <label>To £<input name="max" inputMode="decimal" defaultValue={f.max} placeholder="Any" /></label>
-        <label>Order<select name="sort" defaultValue={f.sort}><option value="value">Dearest</option><option value="cheap">Cheapest</option><option value="up">Rising, 30 days</option><option value="down">Falling, 30 days</option></select></label>
+        <label>Order<select name="sort" defaultValue={f.sort}><option value="value">Most expensive</option><option value="cheap">Cheapest</option><option value="up">Rising, 30 days</option><option value="down">Falling, 30 days</option></select></label>
         {f.artist && <input type="hidden" name="artist" value={f.artist} />}
         {f.set && <input type="hidden" name="set" value={f.set} />}
         <button className="btn">Show</button>

@@ -12,7 +12,7 @@ export const dynamic = "force-dynamic";
 const SIZE = 60;
 const GENERATIONS = ["Red and Blue", "Gold and Silver", "Ruby and Sapphire", "Diamond and Pearl", "Black and White", "X and Y", "Sun and Moon", "Sword and Shield", "Scarlet and Violet"];
 const ORDERS = {
-  value: ["Dearest card", (a, b) => b.pence - a.pence || a.no - b.no],
+  value: ["Most expensive card", (a, b) => b.pence - a.pence || a.no - b.no],
   cards: ["Most cards", (a, b) => b.en + b.ja - a.en - a.ja || a.no - b.no],
   number: ["Pokédex number", (a, b) => a.no - b.no],
   name: ["A to Z", (a, b) => a.name.localeCompare(b.name, "en")]
@@ -22,7 +22,7 @@ const one = (p, k) => String((Array.isArray(p[k]) ? p[k][0] : p[k]) || "").trim(
 export async function generateMetadata({ searchParams }) {
   const p = (await searchParams) || {};
   const title = "Pokémon card prices by Pokémon";
-  const description = "Pick a Pokémon and see what its cards are worth, English and Japanese, dearest first. European averages from Cardmarket in pounds, updated every morning.";
+  const description = "Pick a Pokémon and see what its cards are worth, English and Japanese, most expensive first. European averages from Cardmarket in pounds, updated every morning.";
   // The plain page is for search engines, once there is something on it.
   const plain = !["q", "gen", "sort", "page"].some((k) => one(p, k)) && !!(await pokemonList());
   return {
@@ -59,7 +59,7 @@ export default async function PokemonIndexPage({ searchParams }) {
         {!index ? <Note>These prices aren&rsquo;t ready yet. They are rebuilt every morning. In the meantime you can <Link className="link" href="/">price any English card</Link>.</Note>
           : !list.length ? <Note>No Pokémon with a priced card matches that. <Link className="link" href="/pokemon">Show them all</Link></Note> : (
             <>
-              <p className="micro listcount">{list.length === 1 ? "1 Pokémon" : `${list.length.toLocaleString("en-GB")} Pokémon`}, each shown on its dearest card</p>
+              <p className="micro listcount">{list.length === 1 ? "1 Pokémon" : `${list.length.toLocaleString("en-GB")} Pokémon`}, each shown on its most expensive card</p>
               <PokemonShelf list={list.slice((page - 1) * SIZE, page * SIZE)} />
               {pages > 1 && (
                 <div className="pager">

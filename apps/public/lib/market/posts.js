@@ -71,7 +71,7 @@ function turn(list, date, offset) {
 function groupPost(g, path, what) {
   return g && {
     title: g.name, eyebrow: `${what} · ${g.cards} cards · ${money(g.totalPence)} together`, rows: g.top.map(rowOf), path,
-    hook: `${g.name}: the dearest cards${g.month != null ? ` (typical card ${pctText(g.month)} this month)` : ""}`
+    hook: `${g.name}: the most expensive cards${g.month != null ? ` (typical card ${pctText(g.month)} this month)` : ""}`
   };
 }
 

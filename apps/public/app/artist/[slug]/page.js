@@ -20,7 +20,7 @@ export async function generateMetadata({ params }) {
   const { slug, s, artist } = await find(params);
   if (!artist) return { title: "Artist", robots: { index: false, follow: true } };
   const title = `${artist.name} Pokémon cards: values and price moves`;
-  const description = `${artist.cards} cards illustrated by ${artist.name}, dearest first. ${artist.top[0].name} from ${artist.top[0].set} leads at about ${money(artist.top[0].pence)}.`;
+  const description = `${artist.cards} cards illustrated by ${artist.name}, most expensive first. ${artist.top[0].name} from ${artist.top[0].set} leads at about ${money(artist.top[0].pence)}.`;
   const images = [{ url: `/post/${s.asOf}/artist-${slug}/landscape`, width: 1200, height: 675, alt: title }];
   return { title, description, alternates: { canonical: `/artist/${slug}` }, openGraph: { title, description, images }, twitter: { card: "summary_large_image", images: [images[0].url] } };
 }
@@ -41,7 +41,7 @@ export default async function ArtistPage({ params }) {
         <div className="stat"><span className="eyebrow">Typical card, 30 days</span><span className="figure md"><Pct value={artist.month} /></span></div>
       </div>
       {artist.mover && <Board title="Biggest riser, 30 days" rows={[artist.mover]} />}
-      <h2 style={{ marginTop: 34 }}>Dearest first</h2>
+      <h2 style={{ marginTop: 34 }}>Most expensive first</h2>
       {list ? <CardRows rows={list.rows} /> : <Board title="Top cards" rows={artist.top} />}
       <p className="body" style={{ marginTop: 12 }}><Link className="link" href={`/market/cards?artist=${slug}`}>Filter {artist.name}&rsquo;s cards</Link></p>
       <Basis s={s} />

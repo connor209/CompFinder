@@ -35,7 +35,7 @@ const LISTS = {
   }
 };
 const FILTERS = ["q", "type", "lang", "set", "min", "max", "sort", "page"];
-const ORDERS = [["value", "Dearest"], ["cheap", "Cheapest"], ["up", "Rising, 30 days"], ["new", "Newest"]];
+const ORDERS = [["value", "Most expensive"], ["cheap", "Cheapest"], ["up", "Rising, 30 days"], ["new", "Newest"]];
 const SIZE = 48;
 
 const one = (p, k) => String((Array.isArray(p[k]) ? p[k][0] : p[k]) || "").trim();

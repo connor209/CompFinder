@@ -62,7 +62,7 @@ export default function Pictures({ first }) {
 
   return (
     <div className="builds pics">
-      <p className="says">What we have a price for and no picture of, dearest first.</p>
+      <p className="says">What we have a price for and no picture of, most expensive first.</p>
       <p className="micro">Find the same card on TCGplayer, Limitless or the Japanese Pokémon card site, and paste the page&rsquo;s address. Check the printing: a stamped or patterned copy is a different card.</p>
       <form className="filters" onSubmit={(e) => { e.preventDefault(); go({}); }}>
         <label className="full">Find one<input value={want.q} onChange={(e) => setWant({ ...want, q: e.target.value })} placeholder="Name, number or set" /></label>
