@@ -2,12 +2,15 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { CONDITIONS, LIMIT, readCollectionCsv, readHoldings, summarise, toCsv, today, unitValue, worthOverTime, writeHoldings } from "@/lib/collection";
+import { compareVisits, dayWords, forgetVisits, localDay, readVisits, rollVisits, snapshot, writeVisits } from "@/lib/since";
 import { queryForCard } from "@/lib/card-query";
 import { useLive } from "@/lib/use-live";
 import { DEFAULT_POSTAGE_PENCE, FEE_FIXED_PENCE, FEE_RATE } from "@/lib/verdict";
 import { cardPath, money, pctText, tone } from "@/lib/market/format";
+import { gbp } from "@/lib/money";
 import AddCard from "../AddCard";
 import LineChart from "../LineChart";
+import { Way } from "../Pct";
 import { CardArt } from "../ui";
 import { Note, PageHead } from "../Brand";
 
@@ -19,6 +22,7 @@ export default function Collection() {
   const [weekly, setWeekly] = useState(null);
   const [sort, setSort] = useState("value");
   const [note, setNote] = useState(null);
+  const [since, setSince] = useState(null);
   const file = useRef(null);
   useEffect(() => { setList(readHoldings()); }, []);
   const holdings = list || [];
@@ -38,6 +42,18 @@ export default function Collection() {
       .catch(() => {});
     return () => { alive = false; };
   }, [idKey]);
+
+  // Prices that failed to load aren't written down, or next time they'd be missing.
+  useEffect(() => {
+    if (!list) return;
+    if (!list.length) { forgetVisits(); setSince(null); return; }
+    if (state !== "ready" || !live.size) return;
+    const day = localDay();
+    const visits = rollVisits(readVisits(), snapshot(list, live), day, new Set(list.map((h) => h.key)));
+    writeVisits(visits);
+    const moved = compareVisits(visits.prev, list, live);
+    setSince(moved && { ...moved, when: dayWords(moved.date, day) });
+  }, [list, live, state]);
 
   const t = summarise(holdings, live);
   const worth = weekly ? worthOverTime(holdings, weekly) : { points: [], cards: 0 };
@@ -94,6 +110,8 @@ export default function Collection() {
           <div>
             <p className="price-l">Your collection is worth about</p>
             <b className="block">{state === "loading" && !live.size ? "…" : money(t.valuePence)}</b>
+            {since && <p className="since">{since.flat ? "No real change" : <Way tone={since.deltaPence < 0 ? "down" : "up"}>{since.deltaPence < 0 ? "Down" : "Up"} £{Math.round(Math.abs(since.deltaPence) / 100).toLocaleString("en-GB")}</Way>} since {since.when}
+              {since.compared < since.total && <span>Counts {since.compared} of your {since.total} cards, the ones we can compare fairly.</span>}</p>}
             <div className="ln"><span>{t.gainPence < 0 ? "Below" : "Above"} what you paid</span>
               <b>{t.costed ? <span className="pct" data-tone={tone(t.gainPct ?? t.gainPence)}>{money(Math.abs(t.gainPence))}{t.gainPct != null && ` (${pctText(t.gainPct)})`}</span> : "—"}</b></div>
             <div className="ln"><span>In your pocket if you sold it all on eBay</span><b>{money(net)}</b></div>
@@ -111,6 +129,21 @@ export default function Collection() {
             </div>
           )}
         </div>
+      )}
+
+      {since?.movers.length > 0 && (
+        <section className="moved">
+          <h2>What moved since {since.when}</h2>
+          {since.movers.map((m) => (
+            <Link className="mover" href={cardPath(m.q)} key={m.id}>
+              <CardArt src={m.image} alt="" className="xs" />
+              <span className="who"><b>{m.name}{m.qty > 1 ? ` ×${m.qty}` : ""}</b><span>{[m.number, m.set].filter(Boolean).join(" · ")}</span></span>
+              <span className="fig"><Way tone={m.deltaPence < 0 ? "down" : "up"}>{m.deltaPence < 0 ? "−" : "+"}{gbp(Math.abs(m.deltaPence))}</Way><span>{gbp(m.wasPence)} to <b>{gbp(m.pence)}</b>{m.qty > 1 && " each"}</span><span>{m.source}</span></span>
+            </Link>
+          ))}
+          <p className="micro">Only cards you had both times, in the same number and condition, with the same kind of price. Adding a card never counts as a gain.
+            {since.doubted > 0 && ` ${since.doubted} moved too far to believe, so we left ${since.doubted === 1 ? "it" : "them"} out.`}</p>
+        </section>
       )}
 
       <AddCard label="Add a card you own" onPick={(c) => save([{ ...c, key: `${c.id}-${Date.now()}`, qty: 1, condition: "NM", costPence: null, ownPence: null }, ...holdings])} />

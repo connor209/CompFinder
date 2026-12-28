@@ -303,6 +303,12 @@ a.stat:hover .eyebrow { text-decoration:underline; }
 .hero > * { min-width:0; }
 .hero .block { margin-bottom:18px; }
 .hero .micro { margin-top:12px; }
+.since { margin:0 0 10px; font-size:21px; line-height:1.3; font-weight:800; letter-spacing:-.012em; }
+.since .pct { font-weight:900; }
+.since > span:not(.pct) { display:block; margin-top:3px; color:var(--soft); font-size:14.5px; font-weight:500; letter-spacing:0; }
+.moved { max-width:760px; margin-bottom:44px; }
+.moved h2 { margin-bottom:6px; }
+.moved .micro { margin-top:12px; }
 .keeprow { display:grid; grid-template-columns:minmax(0,1fr) auto; gap:12px 14px; align-items:center; padding:15px 0; border-bottom:1px solid var(--rule); }
 .keeprow[data-hit] { border-bottom:3px solid var(--up); }
 .keepcard { display:flex; align-items:center; gap:15px; min-width:0; padding-left:3px; text-decoration:none; }

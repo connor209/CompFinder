@@ -77,6 +77,11 @@ export default function PrivacyPage() {
             see, and only where you choose to send it.
           </li>
           <li>
+            <b>What your collection was worth last time.</b> The day and each card&rsquo;s price from your last two visits
+            to the collection page are kept in your own browser, so it can tell you what moved. They are never sent to
+            us, and a card you remove is forgotten here too.
+          </li>
+          <li>
             <b>What grading costs you.</b> If you change the grading cost or postage on a card page, both figures are
             kept in your own browser so you don&rsquo;t have to type them again. They are never sent to us.
           </li>
