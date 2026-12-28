@@ -72,6 +72,11 @@ export default function PrivacyPage() {
             data removes both lists, so save a copy from the collection page if you want one.
           </li>
           <li>
+            <b>Your Higher or Lower game.</b> Today&rsquo;s picks, how many days in a row you&rsquo;ve played and your
+            best run are kept in your own browser. They are never sent to us. Sharing a score sends only the line you
+            see, and only where you choose to send it.
+          </li>
+          <li>
             <b>What grading costs you.</b> If you change the grading cost or postage on a card page, both figures are
             kept in your own browser so you don&rsquo;t have to type them again. They are never sent to us.
           </li>

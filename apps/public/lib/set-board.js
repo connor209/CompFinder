@@ -17,7 +17,7 @@ const DAY = 86400000;
 const middle = (xs) => { const s = [...xs].sort((a, b) => a - b); return s.length ? s[s.length >> 1] : null; };
 
 /** { pence, used } or null. `kept` is how many of its sales we hold: none means it was matched on the name alone. */
-function priceOf(x, look, now) {
+export function priceOf(x, look, now) {
   if (!look || look.pence == null || look.kept === 0 || !look.looked_at || now - Date.parse(look.looked_at) > MAX_AGE_DAYS * DAY) return null;
   const used = look.uk_used >= THIN && look.uk_pence === look.pence ? look.uk_used : look.used;
   if (used < MIN_SALES) return null;

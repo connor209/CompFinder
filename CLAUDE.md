@@ -509,6 +509,11 @@ stream` (the relay, only while streaming).
   keeps, shows no price before release even when cards have sold early, and hands
   over to the ordinary set page by itself.
 
+- `scripts/check-play.mjs` — Higher or Lower (`/play`): which cards may be an
+  answer, that a pair is 1.25 to 3 times apart and no card comes up twice, that a
+  game that has started never changes, the run of days, and greps that it can't
+  spend a lookup, carries no eBay link and sends no score anywhere.
+
 - `scripts/check-budget.mjs` — who gets the month's price lookups: a month with
   no visitors and one where they use all of theirs both last, a busy day can't
   take more than its share, not knowing what's left changes nothing, and the
@@ -1812,6 +1817,14 @@ page and its picture.
 - **`/sets` and the sitemap read row 3 of `post_facets`**, written by
   `build-set-boards.mjs` at the end of the tracker's run. Until it has run,
   `/sets` is what it was. `loadAllSets()` is now `/grading`'s.
+
+## Higher or Lower is written ahead, never picked on a visit (Last Comp, 2026-12-28)
+
+`/play` reads row 5 of `post_facets`. `build-set-boards.mjs` writes today and the
+next two days, prices included, off `lib/play-pick.js`. Prices are looked up again
+all day, so a page that picked for itself would change the answers mid-game. **A
+day that has started is never written again**; days ahead are picked afresh each
+morning. The page's prices are that day's, and say when they were looked up.
 
 ## Visitors get the lookups first (Last Comp, 2026-12-28)
 

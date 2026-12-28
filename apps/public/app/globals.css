@@ -454,6 +454,35 @@ a.stat:hover .eyebrow { text-decoration:underline; }
 .tray > span { flex:1; }
 .tray-one { margin-top:10px; }
 
+/* --- Higher or Lower --- */
+.play { max-width:760px; }
+.play h2 { margin-top:4px; font-size:clamp(25px,7vw,32px); font-weight:900; letter-spacing:-.03em; }
+.play h2:focus { outline:none; }
+.play h2 + .says { margin-top:12px; }
+.play h2 .block { margin:0 0 0 .12em; font-size:1.5em; }
+.pl-new { margin:0 0 26px; }
+.pl-pair { display:grid; grid-template-columns:1fr 1fr; gap:16px; margin:18px 0 20px; }
+.pl-card { display:flex; flex-direction:column; min-width:0; padding:0; border:0; background:none; color:var(--soft); font-size:15px; line-height:1.4; text-align:left; }
+.pl-card > b { margin-top:16px; color:var(--ink); font-size:17px; line-height:1.25; overflow-wrap:anywhere; }
+.pl-card > span > b { color:var(--ink); }
+.pl-card .art { width:calc(100% - 12px); max-width:230px; margin:6px 0 0 6px; transform:rotate(-2.5deg); box-shadow:0 14px 22px -9px rgba(10,15,25,.5); transition:transform .15s; }
+.pl-card:last-child .art { transform:rotate(2deg); }
+button.pl-card { cursor:pointer; }
+button.pl-card:hover > b { text-decoration:underline; }
+button.pl-card:hover .art { transform:rotate(0) scale(1.02); }
+.pl-price { margin:8px 0 4px; }
+.pl-price b, .pl-price .block { margin:0; font-size:clamp(27px,8vw,44px); line-height:1.1; font-weight:900; letter-spacing:-.04em; }
+.pl-price .block { color:#fff; }
+.play .cta { width:100%; max-width:340px; margin-top:16px; cursor:pointer; }
+/* Focused after a pick, and the tabs along the bottom of a phone would cover it. */
+.pl-next { scroll-margin-bottom:calc(84px + env(safe-area-inset-bottom)); }
+.play .body { margin-top:8px; font-size:17px; }
+.pl-share .micro { margin-top:10px; }
+.play .pl-again { margin-top:44px; font-size:21px; font-weight:800; letter-spacing:-.012em; }
+.pl-list { display:grid; gap:24px 40px; margin:16px 0 0; padding:0; list-style:none; }
+.pl-list li { min-width:0; padding-top:10px; border-top:2px solid var(--ink); }
+.pl-list .ln:last-child { border-bottom:0; }
+
 /* --- words --- */
 .prose h2 { margin-top:36px; }
 .prose ul { padding-left:22px; }
@@ -502,6 +531,8 @@ a.stat:hover .eyebrow { text-decoration:underline; }
   .cc-axis i { display:inline; }
   .cc-axis em { display:none; }
 }
+
+@media (min-width:600px) { .pl-list { grid-template-columns:1fr 1fr; } }
 
 @media (min-width:900px) {
   :root { --pad:28px; }

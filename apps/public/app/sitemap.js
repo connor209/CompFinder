@@ -8,6 +8,7 @@ import { loadItems, loadPokemonIndex } from "@/lib/market/items";
 import { gradingBoard } from "@/lib/grading";
 import { receiptsBoard } from "@/lib/receipts";
 import { cachedAllSets } from "./sets/cached-sets";
+import { todaysGame } from "./play/cached";
 import { pokemonDirectives, pokemonPath } from "@/lib/market/pokemon";
 
 /**
@@ -57,6 +58,9 @@ export default async function sitemap() {
   const grading = gradingBoard(all);
   if (receipts.ready) staticPages.push({ url: `${base}/receipts`, lastModified: new Date(receipts.to || now), changeFrequency: "weekly", priority: 0.7 });
   if (grading.ready) staticPages.push({ url: `${base}/grading`, lastModified: new Date(grading.to || now), changeFrequency: "weekly", priority: 0.8 });
+
+  // Noindex on a day with no game, off the same read.
+  if (await todaysGame()) staticPages.push({ url: `${base}/play`, lastModified: now, changeFrequency: "daily", priority: 0.7 });
 
   // The page and this list ask the same function, so a Pokémon too thin to be
   // indexed is never submitted either.
