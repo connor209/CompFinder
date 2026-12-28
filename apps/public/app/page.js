@@ -109,6 +109,7 @@ export default async function Home() {
             extra and never changes the prices shown.{" "}
             <a className="link" href="/privacy">Privacy</a> &middot;{" "}
             <a className="link" href="/privacy#affiliate">How we make money</a> &middot;{" "}
+            <a className="link" href="/receipts">The receipts</a>
             <a className="link" href="/changelog">What&rsquo;s changed</a>
           </p>
         </footer>

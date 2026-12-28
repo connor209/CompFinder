@@ -549,6 +549,10 @@ stream` (the relay, only while streaming).
   wrote is never kept, and a connection is never asked for a permission it
   wasn't given.
 
+- `scripts/check-receipts.mjs` — `/receipts`: every result a card's price looked
+  at is counted or left out once, half a read is never shown as a total, and it
+  spends no lookup.
+
 Every case in the first two is a real expansion code or a real sold-listing title. The
 false-positive cases matter more than the true ones: each is something a draft
 rule wrongly excluded, kept so a later "obvious" widening of a pattern fails

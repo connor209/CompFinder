@@ -33,6 +33,10 @@ eq("five UK sales make the price", [a.ukLeads, a.marketPence, a.used], [true, 10
 eq("the pooled figure is still there, and it is dearer", [a.widePence > 12000, a.wideUsed], [true, 14]);
 eq("the range and the list are the same five", [a.lo, a.hi, a.sales.length], [10000, 10000, 5]);
 eq("an overseas sale is left out by name, and another reason keeps its own", a.exclusions.map((x) => [x.reason, x.n]), [["Overseas seller", 9], ["Japanese or other non-English print", 1]]);
+{
+  const w = page([...many(6, Q, 100), ...many(3, "Umbreon VMAX 95/203 Evolving Skies", 20)]);
+  eq("another card's number is left out by name too, not just gone", [w.used, w.excludedCount, w.leftOut.length, w.exclusions.map((x) => [x.reason, x.n])], [6, 3, 3, [["Different card", 3]]]);
+}
 eq("every sale is counted once or left out once", a.used + a.excludedCount, 15);
 eq("and the count, the list and the crosses agree", [a.exclusions.reduce((s, x) => s + x.n, 0), a.leftOut.length], [10, 10]);
 ok("nothing says overseas sales are in it", !a.caveats.some((c) => /overseas|wider market/.test(c.text)));

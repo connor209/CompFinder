@@ -151,7 +151,7 @@ eq("a card nobody can compare isn't on it", boardRow({ raw: raw(5000), tiers: [t
 eq("nor one with too few raw sales", boardRow({ raw: raw(5000, 2), tiers: [tier(10, 90000)] }), null);
 ok("the page is drawn on the server", !/["']use client/.test(page));
 ok("a canonical or a noindex, never both", /ready \? \{ alternates: \{ canonical: "\/grading" \} \} : \{ robots: \{ index: false, follow: true \} \}/.test(page));
-ok("the sitemap asks the same function", /gradingBoard\(await cachedAllSets/.test(read("app/sitemap.js")) && /if \(grading\.ready\) staticPages\.push\(\{ url: `\$\{base\}\/grading`/.test(read("app/sitemap.js")));
+ok("the sitemap asks the same function", /gradingBoard\(all\)/.test(read("app/sitemap.js")) && /all = await cachedAllSets/.test(read("app/sitemap.js")) && /if \(grading\.ready\) staticPages\.push\(\{ url: `\$\{base\}\/grading`/.test(read("app/sitemap.js")));
 ok("it's in the market tabs", /\["\/grading", "Worth grading"\]/.test(read("app/market/parts.js")));
 ok("it is dated", /longDate\(b\.from\)/.test(page));
 

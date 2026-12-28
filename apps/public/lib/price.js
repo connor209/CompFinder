@@ -95,6 +95,10 @@ export function priceCard(card, comps = [], { market = UK } = {}) {
       ...((abroad && abroad.included) || []).map((c) => ({ ...c, exclusionReason: "nonUkLocation" }))
     ];
   }
+  // Another card's number in the title goes before anything is priced. It is a
+  // sale we left out like any other, and "every sale we left out" has to be true.
+  const kept = new Set(guarded);
+  excludedComps = [...excludedComps, ...comps.filter((c) => !kept.has(c)).map((c) => ({ ...c, totalPence: totalOf(c), exclusionReason: "nameMismatch" }))];
   const lead = ukLeads ? marketRec : rec;
   const leadUsed = lead ? lead.included || [] : [];
   const totals = leadUsed.map((c) => c.totalPence);
