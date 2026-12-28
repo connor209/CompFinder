@@ -36,10 +36,10 @@ import { totalGbp } from "@/lib/set-share";
  * to compile is a deploy that breaks when the database blinks.
  */
 export const dynamic = "force-dynamic";
-// Headroom over loadAllSets' own 7s budget: the budget is what keeps a slow
+// Headroom over loadAllSets' own budget (20s, and 8s for grading): the budget is what keeps a slow
 // read from reaching this limit, and this is what keeps the budget from being
 // the thing that decides the page.
-export const maxDuration = 30;
+export const maxDuration = 60;
 
 export async function generateMetadata() {
   return {

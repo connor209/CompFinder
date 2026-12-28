@@ -31,4 +31,12 @@ for (const x of [null, {}, { complete: true, receipts: lots.slice(1) }]) assert.
 const page = readFileSync(new URL("../apps/public/app/receipts/page.js", import.meta.url), "utf8");
 assert.ok(!/api\/price|soldcomps/i.test(page.replace(/\/\*[\s\S]*?\*\//g, "")), "it spends no lookup");
 assert.ok(!/junk|dearest|—/i.test(page), "a slab isn't junk");
+
+// 28 December 2026: 7 seconds only ever reached half the cards, so the page never had its totals.
+const app = (p) => readFileSync(new URL(`../apps/public/${p}`, import.meta.url), "utf8"), reader = app("lib/card-page.js");
+const budget = Number(reader.match(/budgetMs = (\d+)/)[1]) + Number(reader.match(/gradingMs < (\d+)/)[1]);
+assert.ok(budget >= 25000, "time to price every published card");
+for (const p of ["receipts/page.js", "grading/page.js", "sets/page.js", "sets/share.png/route.js", "sitemap.js"]) {
+  assert.ok(Number(app(`app/${p}`).match(/maxDuration = (\d+)/)?.[1]) * 1000 >= budget + 15000, `${p} outlasts the read it may have to make`);
+}
 console.log("receipts: ok");

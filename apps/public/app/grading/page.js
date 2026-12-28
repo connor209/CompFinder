@@ -15,7 +15,7 @@ import { cardPath, longDate, money } from "@/lib/market/format";
  * the reason /sets is: the build must not need a database.
  */
 export const dynamic = "force-dynamic";
-export const maxDuration = 30;
+export const maxDuration = 60;
 
 const TITLE = "Pokémon cards worth grading: raw against graded prices";
 const ABOUT = "Where graded Pokémon cards have sold on eBay for most over a raw copy, after eBay fees and the cost of grading, with how many sales each figure rests on.";

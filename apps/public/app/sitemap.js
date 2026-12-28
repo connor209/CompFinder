@@ -24,6 +24,7 @@ import { pokemonDirectives, pokemonPath } from "@/lib/market/pokemon";
  * throwing — a sitemap that 500s is worse than a short one.
  */
 export const revalidate = 21600; // six hours; the set moves in batches, not continuously
+export const maxDuration = 60; // it may be the one to make the hourly read
 
 export default async function sitemap() {
   const base = siteUrl();

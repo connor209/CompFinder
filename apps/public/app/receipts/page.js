@@ -10,7 +10,7 @@ import { cardPath, longDate } from "@/lib/market/format";
  * hourly read /grading makes. On demand, so the build needs no database.
  */
 export const dynamic = "force-dynamic";
-export const maxDuration = 30;
+export const maxDuration = 60;
 
 const n = (x) => x.toLocaleString("en-GB"), TITLE = "The receipts: what goes into our Pokémon card prices";
 const ABOUT = "How many eBay results we looked at, how many we counted and why we left the rest out, across every card we publish.";

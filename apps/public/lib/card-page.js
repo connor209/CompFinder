@@ -311,7 +311,7 @@ export function hubView(result) {
  * it got a price — straight from the manifest — so a cache failure costs the
  * numbers and never the list.
  */
-export async function loadAllSets({ windowDays = DEFAULT_SOLD_WINDOW, maxAgeDays = MAX_SERVER_PRICE_AGE_DAYS, budgetMs = 7000 } = {}) {
+export async function loadAllSets({ windowDays = DEFAULT_SOLD_WINDOW, maxAgeDays = MAX_SERVER_PRICE_AGE_DAYS, budgetMs = 20000 } = {}) {
   const supabase = createPublicClient();
   // One read for the catalogue: 455 short ids in the URL, which is the same
   // filter pricedCards has used for the sitemap since it shipped.
@@ -349,6 +349,15 @@ export async function loadAllSets({ windowDays = DEFAULT_SOLD_WINDOW, maxAgeDays
     // Kept out of the budget below and capped on its own, so /grading can never
     // be the reason /sets is missing a price.
     let gradingMs = 0;
+    // The next forty are read while these are priced: at a second and a half a
+    // chunk one after the other, a 7s budget only ever reached half the cards,
+    // and /receipts won't show half a total. Never more than two chunks held.
+    const read = async (i) => i < wanted.length ? service
+      .from("soldcomps_cache")
+      .select("cache_key, payload, fetched_at")
+      .in("cache_key", wanted.slice(i, i + 40).map((w) => w.key))
+      .gte("fetched_at", notBefore) : null;
+    let next = read(0);
 
     for (let i = 0; i < wanted.length; i += 40) {
       // A TIME BUDGET, because this is the one read that touches all 455
@@ -363,11 +372,9 @@ export async function loadAllSets({ windowDays = DEFAULT_SOLD_WINDOW, maxAgeDays
       }
 
       const slice = wanted.slice(i, i + 40);
-      const { data, error: cacheError } = await service
-        .from("soldcomps_cache")
-        .select("cache_key, payload, fetched_at")
-        .in("cache_key", slice.map((w) => w.key))
-        .gte("fetched_at", notBefore);
+      const { data, error: cacheError } = await next;
+      next = read(i + 40);
+      next.catch(() => {}); // stopping early leaves one unread
       if (cacheError) { complete = false; continue; }
 
       // PRICED HERE, PER CHUNK, and the payloads are dropped as we go. Holding
@@ -386,7 +393,7 @@ export async function loadAllSets({ windowDays = DEFAULT_SOLD_WINDOW, maxAgeDays
         if (receipt) receipts.push(receipt);
         if (priced?.pence == null) continue;
         const t0 = Date.now();
-        const graded = gradingMs < 4000 ? gradingRow(subject, priced) : null;
+        const graded = gradingMs < 8000 ? gradingRow(subject, priced) : null;
         gradingMs += Date.now() - t0;
         if (graded) grading.push({ ...graded, id: entry.id, q: entry.q, name: card.name, number: card.number, set: entry.set, image: card.image, asOf: String(row.fetched_at || "").slice(0, 10) });
         const set = bySlug.get(entry.slug);

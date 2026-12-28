@@ -3822,6 +3822,11 @@ on the branch, and merge once you have something worth deploying. If the site
 stops reflecting a merge, check the Vercel dashboard before assuming the code
 is wrong: a missed deploy looks exactly like a bug that didn't take.
 
+**The cap was hit again on 2026-12-28.** Skipped branch pushes count towards the
+100 too, so push once, not after every commit. A refused deploy is never retried:
+it takes a new commit on `main` once the limit clears. Migrations and GitHub jobs
+carry on from `main` meanwhile, so new jobs can run against the old site.
+
 ## Moving between screens is in place, not a page load
 
 Asked 2026-11-25: "why is navigating around the site slow?" Five causes, all

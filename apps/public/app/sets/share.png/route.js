@@ -29,10 +29,10 @@ export const runtime = "nodejs";
 // Same reason as the page: a route handler with no dynamic segment is a
 // static candidate, and this one reads a database at request time.
 export const dynamic = "force-dynamic";
-// Headroom over loadAllSets' own 7s budget: the budget is what keeps a slow
+// Headroom over loadAllSets' own budget (20s, and 8s for grading): the budget is what keeps a slow
 // read from reaching this limit, and this is what keeps the budget from being
 // the thing that decides the page.
-export const maxDuration = 30;
+export const maxDuration = 60;
 
 export async function GET() {
   let sets;
