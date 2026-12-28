@@ -37,6 +37,8 @@ if (dry) {
     b.top.forEach((c, i) => console.log(`  ${String(i + 1).padStart(2)} ${gbp(c.pence).padStart(9)} on ${c.used}, guide ${gbp(c.guidePence)}  ${c.name} ${c.number}`));
     b.waiting.forEach((c) => console.log(`   - guide ${gbp(c.guidePence)}, ${c.name} ${c.number}`));
   }
+  // The site's own reads, with the one key this job has.
+  process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY ||= key;
   // The pages as the site would build them: a price in each, and the same one as its set page.
   const priced = await pricedCards(ranked), on = new Map(ready.flatMap((b) => b.top).map((c) => [c.q, c]));
   const ours = publishedCards().filter((e) => on.has(e.q) === false && [...on.values()].some((c) => c.id === e.id));
