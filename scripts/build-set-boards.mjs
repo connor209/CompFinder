@@ -11,6 +11,7 @@ import { LOOK_COLUMNS, RANKED_ROW, SETS_ROW, lookOf } from "../apps/public/lib/s
 import { findPublished, pricedCards, publishedCards, serverCard } from "../apps/public/lib/card-page.js";
 import { priceCard } from "../apps/public/lib/price.js";
 import { addRanked, rankedEntries } from "../apps/public/lib/ranked-cards.js";
+import { findUpcoming, upcomingSets } from "../apps/public/lib/upcoming.js";
 import { makeRest, pool } from "./lib/rest.mjs";
 
 const args = process.argv.slice(2), dry = args.includes("--dry-run"), show = args.filter((a) => !a.startsWith("--"));
@@ -24,8 +25,11 @@ const [items, looks] = await Promise.all([
 ]).catch((err) => { if (!err.missing) throw err; console.log("::warning::The set list needs migrations 053 and 054."); process.exit(0); });
 const by = new Map(looks.map((r) => [Number(r.id), lookOf(r)]));
 const all = [...Map.groupBy(items.filter((x) => x.set_slug), (x) => x.set_slug)].map(([slug, xs]) => ({ slug, name: xs[0].set_name, released: xs[0].released, ...setBoard(xs.map((x) => ({ ...x, id: Number(x.id) })), by) }));
-const ready = all.filter((b) => b.ready).sort((a, b) => b.totalPence - a.totalPence || (a.slug < b.slug ? -1 : 1));
+// Sales of a set that isn't out are pre-orders, so nothing in it is ranked until it is.
+const ready = all.filter((b) => b.ready && findUpcoming(b.slug)?.out !== false).sort((a, b) => b.totalPence - a.totalPence || (a.slug < b.slug ? -1 : 1));
 console.log(`${ready.length} of ${all.length} sets have a ranking · ${ready.filter((b) => b.top.length === 20).length} with a full 20 · ${ready.reduce((n, b) => n + b.top.length, 0)} cards ranked`);
+// A set we gave a page before it was out, that arrived under another name, would leave that page waiting for ever.
+for (const s of upcomingSets(Date.now() - 21 * 864e5)) if (s.out && !all.some((b) => b.slug === s.slug)) console.log(`::warning::${s.name} has been out three weeks and no cards have arrived for /set/${s.slug}. Check the name in apps/public/lib/upcoming.js against Cardmarket's.`);
 // Added to, never rebuilt: see lib/ranked-cards.js. A read that fails throws, so it can't be started again from nothing.
 const before = (await call(`post_facets?select=payload&id=eq.${RANKED_ROW}`))[0]?.payload || null;
 const ranked = addRanked(before, ready, findPublished), pages = rankedEntries(ranked);

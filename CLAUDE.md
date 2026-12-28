@@ -504,6 +504,11 @@ stream` (the relay, only while streaming).
   three sales or more, which prices are refused, that a card we can't price is
   named, that a failed read is never a 404, and that nothing there spends a lookup.
 
+- `scripts/check-upcoming.mjs` — a page for a set that isn't out yet
+  (`apps/public/lib/upcoming.js`, one entry a set): it sits at the address the set
+  keeps, shows no price before release even when cards have sold early, and hands
+  over to the ordinary set page by itself.
+
 - `scripts/check-budget.mjs` — who gets the month's price lookups: a month with
   no visitors and one where they use all of theirs both last, a busy day can't
   take more than its share, not knowing what's left changes nothing, and the

@@ -2,6 +2,7 @@ import { pricedCards, publishedSets } from "@/lib/card-page";
 import { rankedCards } from "@/lib/ranked-store";
 import { loadSetIndex } from "@/lib/set-board-store";
 import { siteUrl } from "@/lib/indexing";
+import { withUpcoming } from "@/lib/upcoming";
 import { loadSnapshot } from "@/lib/market/read";
 import { loadItems, loadPokemonIndex } from "@/lib/market/items";
 import { gradingBoard } from "@/lib/grading";
@@ -79,7 +80,9 @@ export default async function sitemap() {
   // a set page with some prices missing still lists real cards and reads as a
   // real page, so the thin-content reasoning doesn't apply the same way.
   // The ranked sets, and the older ones that have a page without a ranking.
-  const sets = [...new Map([...((await loadSetIndex())?.sets || []), ...publishedSets()].map((s) => [s.slug, s])).values()];
+  const { sets: listed, soon } = withUpcoming([...new Map([...((await loadSetIndex())?.sets || []), ...publishedSets()].map((s) => [s.slug, s])).values()]);
+  // One that isn't out, or has just come out, has a page of facts instead.
+  const sets = [...listed, ...soon];
 
   return [
     ...staticPages,
