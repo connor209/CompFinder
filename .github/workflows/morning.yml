@@ -44,6 +44,8 @@ jobs:
         env:
           NEXT_PUBLIC_SUPABASE_URL: ${{ secrets.NEXT_PUBLIC_SUPABASE_URL }}
           SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+          AUDIT_TOKEN: ${{ secrets.AUDIT_TOKEN }}
+          PUBLIC_SITE_URL: ${{ vars.PUBLIC_SITE_URL }}
           TELEGRAM_PRIVATE_CHAT_ID: ${{ secrets.TELEGRAM_PRIVATE_CHAT_ID }}
           MORNING_EBAY_USER: ${{ vars.MORNING_EBAY_USER }}
       - if: ${{ failure() || cancelled() }}

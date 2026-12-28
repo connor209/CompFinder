@@ -12,7 +12,10 @@ import { createHash, randomBytes } from "node:crypto";
 import { addDays, londonDay, londonTime } from "../tools/social/pick.mjs";
 import { makeTelegram } from "../tools/social/telegram.mjs";
 import { FEE_PCT, JOBS, lastDue, message, problems, salesTotals } from "./lib/morning.mjs";
+import { ours } from "../apps/public/lib/budget.js";
+import { DAILY_LIMIT } from "../apps/public/lib/studio/builds.js";
 import { chunks, makeRest } from "./lib/rest.mjs";
+import { lookups as readLookups } from "./lib/usage.mjs";
 
 const E = process.env, print = process.argv.includes("--print"), asked = print || process.argv.includes("--now");
 const { call, upsert, remove } = makeRest(E.NEXT_PUBLIC_SUPABASE_URL, E.SUPABASE_SERVICE_ROLE_KEY);
@@ -90,12 +93,14 @@ const looks = await part("the sold tracker", async () => {
   const due = lastDue(JOBS.tracker, now);
   return newest("sold_cards", "looked_at", `&looked_at=gte.${new Date(due).toISOString()}&looked_at=lte.${new Date(due + JOBS.tracker.within * 3600000).toISOString()}`);
 });
-if (looks) times.tracker = looks;
+const lookups = await readLookups(E.PUBLIC_SITE_URL || "https://comp-finder-public.vercel.app");
+// Paused to leave room for visitors isn't the same as didn't run, and the message says it is paused.
+if (looks && (!lookups?.usage || ours(lookups.usage, DAILY_LIMIT, now) > 0)) times.tracker = looks;
 const timer = await part("the timer", () => call("rpc/job_timer_health", { method: "POST", rows: true, body: "{}" }));
 
 const cat = reports?.("catalogue");
 const text = message({
-  now, orders, sales, showMoney, market, unread, late,
+  now, orders, sales, showMoney, market, lookups, unread, late,
   catalogue: cat?.day === today ? cat.detail : null,
   wrong: problems({ now, times, reports: { sync: sync?.day === today ? sync : null, lab: lab?.day === today ? lab : null }, user, priceErrors: (sources || []).filter((s) => s.last_error), timer })
 });

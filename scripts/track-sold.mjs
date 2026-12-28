@@ -22,6 +22,8 @@ import { cardFromRow, queryForCard } from "../apps/public/lib/card-query.js";
 import { DEFAULT_SOLD_WINDOW } from "../apps/public/lib/windows.js";
 import { auditHeaders } from "./lib/audit-headers.mjs";
 import { makeRest, chunks, pool } from "./lib/rest.mjs";
+import { atMost, ours } from "../apps/public/lib/budget.js";
+import { lookups } from "./lib/usage.mjs";
 import { londonDay, tonight } from "../tools/social/pick.mjs";
 import { DAILY_LIMIT, catchUp, dueCards, leftToday, readLook, trackedCards, wholeSets } from "./lib/track-sold.mjs";
 
@@ -31,7 +33,7 @@ const asked = argOf("--limit") == null ? DAILY_LIMIT : Number(argOf("--limit"));
 if (!Number.isInteger(asked) || asked < 1) { console.error("--limit wants a whole number."); process.exit(1); }
 const limit = Math.min(asked, DAILY_LIMIT);
 // Past the daily ceiling, and only ever because somebody typed the number.
-const extra = Number(argOf("--extra") || 0);
+let extra = Number(argOf("--extra") || 0);
 if (!Number.isInteger(extra) || extra < 0 || extra > 4000) { console.error("--extra wants a whole number up to 4000."); process.exit(1); }
 const whole = args.includes("--whole-sets");
 if (whole && !extra) { console.error("--whole-sets goes with --extra."); process.exit(1); }
@@ -72,7 +74,13 @@ const cards = trackedCards(items, builds || []);
 const history = !social ? [] : await call("social_days?select=day,payload&order=day.desc&limit=120").catch((err) => { if (!err.missing) throw err; return []; });
 const forPosts = social && tonight(items, history, state, londonDay(Date.now()), Date.now());
 if (social) console.log(`for today's posts: ${forPosts.sets.map((s) => s.name).join(", then ") || "no set to do"}`);
-const plan = social ? { today: forPosts.today.slice(0, Math.min(limit, leftToday(state))), due: forPosts.today.length, fast: 0, forBuilds: 0 } : extra ? (whole ? wholeSets : catchUp)(cards, state, { builds: builds || [], limit: extra }) : dueCards(cards, state, { builds: builds || [], limit: Math.min(limit, leftToday(state)) });
+// Visitors come first, so the day's 260 shrinks when the month is running short.
+const left = (await lookups(BASE))?.usage || null, wantedExtra = extra;
+const allowed = extra ? DAILY_LIMIT : social ? atMost(left, DAILY_LIMIT) : ours(left, DAILY_LIMIT);
+if (extra) extra = atMost(left, extra);
+if (left) console.log(`${left.left} of ${left.limit} lookups left until ${left.resetAt.slice(0, 10)}${wantedExtra ? (extra < wantedExtra ? ` · only ${extra} of the ${wantedExtra} asked for would fit` : "") : allowed < DAILY_LIMIT ? ` · today is cut to ${allowed} to leave room for visitors` : ""}`);
+if (wantedExtra && !extra) { console.log("::warning::No lookups to spare for this."); process.exit(0); }
+const plan = social ? { today: forPosts.today.slice(0, Math.min(limit, leftToday(state, allowed))), due: forPosts.today.length, fast: 0, forBuilds: 0 } : extra ? (whole ? wholeSets : catchUp)(cards, state, { builds: builds || [], limit: extra }) : dueCards(cards, state, { builds: builds || [], limit: Math.min(limit, leftToday(state, allowed)) });
 const { today, due, fast, forBuilds } = plan;
 console.log(`${cards.length} cards tracked from ${new Set(cards.map((c) => c.set_slug)).size} sets · ${fast} of them daily · ${due} due · looking up ${today.length}, ${forBuilds} of them for ${builds?.length || 0} build${builds?.length === 1 ? "" : "s"}`);
 if (whole) {

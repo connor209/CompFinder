@@ -1,5 +1,4 @@
 import { NextResponse } from "next/server";
-import { timingSafeEqual } from "node:crypto";
 import SoldCompsApi from "@compfinder/core/soldcomps.js";
 import { createServiceClient } from "@/lib/supabase";
 import { claimSoldCompsSlot } from "@/lib/soldcomps-pacer";
@@ -10,6 +9,9 @@ import { turnstileEnabled, passIsValid, PASS_COOKIE } from "@/lib/turnstile";
 // here would be a silent, permanent cache miss the moment either was edited.
 import { cacheKeyFor } from "@/lib/cache-key";
 import { normaliseQuery } from "@/lib/card-query";
+import { KEPT_DAYS, VISITORS, dayStart, visitorMode } from "@/lib/budget";
+import { soldCompsUsage } from "@/lib/soldcomps-usage";
+import { isTrustedCaller } from "@/lib/trusted";
 import { SOLD_WINDOWS, DEFAULT_SOLD_WINDOW } from "@/lib/windows";
 
 /**
@@ -29,10 +31,12 @@ import { SOLD_WINDOWS, DEFAULT_SOLD_WINDOW } from "@/lib/windows";
  * POST { query, sold? }  ->  { ok, comps, cached, fetchedAt }
  */
 
-// Sold data covers a 90-day window and barely moves hour to hour; asking
+// Sold data covers a 90-day window and barely moves in a day or two, so a visitor
+// gets what we looked up in the last three. The page says which day that was.
+// Our own runs keep a day. Asking
 // prices change as listings come and go, and a stale "buy one now" row that
 // has already sold is a worse experience than a slightly slower page.
-const TTL_SECONDS = { sold: 24 * 60 * 60, active: 2 * 60 * 60 };
+const TTL_SECONDS = { visitor: 3 * 24 * 60 * 60, sold: 24 * 60 * 60, active: 2 * 60 * 60 };
 
 // Per-IP hourly cap on cache misses. 120 is generous enough that no real
 // person searching cards hits it, and tight enough to bound the damage when
@@ -49,32 +53,8 @@ const MAX_REQUESTS_PER_HOUR = Number(process.env.PUBLIC_RATE_LIMIT_PER_HOUR) > 0
   ? Number(process.env.PUBLIC_RATE_LIMIT_PER_HOUR)
   : PUBLIC_LIMIT;
 
-/**
- * Shared secret that exempts a caller from the per-IP limit — for our own
- * audit runs (scripts/audit-public.mjs), which deliberately make a hundred
- * distinct searches in a few minutes and would otherwise be indistinguishable
- * from the abuse the limit exists to stop.
- *
- * It exempts from the LIMIT only. The cache still runs first, so an audit
- * re-run costs no upstream calls, and every other guard still applies.
- * Unset means no bypass exists at all — an absent or empty token can never
- * match, so leaving it unconfigured is the safe default rather than an
- * accidental open door.
- */
-const AUDIT_TOKEN = process.env.AUDIT_TOKEN || "";
-
-function isTrustedCaller(request) {
-  if (!AUDIT_TOKEN) return false;
-  const presented = request.headers.get("x-compfinder-audit") || "";
-  if (presented.length !== AUDIT_TOKEN.length) return false;
-  // Constant-time compare: a length-safe equality check here stops the token
-  // being recovered a character at a time from response timing.
-  try {
-    return timingSafeEqual(Buffer.from(presented), Buffer.from(AUDIT_TOKEN));
-  } catch {
-    return false;
-  }
-}
+// Our own runs (lib/trusted.js) are exempt from that limit and from the visitors'
+// share below. The cache still comes first, and the global pacer still applies.
 
 const QUERY_OPTIONS = { ebaySite: "ebay.co.uk", itemLocation: "worldwide" };
 
@@ -118,21 +98,21 @@ export async function POST(request) {
   // The daily tracker runs at much the same minute every day, so a full day's
   // TTL would hand it yesterday's sales. Ours only: a visitor can't ask.
   const trusted = isTrustedCaller(request);
-  const ttl = trusted && sold && body.daily === true ? TTL_SECONDS.sold / 2 : sold ? TTL_SECONDS.sold : TTL_SECONDS.active;
-  const freshAfter = new Date(Date.now() - ttl * 1000).toISOString();
+  const ttl = trusted && sold && body.daily === true ? TTL_SECONDS.sold / 2 : sold ? (trusted ? TTL_SECONDS.sold : TTL_SECONDS.visitor) : TTL_SECONDS.active;
 
   // --- cache first, before the rate limit is even consulted -----------------
   // Deliberate: a cached answer costs us nothing, so there's no reason to deny
   // it to someone who has been searching a lot. Only misses are gated.
-  const { data: hit } = await supabase
+  // An older one is held on to: it's what a visitor gets if we can't look it up.
+  const { data: held } = await supabase
     .from("soldcomps_cache")
     .select("payload, fetched_at")
     .eq("cache_key", key)
-    .gte("fetched_at", freshAfter)
+    .gte("fetched_at", new Date(Date.now() - KEPT_DAYS * 86400000).toISOString())
     .maybeSingle();
 
-  if (hit) {
-    return NextResponse.json({
+  const answer = (hit) =>
+    NextResponse.json({
       ok: true,
       comps: hit.payload.comps || [],
       // null, not false, when the entry predates this field — "we don't know"
@@ -144,7 +124,7 @@ export async function POST(request) {
       cached: true,
       fetchedAt: hit.fetched_at
     });
-  }
+  if (held && Date.now() - Date.parse(held.fetched_at) < ttl * 1000) return answer(held);
 
   // --- everything below here is on the path that spends money --------------
   const ip = clientIp(request);
@@ -186,10 +166,31 @@ export async function POST(request) {
     return NextResponse.json({ ok: false, error: "Pricing is temporarily unavailable." }, { status: 503 });
   }
 
+  // Everybody's share of the month (lib/budget.js). Counted as one number for the
+  // whole site, with nothing about who asked.
+  if (!trusted) {
+    const [{ data: today }, usage] = await Promise.all([
+      supabase.rpc("bump_rate_limit", { p_ip: VISITORS, p_window: dayStart() }),
+      soldCompsUsage(apiKey)
+    ]);
+    const mode = visitorMode(usage, today || 0);
+    if (mode !== "open") {
+      // What's for sale is the extra, not the answer. The button still goes to eBay.
+      if (!sold) return NextResponse.json({ ok: true, comps: [], skipped: true, cached: false });
+      if (held) return answer(held);
+      if (mode === "full") return NextResponse.json({ ok: false, error: "We've looked up as many new cards as we can today. Cards we've already priced still work. Try this one again tomorrow." }, { status: 503 });
+    }
+  }
+
   let parsed;
   try {
     parsed = await fetchFromSoldComps(supabase, apiKey, query, sold, soldAfterDays);
   } catch (err) {
+    // A price from last week beats an error. Not for our own runs, which would file it as today's.
+    if (held && sold && !trusted) {
+      console.error("SoldComps request failed, so an older look was used:", err.message);
+      return answer(held);
+    }
     // Shed by the global pacer: we are inside our own limit on purpose, not
     // broken. Saying so with a Retry-After beats a 502 that invites an
     // immediate retry and makes the queue worse.

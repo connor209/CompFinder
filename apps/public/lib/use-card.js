@@ -136,6 +136,7 @@ function keep(query, card, searchText, sold, pending) {
   const h = { query, card, searchText, sold, live: null, at: Date.now() };
   h.pending = pending.then((live) => {
     h.live = live;
+    // Not looked up isn't "none for sale" either, but asking again would only be told the same.
     // Listings that failed to load aren't "none for sale": ask again next time.
     if (live.failed && held === h) held = null;
   });
@@ -260,9 +261,9 @@ export function useCard(query, windowDays = DEFAULT_SOLD_WINDOW, initial = null)
       // cache entry rather than one per window.
       const livePromise = price(searchText, false, DEFAULT_SOLD_WINDOW).catch(() => ({ comps: [], failed: true }));
 
-      let sold;
+      let sold, wide;
       try {
-        const wide = await soldPromise;
+        wide = await soldPromise;
         keep(query, card, searchText, wide, livePromise);
         sold = deriveWindow(wide, windowDays);
       } catch (err) {
@@ -291,7 +292,8 @@ export function useCard(query, windowDays = DEFAULT_SOLD_WINDOW, initial = null)
         query,
         card: { ...card, q: searchText },
         derived: derive(card, searchText, sold, { comps: [] }, windowDays, query),
-        listingsPending: true
+        listingsPending: true,
+        fromCache: wide.fetchedAt || null
       });
 
       const listings = await livePromise;
@@ -301,7 +303,8 @@ export function useCard(query, windowDays = DEFAULT_SOLD_WINDOW, initial = null)
         query,
         card: { ...card, q: searchText },
         derived: derive(card, searchText, sold, listings, windowDays, query),
-        listingsPending: false
+        listingsPending: false,
+        fromCache: wide.fetchedAt || null
       });
     })();
 
@@ -430,6 +433,8 @@ export function derive(card, searchText, soldRes, liveRes, windowDays = DEFAULT_
     usedComps: used,
     sales,
     listings,
+    // False when we never found out what's for sale, which isn't the same as nothing.
+    listingsKnown: !liveRes.failed && !liveRes.skipped,
     // Only something you can pay for now. The price on an auction is the bid so
     // far, and "buy one today for" a bid is a promise nobody can keep.
     cheapest: buyNow[0] || null,

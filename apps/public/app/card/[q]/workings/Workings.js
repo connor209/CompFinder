@@ -125,7 +125,7 @@ export default function Workings({ query, days }) {
         )}
 
         <p className="micro basis">
-          Data from eBay UK completed listings, refreshed daily. We are not affiliated with
+          Data from eBay UK completed listings. We are not affiliated with
           Nintendo, Creatures or The Pok&eacute;mon Company.
         </p>
       </div></div>

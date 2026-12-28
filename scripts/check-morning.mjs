@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { readFileSync, readdirSync } from "node:fs";
 import { KEY_MINUTES, appUrl, countWaiting, keyFits, useKey } from "../apps/app/lib/job-report.js";
-import { JOBS, lastDue, message, problems, ran, salesTotals } from "./lib/morning.mjs";
+import { JOBS, lastDue, lookupsWarning, message, problems, ran, salesTotals } from "./lib/morning.mjs";
 
 const T = (s) => Date.parse(s), winter = T("2026-12-29T07:00:00Z"), summer = T("2026-07-01T06:00:00Z");
 // A job still inside its time is judged on the day before.
@@ -36,6 +36,14 @@ const base = { now: winter, orders: { orders: 12, cards: 17, labelled: 3 }, sale
 const all = message(base);
 for (const s of ["Tuesday 29 December", "12 orders to pack, 17 cards", "3 labels already printed", "3 sales, 4 cards, £15.00", "£6.00, on the 1 with a cost saved", "43 new cards", "+24%  Umbreon VMAX 215, Evolving Skies: £800 to £992", "Everything ran overnight"]) assert.ok(all.includes(s), `says ${s}`);
 assert.ok(!all.includes("—"));
+// The month's price lookups.
+const L = (left, mode = "open") => ({ mode, visitors: { today: 900, yesterday: 41 }, usage: { limit: 10000, left, resetAt: "2027-01-14T10:00:00Z" } });
+assert.ok(!/lookups/.test(all), "nothing is said when we couldn't read them");
+assert.match(message({ ...base, lookups: L(8000) }), /8,000 left of 10,000, until 14 January\nVisitors used 41 yesterday\n\n/);
+assert.match(message({ ...base, lookups: L(3200) }), /cut to \d+ a day/); assert.match(message({ ...base, lookups: L(900) }), /paused to keep 100 a day/);
+assert.equal(lookupsWarning(L(5000)), null); assert.equal(lookupsWarning(null), null);
+assert.notEqual(lookupsWarning(L(3000, "tight")).job, lookupsWarning(L(0, "full")).job, "being busy and being out are two messages");
+assert.match(lookupsWarning(L(0, "full")).say, /900 by visitors, 0 left/);
 const group = message({ ...base, showMoney: false });
 assert.ok(!/£15|£6\.00|profit/.test(group) && /group chat/.test(group), "no money in a group");
 const bad = message({ ...base, orders: null, unread: ["orders to pack"] });

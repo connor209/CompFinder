@@ -22,7 +22,7 @@ the source's own page. The rest is one review's word.
 
 | # | What | Why | Size |
 |---|---|---|---|
-| 1 | Visitors come first: a daily cap, a Telegram warning, tracker gives way | Traffic breaks the site without it | S |
+| 1 | **Built 28 December.** Visitors come first: a daily cap, a Telegram warning, tracker gives way | Traffic breaks the site without it | S |
 | 2 | True top 20 on every set page, off prices the tracker already keeps | The pages with the most search demand | M |
 | 3 | A daily number per page type and per post, nothing about the visitor | We can't tell what works. Privacy page changes first | S |
 | 4 | Guess-the-price Reel, answer inside it, card on screen from the first frame | Best mechanic we have, and it's stuck in a Story | M |

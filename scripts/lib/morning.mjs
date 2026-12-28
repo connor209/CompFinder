@@ -1,5 +1,7 @@
 /** What the morning message says. No network and no clock, so check-morning.mjs can pin it. */
 import { money, pctText } from "../../apps/public/lib/market/format.js";
+import { HELD_A_DAY, ours } from "../../apps/public/lib/budget.js";
+import { DAILY_LIMIT } from "../../apps/public/lib/studio/builds.js";
 import { costIndex, saleCost } from "../../apps/app/lib/card-costs.js";
 import { addDays, londonDay } from "../../tools/social/pick.mjs";
 
@@ -74,8 +76,23 @@ export function salesTotals(sales, { listingCosts, cards, feePct = FEE_PCT }) {
 
 const move = (r) => `${pctText(r.pct)}  ${[r.name, r.number].filter(Boolean).join(" ")}, ${r.set}: ${money(r.wasPence)} to ${money(r.pence)}`;
 
+/** How the month's price lookups are going. `l` is /api/usage's answer. */
+export function lookupsLine(l, now) {
+  if (!l?.usage) return null;
+  const { left, limit, resetAt } = l.usage, cut = ours(l.usage, DAILY_LIMIT, now), day = new Date(resetAt).toLocaleDateString("en-GB", { day: "numeric", month: "long", timeZone: "UTC" });
+  return [`🔎 Price lookups: ${left.toLocaleString("en-GB")} left of ${limit.toLocaleString("en-GB")}, until ${day}`, l.visitors && `Visitors used ${l.visitors.yesterday.toLocaleString("en-GB")} yesterday`,
+    cut < DAILY_LIMIT && (cut ? `Ours are cut to ${cut} a day to leave room for visitors.` : `Ours are paused to keep ${HELD_A_DAY} a day for visitors.`)].filter(Boolean);
+}
+
+/** What to say the moment it matters, or null. One message a day for each. */
+export function lookupsWarning(l) {
+  if (l?.mode === "full") return { job: "lookups-full", say: `⚠️ Last Comp has used up today's price lookups (${l.visitors.today.toLocaleString("en-GB")} by visitors${l.usage ? `, ${l.usage.left.toLocaleString("en-GB")} left this month` : ""}). Cards we've priced before still work. New ones say to try tomorrow.\n\nMore can be bought at sold-comps.com.` };
+  if (l?.mode === "tight") return { job: "lookups-tight", say: `👀 Last Comp is busy: visitors have used ${l.visitors.today.toLocaleString("en-GB")} price lookups today${l.usage ? `, and ${l.usage.left.toLocaleString("en-GB")} are left this month` : ""}. Everything still works. It's now using prices it already holds where it can.` };
+  return null;
+}
+
 /** `null` for a part we couldn't read, and why is in `unread`. */
-export function message({ now, orders, sales, showMoney, catalogue, market, wrong, unread = [], late = false }) {
+export function message({ now, orders, sales, showMoney, catalogue, market, lookups, wrong, unread = [], late = false }) {
   const today = londonDay(now), out = [];
   const p = (...lines) => out.push(lines.filter(Boolean).join("\n"));
   p(`Good morning. ${new Date(`${today}T12:00:00Z`).toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long", timeZone: "UTC" })}`, late && "This should have come at 7. Jobs are starting late.");
@@ -87,6 +104,8 @@ export function message({ now, orders, sales, showMoney, catalogue, market, wron
   if (catalogue?.added || catalogue?.left) p(`🃏 ${n(catalogue.added, "new card")} added to Last Comp`, catalogue.left > 0 && `${n(catalogue.left, "more", "more")} it wasn't sure of`);
   const b = market && market.asOf >= addDays(today, -2) ? market.boards?.all?.week : null;
   if (b?.up?.length || b?.down?.length) p("📈 Biggest moves this week (Cardmarket averages)", ...b.up.slice(0, 3).map(move), ...b.down.slice(0, 2).map(move));
+  const l = lookupsLine(lookups, now);
+  if (l) p(...l);
   if (unread.length) p(`I couldn't read: ${unread.join(", ")}.`);
   if (!wrong.length && !unread.length) p("✅ Everything ran overnight");
   return out.join("\n\n");

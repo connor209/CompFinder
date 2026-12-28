@@ -29,6 +29,8 @@ import { createClient } from "@supabase/supabase-js";
 import { cardFromRow, queryForCard } from "../apps/public/lib/card-query.js";
 import { DEFAULT_SOLD_WINDOW } from "../apps/public/lib/windows.js";
 import { cacheKeyFor } from "../apps/public/lib/cache-key.js";
+import { ours } from "../apps/public/lib/budget.js";
+import { lookups } from "./lib/usage.mjs";
 import { auditHeaders } from "./lib/audit-headers.mjs";
 import PUBLISHED from "../apps/public/lib/published-cards.js";
 
@@ -119,7 +121,10 @@ const stale = cards
   // valuable partial run available.
   .sort((a, b) => ageDays(b.key) - ageDays(a.key));
 
-const todo = stale.slice(0, LIMIT);
+// Visitors come first: this waits when the month is running short.
+const room = ours((await lookups(BASE))?.usage || null, LIMIT);
+if (room < LIMIT) console.log(`cut to ${room} to leave room for visitors`);
+const todo = stale.slice(0, room);
 const fresh = cards.length - stale.length;
 
 console.log(

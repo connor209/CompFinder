@@ -120,7 +120,7 @@ assert.deepEqual(Object.keys(pickDay({ day: DAY, items: [], looks: [], sales: []
 /* -- the jobs ------------------------------------------------------------------- */
 const job = readFileSync(new URL("./build-social-day.mjs", import.meta.url), "utf8"), track = readFileSync(new URL("./track-sold.mjs", import.meta.url), "utf8"), flow = readFileSync(new URL("../.github/workflows/social-day.yml", import.meta.url), "utf8");
 assert.ok(!/api\/price|soldcomps_|graph\.facebook/i.test(job), "picking spends no lookups and posts nothing");
-assert.ok(/social \? \{ today: forPosts\.today\.slice\(0, Math\.min\(limit, leftToday\(state\)\)\)/.test(track), "tonight's lookups come out of the day's 260");
+assert.ok(/social \? \{ today: forPosts\.today\.slice\(0, Math\.min\(limit, leftToday\(state, allowed\)\)\)/.test(track), "tonight's lookups come out of the day's 260");
 assert.ok(/group: track-sold/.test(flow), "never at the same time as the tracker, which spends the same allowance");
 assert.ok(CONFIG.staleHours * H > 0);
 console.log("social day: ok");

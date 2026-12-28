@@ -42,6 +42,11 @@ jobs:
         with:
           node-version: '22'
       - run: node scripts/publish-social.mjs ${{ inputs.connect && '--connect' || '' }}
+      # Says so in Telegram when visitors are using price lookups fast.
+      - if: ${{ !cancelled() }}
+        run: node scripts/watch-lookups.mjs
+        env:
+          PUBLIC_SITE_URL: ${{ vars.PUBLIC_SITE_URL }}
       - if: ${{ failure() || cancelled() }}
         env:
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}

@@ -500,6 +500,11 @@ stream` (the relay, only while streaming).
   card page's price and only raw counted sales, and that it spends nothing
   before checking it can save.
 
+- `scripts/check-budget.mjs` — who gets the month's price lookups: a month with
+  no visitors and one where they use all of theirs both last, a busy day can't
+  take more than its share, not knowing what's left changes nothing, and the
+  price route's order (cache, bot check, limit, share, then the money).
+
 - `scripts/check-parse.mjs` — every script and tool at least starts: a merge
   declared one name twice in `update-catalogue.mjs` and the new cards step died
   at 05:20 on 2026-12-28, with every other check green.
@@ -1765,6 +1770,22 @@ cards or sealed. It is ours, behind `STUDIO_PASSWORD` on `compfinder-public`
   picked by price, so 151 has no Charizard ex.
 - **`/links` is the bio address**: `lib/social/daily.js` puts the last two days'
   daily posts on it, only once they have gone out.
+
+## Visitors get the lookups first (Last Comp, 2026-12-28)
+
+`apps/public/lib/budget.js` owns it. SoldComps' free `/usage` says what is left;
+the site holds the key, so jobs ask `/api/usage` (AUDIT_TOKEN only).
+
+- **100 a day is held for visitors**, every day left in the month. The tracker's
+  260 and the warmer shrink to fit and grow back when visitors don't use it.
+- **Visitors may use a quarter of what's left in a day.** Past half of that,
+  held prices are used and live listings aren't looked up; past all of it,
+  only held prices. Counted in `public_rate_limit` as "visitors", nothing else.
+- **A visitor gets a look up to 3 days old**, and up to 35 if a lookup fails. The
+  card page says the day. The tracker never gets either.
+- **Not looked up is never "None for sale"** (`listingsKnown`).
+- `watch-lookups.mjs` tells Telegram, beside the ten-minute posting job.
+- If `/usage` can't be read, our jobs carry on as before and visitors get 300.
 
 ## eBay sold prices, kept over time (Last Comp, 2026-12-28)
 

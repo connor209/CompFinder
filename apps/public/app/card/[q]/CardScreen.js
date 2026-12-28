@@ -23,7 +23,7 @@ import SalesChart from "./SalesChart";
 import GradingPanel from "./GradingPanel";
 import { AdNote, Note, PageHead } from "../../Brand";
 import { Pct } from "../../Pct";
-import { money } from "@/lib/market/format";
+import { longDate, money } from "@/lib/market/format";
 import { mostPaid, soldMove } from "@/lib/sold-stats";
 
 function when(iso) {
@@ -107,7 +107,7 @@ export default function CardScreen({ query, initial = null, set = null, siblings
   }
 
   return (
-    <Answer query={query} card={state.card} d={state.derived} set={set} siblings={siblings} pokemon={pokemon} pending={state.listingsPending}
+    <Answer query={query} card={state.card} d={state.derived} set={set} siblings={siblings} pokemon={pokemon} pending={state.listingsPending} lookedUp={state.fromCache}
             days={days} setDays={setDays} />
   );
 }
@@ -163,7 +163,7 @@ function WhichOne({ query, candidates, fuzzy }) {
 /* -------------------------------------------------------------------------
    Screen 3 — the answer
 ------------------------------------------------------------------------- */
-function Answer({ query, card, d, set = null, siblings = [], pokemon = [], pending, days, setDays }) {
+function Answer({ query, card, d, set = null, siblings = [], pokemon = [], pending, lookedUp, days, setDays }) {
   const [ask, setAsk] = useState("");
 
   const askPence = useMemo(() => {
@@ -229,7 +229,7 @@ function Answer({ query, card, d, set = null, siblings = [], pokemon = [], pendi
                target="_blank" rel={relFor(cheapest.url, "noopener noreferrer")}>
               Buy one today for {gbp(cheapest.totalPence)}
             </a>
-          ) : pending ? (
+          ) : pending || !d.listingsKnown ? (
             // What's listed right now takes a few seconds longer than the sold
             // figure. The search is ready at once, so the button works meanwhile.
             <a className="cta" href={ebaySearchUrl(wanted, { sold: false, customId: tag("buy-wait") })} target="_blank"
@@ -269,7 +269,7 @@ function Answer({ query, card, d, set = null, siblings = [], pokemon = [], pendi
             </div>
             <p className="micro">
               {askPence
-                ? <>{onlineLine(askPence, cheapest)} {verdict ? verdict.notes[0] : null}</>
+                ? <>{d.listingsKnown && !pending ? onlineLine(askPence, cheapest) : null} {verdict ? verdict.notes[0] : null}</>
                 : <>Type what they&rsquo;re asking and we&rsquo;ll tell you how it compares.</>}
             </p>
           </section>
@@ -308,6 +308,7 @@ function Answer({ query, card, d, set = null, siblings = [], pokemon = [], pendi
                 {move && Math.abs(move.pct) >= 0.01 && <p>Last 30 days: {money(move.is)}, <Pct value={move.pct} /> on {money(move.was)} before</p>}
                 <p><b>{d.used}</b> {d.ukLeads && "UK "}sale{d.used === 1 ? "" : "s"} counted{d.excludedCount > 0 && <>, <b>{d.excludedCount}</b> left out</>}</p>
                 {paid && <p>Most people paid <b>{money(paid.lo)} to {money(paid.hi)}</b></p>}
+                {lookedUp && <p>Sales looked up {longDate(String(lookedUp).slice(0, 10))}</p>}
                 {d.ukLeads && d.wideUsed > d.used && d.widePence != null && (
                   <p>With overseas sellers too, <b>{gbp(d.widePence)}</b> from {d.wideUsed} sales</p>
                 )}
