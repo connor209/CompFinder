@@ -108,7 +108,8 @@ export function tonight(items, history, state, day, now, C = CONFIG) {
   return { sets, today: now > until ? [] : sets.flatMap((s) => chase(items, s.slug, C).filter(old)) };
 }
 
-function topFive(set, cards, when, C) {
+/** The Top 5 of one set, or why there isn't one. */
+export function topFive(set, cards, when, C) {
   const all = cards.map((c) => ({ ...c, why: c.why || stale(c, when, C) }));
   const good = once(all.filter((c) => !c.why).sort((a, b) => b.medianPence - a.medianPence || b.sales - a.sales || a.id - b.id));
   if (good.length < 5) return { why: `${set.name}: only ${good.length} of its cards have a price we can stand behind` };

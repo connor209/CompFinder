@@ -15,7 +15,7 @@ import { appendFileSync, existsSync, mkdirSync, readdirSync, rmSync, writeFileSy
 import { basename, join } from "node:path";
 import { allowedPicture } from "../apps/public/lib/studio/pictures.js";
 import { CONFIG } from "../tools/social/config.mjs";
-import { CAPTIONS, addDays, londonDay, pickDay, redraw } from "../tools/social/pick.mjs";
+import { CAPTIONS, addDays, chase, facts, londonDay, pickDay, redraw, rotation, topFive } from "../tools/social/pick.mjs";
 import { GUESS_VIDEO, makeVideo } from "../tools/social/video.mjs";
 import { daySet } from "../tools/social/templates.mjs";
 import { setSize } from "./lib/image-sources.mjs";
@@ -51,6 +51,16 @@ async function salesFor(ids) {
 }
 const sales = (await pool(chunks(looks.map((l) => l.id), 60), 4, salesFor)).flat().map((s) => ({ ...s, card_id: Number(s.card_id) }));
 console.log(`${day}: ${items.length} cards, ${looks.length} looked up lately, ${sales.length} UK sales, ${history.length} days saved`);
+if (dry) {
+  // The Top 5 rests on lookups the night does first, so say which sets those are and whether what we already hold would stop them.
+  const next = rotation(items, history, day).slice(0, 6).map((set) => ({ set, cards: chase(items, set.slug) })), ids = next.flatMap((n) => n.cards.map((c) => c.id));
+  const had = new Map((await call(`sold_cards?select=id,looked_at&id=in.(${ids.join(",")})`)).map((r) => [Number(r.id), r]));
+  const sold = Map.groupBy((await pool(chunks(ids, 60), 4, salesFor)).flat(), (s) => Number(s.card_id));
+  for (const { set, cards } of next) {
+    const r = topFive(set, cards.map((c) => facts(c, had.get(c.id), sold.get(c.id) || [], addDays(day, -1))), 0, CONFIG);
+    console.log(`next in turn: ${set.name}, ${cards.filter((c) => had.get(c.id)?.looked_at).length} of ${cards.length} ever looked up. ${r.why ? `Held on what we have: ${r.why}` : `Would do: ${r.top.cards.map((c) => `${c.name} ${c.number}`).join(", ")}`}`);
+  }
+}
 
 /** The picture itself, so what is drawn is what was checked. Null when it can't be had. */
 const pictures = new Map();
