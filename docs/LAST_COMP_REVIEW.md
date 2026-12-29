@@ -58,7 +58,7 @@ and they aren't why anyone would choose us.
 
 - **Ahead:** every counted sale on show, refused price moves explained, free grading sums, no account.
 - **Behind:** condition split, a year of history, sales log, screener, alerts.
-- **Prices:** of ten cards, three were within 10%. Most big gaps come from us mixing
+- **Prices:** of ten cards, four were within 10%, using our card page price for Sylveon. Most big gaps come from us mixing
   conditions: Entei 6 is £122.51, and our own near mint figure (£165.66) matches Pulse's £165.68.
 
 ## 4. Don't break
