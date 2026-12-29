@@ -110,7 +110,7 @@ async function sweep({ set, total, rows, held, guide, tracked }, passes, { most 
   const one = short().slice(0, gaps).map((c) => ({ kind: "plain", pass: VALUABLE, cards: [c], query: cardOf.get(c.cardmarket_id).q }));
   await pool(one, 3, async (s) => { const json = await look(s); if (json) take(s, json); });
   if (one.length) prices = priceAll();
-  const gauges = gaugesFrom(lists);
+  const gauges = gaugesFrom(lists, set);
 
   const line = (a, ...b) => console.log(`  ${a.padEnd(24)}${b.map((x) => String(x).padStart(12)).join("")}`);
   console.log(`\n${set}`); line("", "searches", "UK sales", "asked for", "page full", "no answer");

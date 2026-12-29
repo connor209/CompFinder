@@ -2006,7 +2006,7 @@ wide, and two thirds of what came back was from abroad, whose postage makes a 99
   day's lookups. Valuable cards weekly, the rest monthly. `sweep_runs` says what is due, and
   the tracker takes what the sweep used off its own share.
 - **`lib/price-gauge.js` is a guide, never a price**: the middle half of what "pick your card"
-  lists charge for commons, reverse holos or ball patterns in a set, one vote a listing, eight
+  lists charge for commons, reverse holos or Poke Ball patterns in a set, one vote a listing, eight
   at least. eBay doesn't say which card went, and the price is likely the list's lowest. Only
   for a cheap card with under three sales, never in a history or a ranking.
 - **"Scarlet & Violet" searches by 019/198** and no set name, which works (12 of 12 cards).

@@ -29,18 +29,24 @@ export function listKind(title) {
   if (master) return "masterball";
   if (poke) return "pokeball";
   // "Common/Uncommon/Reverse" is both, and so is "Holo / Reverse Holo".
-  if (reverse) return plain || /\bholos?\s*(?:\/|&|and|\|)\s*rev/i.test(t) || /rev\w*(?:\s*holo\w*)?\s*(?:\/|&|and|\|)\s*holo/i.test(t) ? null : "reverse";
+  if (reverse) return plain || /\bholos?\s*(?:\/|&|and|\|)\s*rev/i.test(t) || /rev\w*(?:\s*holo\w*)?\s*(?:\/|&|and|\|)\s*(?:reg\w*\s+)?holo/i.test(t) ? null : "reverse";
   return plain ? "plain" : null;
 }
 
 const at = (xs, q) => { const i = (xs.length - 1) * q, lo = Math.floor(i); return Math.round(xs[lo] + (xs[Math.min(lo + 1, xs.length - 1)] - xs[lo]) * (i - lo)); };
 
-/** The middle half of what the lists charge, by kind, one vote a listing. Nothing on under MIN_LISTS of them. */
-export function gaugesFrom(sales) {
+const words = (x) => String(x || "").toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim();
+
+/**
+ * The middle half of what the lists charge, by kind, one vote a listing. Nothing
+ * on under MIN_LISTS of them, nor off a list for another set, which eBay slips in.
+ * Never for Master Ball patterns: they run from £4 to £65, so "from £2" misleads.
+ */
+export function gaugesFrom(sales, set = "") {
   const by = new Map();
   for (const s of sales || []) {
     const kind = listKind(s.title), item = s._source?.itemId, pence = (Number(s.itemPricePence) || 0) + (Number(s.postagePence) || 0);
-    if (!kind || !item || !(s.itemPricePence > 0)) continue;
+    if (!kind || kind === "masterball" || !words(s.title).includes(words(set)) || !item || !(s.itemPricePence > 0)) continue;
     const lists = by.get(kind) || by.set(kind, new Map()).get(kind);
     lists.set(String(item), Math.min(pence, lists.get(String(item)) ?? Infinity));
   }

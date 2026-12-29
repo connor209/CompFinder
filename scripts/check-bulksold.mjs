@@ -78,6 +78,8 @@ for (const [title, kind] of [
   // A mix is nobody's price.
   ["Pokémon - Ascended Heroes -Reverse Holo / Holo Cards - Singles", null],
   ["Pokémon Ascended Heroes | Holos & Reverse Holos Singles | NM+", null],
+  ["Pokemon - Prismatic Evolutions Reverse & Regular Holo Singles - Choose Your Card", null],
+  ["Prismatic Evolutions Regular Reverse Holos Choose Your Own Pokemon TCG", "reverse"],
   ["Prismatic Evolutions Common Uncommon Reverse Holo Pick Your Card", null],
   ["Prismatic Evolutions Pokeball / Masterball Pick Your Card", null],
   // More than one card, a dear kind of card, or a card that says its own number.
@@ -92,6 +94,8 @@ for (const [title, kind] of [
   const list = (id, pence, post = 0) => ({ title: "Prismatic Evolutions Common / Uncommon - Choose Your Card", itemPricePence: pence, postagePence: post, _source: { itemId: String(id) } });
   const eight = [100, 100, 120, 140, 160, 180, 200, 900].map((p, i) => list(i + 1, p));
   eq("the middle half, so one dear list can't stretch it", gaugesFrom(eight), [{ printing: "plain", low: 115, high: 185, lists: 8 }]);
+  eq("off this set's lists alone", [gaugesFrom(eight, "Prismatic Evolutions").length, gaugesFrom(eight, "Ultra Prism").length], [1, 0]);
+  eq("Master Ball patterns get none", gaugesFrom(eight.map((x) => ({ ...x, title: "Prismatic Evolutions Master Ball - Choose Your Card" }))), []);
   eq("a busy list has one vote", gaugesFrom([...eight.slice(0, 7), ...Array.from({ length: 20 }, () => list(1, 100))]), []);
   eq("with its postage", gaugesFrom(Array.from({ length: 8 }, (_, i) => list(i, 99, 91)))[0].low, 190);
   const g = [{ printing: "plain", low: 100, high: 200, lists: 9 }, { printing: "reverse", low: 120, high: 250, lists: 9 }], card = { rarity: "Common", printing: "plain", used: 2, guide: 40 };

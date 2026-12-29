@@ -97,7 +97,7 @@ export function passesFor(set, cards, { held = new Map(), now = Date.now() } = {
  */
 export function gaugeSearches(set) {
   const plain = String(set).toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim(), words = plain === "scarlet violet" ? "scarlet violet base" : SAYS[plain] ?? plain, lists = "(choose,pick,select,singles)";
-  const kinds = [["plain", " (common,uncommon) -reverse -ball"], ["reverse", " reverse -ball"], ...(PATTERNS[String(set).toLowerCase()] ? [["pokeball", `${POKE.ask}${POKE.without}`], ["masterball", MASTER.ask]] : [])];
+  const kinds = [["plain", " (common,uncommon) -reverse -ball"], ["reverse", " reverse -ball"], ...(PATTERNS[String(set).toLowerCase()] ? [["pokeball", `${POKE.ask}${POKE.without}`]] : [])];
   return kinds.map(([kind, rest]) => ({ kind: "list", of: kind, cards: [], query: `${words} ${lists}${rest}` }));
 }
 
