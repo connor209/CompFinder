@@ -10,7 +10,7 @@
 import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { DEFAULT_POSTAGE_PENCE, FEE_FIXED_PENCE, FEE_RATE, assessAsk, feeWords, netPence } from "../apps/public/lib/verdict.js";
+import { DEFAULT_POSTAGE_PENCE, FEE_FIXED_PENCE, FEE_RATE, assessAsk, feeWords, netPence, privateNetPence } from "../apps/public/lib/verdict.js";
 import {
   BOARD_SIZE, EXAMPLE_FEE, MIN_BOARD, MIN_SALES, boardRow, companiesIn, costWords, forgetCosts,
   gradingAnswer, gradingBoard, inOrder, parseCost, rawSide, readCosts, saveCosts
@@ -28,33 +28,38 @@ const tier = (grade, medianPence, count = 5, company = "PSA") => ({ key: `${comp
 const raw = (pence, count = 10) => ({ pence, count, nm: false });
 const ask = (r, tiers, fee = 1800, post = 0, company = "PSA") => gradingAnswer({ raw: r, tiers, company, feePence: fee, postPence: post });
 
-/* -- the sums, worked by hand at 13.25% + 30p with £1.35 postage ----------- */
-eq("the fees this table was worked at", [FEE_RATE, FEE_FIXED_PENCE, DEFAULT_POSTAGE_PENCE], [0.1325, 30, 135]);
-eq("the fee in words", feeWords(), "13.25% and 30p");
-for (const [pence, want] of [[5000, 4290], [10000, 8627], [20000, 17302], [0, -48]]) eq(`kept from ${pence}p`, netPence(pence), want);
+/* -- the sums, worked by hand at 13.5% + 48p with £1.35 postage, which is already in the price */
+eq("the fees this table was worked at", [FEE_RATE, FEE_FIXED_PENCE, DEFAULT_POSTAGE_PENCE], [0.135, 48, 135]);
+eq("the fee in words", feeWords(), "13.5% and 48p an order (36p up to £10)");
+for (const [pence, want] of [[5000, 4142], [10000, 8467], [20000, 17117], [1000, 694], [300, 89], [0, -171]]) eq(`kept from ${pence}p`, netPence(pence), want);
 eq("the same sum the asking-price box uses", assessAsk({ askPence: 100, marketPence: 10000 }).netIfResold, netPence(10000));
+
+// eBay's own examples of what the buyer sees: £5.45 for a £5 item. Then one card at each step, postage on top.
+for (const [item, seen] of [[500, 545], [2000, 2150], [30000, 31270], [400000, 408670], [500000, 508670]]) eq(`a private seller's ${item}p`, privateNetPence(seen + 135), item);
+ok("nobody keeps more than the buyer paid, or less for charging more", [200, 300, 1000, 2284, 2286, 31405, 408805, 900000].every((p, i, a) => privateNetPence(p) < p && (!i || privateNetPence(p) > privateNetPence(a[i - 1]))));
+for (const f of ["app/collection/Collection.js", "app/card/[q]/workings/Workings.js"]) ok(`${f} asks for the sum and never does its own`, !/FEE_RATE|FEE_FIXED/.test(code(f)) && /privateNetPence/.test(code(f)) && /[^e]netPence/.test(code(f)));
 
 // raw, slab, grading, postage, better off by
 for (const [r, slab, fee, post, want] of [
-  [5000, 20000, 1800, 0, 17302 - 4290 - 1800],
-  [5000, 20000, 1800, 1500, 17302 - 4290 - 3300],
-  [5000, 10000, 1800, 1500, 1037],
-  [5000, 10000, 4337, 0, 0],
+  [5000, 20000, 1800, 0, 17117 - 4142 - 1800],
+  [5000, 20000, 1800, 1500, 17117 - 4142 - 3300],
+  [5000, 10000, 1800, 1500, 1025],
+  [5000, 10000, 4325, 0, 0],
   [5000, 5000, 1800, 0, -1800],
-  [5000, 10000, null, null, 4337]
+  [5000, 10000, null, null, 4325]
 ]) eq(`raw ${r}, slab ${slab}, fee ${fee}, post ${post}`, ask(raw(r), [tier(10, slab)], fee, post).rows[0].diff, want);
 
 /* -- the headline: the lowest grade you come out ahead at ------------------ */
-// raw keeps £42.90. A 10 at £200 is £112.12 up; a 9 at £60 is £9.33 down.
+// raw keeps £42.90. A 10 at £200 is £112.12 up; a 9 at £60 is £9.35 down.
 const said = (a) => [a.headline, a.detail];
 eq("you need a 10", said(ask(raw(5000), [tier(9, 6000), tier(10, 20000)])),
-  ["You need a PSA 10.", "It leaves you £112 better off. A PSA 9 loses you £9.33."]);
+  ["You need a PSA 10.", "It leaves you £112 better off. A PSA 9 loses you £9.35."]);
 eq("a 9 will do", said(ask(raw(5000), [tier(10, 40000), tier(9, 20000), tier(8, 5000)])),
   ["You need a PSA 9 or better.", "It leaves you £112 better off. A PSA 8 loses you £18.00."]);
-eq("even a 10 loses", said(ask(raw(5000), [tier(10, 6000), tier(9, 5000)])), ["Not at today’s prices.", "Even a PSA 10 loses you £9.33."]);
-eq("breaking exactly even isn't ahead", said(ask(raw(5000), [tier(10, 10000)], 4337)), ["Not at today’s prices.", "Even a PSA 10 leaves you no better off."]);
+eq("even a 10 loses", said(ask(raw(5000), [tier(10, 6000), tier(9, 5000)])), ["Not at today’s prices.", "Even a PSA 10 loses you £9.35."]);
+eq("breaking exactly even isn't ahead", said(ask(raw(5000), [tier(10, 10000)], 4325)), ["Not at today’s prices.", "Even a PSA 10 leaves you no better off."]);
 eq("an ACE, not a ACE", said(ask(raw(5000), [tier(10, 20000, 5, "ACE"), tier(9, 6000, 5, "ACE")], 1800, 0, "ACE")),
-  ["You need an ACE 10.", "It leaves you £112 better off. An ACE 9 loses you £9.33."]);
+  ["You need an ACE 10.", "It leaves you £112 better off. An ACE 9 loses you £9.35."]);
 eq("the visitor's own cost can flip it", ask(raw(5000), [tier(10, 10000), tier(9, 6000)], 3000, 2000).win, null);
 ok("a thin win says it's thin", /only just pays/.test(ask(raw(5000), [tier(10, 7600), tier(9, 5000)]).headline)
   && /close enough to go either way/.test(ask(raw(5000), [tier(10, 7600), tier(9, 5000)]).detail));
@@ -65,7 +70,7 @@ eq("the engine's own bar for a slab", MIN_SALES, 3);
 const two = ask(raw(5000), [tier(10, 50000, 2), tier(9, 6000)]);
 eq("two sales of a 10 is no figure", two.rows.map((r) => r.label), ["PSA 9"]);
 eq("it's listed as thin, with its count and no price", two.thin, [{ label: "PSA 10", grade: 10, count: 2 }]);
-eq("and we say we can't say", said(two), ["Not with a PSA 9.", "A PSA 9 loses you £9.33. We can’t say about a PSA 10."]);
+eq("and we say we can't say", said(two), ["Not with a PSA 9.", "A PSA 9 loses you £9.35. We can’t say about a PSA 10."]);
 eq("a gap below the winner is owned up to, not stepped over", said(ask(raw(5000), [tier(10, 20000), tier(8, 5000)])),
   ["A PSA 10 pays.", "It leaves you £112 better off. A PSA 8 loses you £18.00. We can’t say about a PSA 9."]);
 eq("nothing priced below the winner", said(ask(raw(5000), [tier(10, 20000)])), ["A PSA 10 pays.", "It leaves you £112 better off. We can’t say about anything lower."]);
@@ -123,7 +128,7 @@ const comps = [
 const d = derive(card, Q, { comps, hasNextPage: false }, { comps: [] });
 eq("a Japanese, fake, reverse or other card's slab isn't this card's", d.graded.map((g) => [g.label, g.count, g.medianPence]), [["PSA 10", 5, 40000], ["PSA 9", 3, 11000]]);
 eq("raw is the price on the page", [d.rawSide.pence, d.rawSide.count], [d.marketPence, d.used]);
-eq("the whole way through", said(gradingAnswer({ raw: d.rawSide, tiers: d.graded, company: companiesIn(d.graded)[0].company, feePence: 1800 })), ["You need a PSA 10.", "It leaves you £242 better off. A PSA 9 loses you £9.32."]);
+eq("the whole way through", said(gradingAnswer({ raw: d.rawSide, tiers: d.graded, company: companiesIn(d.graded)[0].company, feePence: 1800 })), ["You need a PSA 10.", "It leaves you £242 better off. A PSA 9 loses you £9.35."]);
 ok("asked about as a slab, the page knows", derive(card, Q, { comps, hasNextPage: false }, { comps: [] }, 90, `PSA 10 ${Q}`).subjectGrade);
 
 /* -- the panel ------------------------------------------------------------- */
@@ -132,7 +137,7 @@ ok("never shown for a slab", /if \(d\.subjectGrade \|\|[^)]*\)[^;]*return null/.
 ok("it sits below the price", screen.indexOf("<GradingPanel") > screen.indexOf('className="cd-price"'));
 for (const [name, src] of Object.entries({ panel, lib, page })) {
   ok(`${name} makes no request`, !/fetch\(|api\/price|XMLHttp|sendBeacon|use-card/.test(src));
-  ok(`${name} types out no fee`, !/13\.25|0\.1325|30p|£18|1\.35/.test(src));
+  ok(`${name} types out no fee`, !/13\.5|0\.135|48p|36p|£18|1\.35/.test(src));
   ok(`${name} gives no odds`, !/gem rate|probab|likel|% chance|population/i.test(src));
   ok(`${name} has no em dash`, !src.includes("—"));
 }
@@ -151,7 +156,7 @@ eq("a card nobody can compare isn't on it", boardRow({ raw: raw(5000), tiers: [t
 eq("nor one with too few raw sales", boardRow({ raw: raw(5000, 2), tiers: [tier(10, 90000)] }), null);
 ok("the page is drawn on the server", !/["']use client/.test(page));
 ok("a canonical or a noindex, never both", /ready \? \{ alternates: \{ canonical: "\/grading" \} \} : \{ robots: \{ index: false, follow: true \} \}/.test(page));
-ok("the sitemap asks the same function", /gradingBoard\(all\)/.test(read("app/sitemap.js")) && /all = await cachedAllSets/.test(read("app/sitemap.js")) && /if \(grading\.ready\) staticPages\.push\(\{ url: `\$\{base\}\/grading`/.test(read("app/sitemap.js")));
+ok("the sitemap asks the same function", /gradingBoard\(all\)/.test(read("app/sitemap.js")) && /all = await publishedSums/.test(read("app/sitemap.js")) && /if \(grading\.ready\) staticPages\.push\(\{ url: `\$\{base\}\/grading`/.test(read("app/sitemap.js")));
 ok("it's in the market tabs", /\["\/grading", "Worth grading"\]/.test(read("app/market/parts.js")));
 ok("it is dated", /longDate\(b\.from\)/.test(page));
 

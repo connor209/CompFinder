@@ -57,7 +57,8 @@ export async function generateMetadata({ params }) {
   return {
     title,
     description,
-    alternates: { canonical: `/set/${slug}` },
+    // Too few prices to be a page for Google yet. Never a canonical and a noindex together.
+    ...(set.thin ? { robots: { index: false, follow: true } } : { alternates: { canonical: `/set/${slug}` } }),
     openGraph: { title, description, type: "website", ...(og ? { images: og } : {}) },
     twitter: { card: og ? "summary_large_image" : "summary", title, description,
                ...(og ? { images: [og[0].url] } : {}) }

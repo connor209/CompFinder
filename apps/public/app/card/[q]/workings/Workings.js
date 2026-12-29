@@ -1,7 +1,7 @@
 "use client";
 
 import CompFinderPricing from "@compfinder/core/pricing.js";
-import { FEE_RATE, FEE_FIXED_PENCE, DEFAULT_POSTAGE_PENCE, netPence } from "@/lib/verdict";
+import { DEFAULT_POSTAGE_PENCE, feeWords, netPence, privateNetPence } from "@/lib/verdict";
 import { useCard } from "@/lib/use-card";
 import { cardHref } from "@/lib/windows";
 import { noteFor } from "@/lib/sale-note";
@@ -62,14 +62,12 @@ export default function Workings({ query, days }) {
   const counted = d.sales;
   const label = [card.name, card.number].filter(Boolean).join(" ");
 
-  // Net-after-fees, and a caption built from the very same constants. On a
+  // What a seller keeps, and a caption built from the very same constants. On a
   // screen called "the workings", a caption that doesn't reproduce the figure
   // above it is the worst bug available.
   const postage = DEFAULT_POSTAGE_PENCE;
   const base = d.marketPence;
-  const net = base == null ? null : netPence(base, postage);
-  const feePct = `${(FEE_RATE * 100).toFixed(2).replace(/\.?0+$/, "")}%`;
-  const fixed = FEE_FIXED_PENCE >= 100 ? gbp(FEE_FIXED_PENCE) : `${FEE_FIXED_PENCE}p`;
+  const keeps = (p) => (p > 0 ? gbp(p) : "Nothing");
 
   return (
     <main>
@@ -115,14 +113,15 @@ export default function Workings({ query, days }) {
           </>
         )}
 
-        {net != null && (
+        {base != null && (
           <section className="panel">
             <h2>If you sold it yourself</h2>
-            <b className="block md">{gbp(net)}</b>
-            <p className="body">in your pocket after eBay fees and postage</p>
+            <b className="block md">{keeps(privateNetPence(base, postage))}</b>
+            <p className="body">in your pocket if you&rsquo;re selling your own cards, after postage</p>
+            <div className="ln"><span>If you sell as a business</span><b>{keeps(netPence(base, postage))}</b></div>
             <p className="micro" style={{ marginTop: 10 }}>
-              Based on {gbp(base)} at {feePct} fees, {fixed} fixed, plus {gbp(postage)} postage.
-              Private sellers pay no fees, so a table price beats this less often than it looks.
+              Out of the {gbp(base)} the buyer pays, with {gbp(postage)} spent on postage. eBay charges private sellers no fee, but the
+              price a buyer sees has a Buyer Protection fee in it, and that goes to eBay. A business pays {feeWords()}, VAT included.
             </p>
           </section>
         )}

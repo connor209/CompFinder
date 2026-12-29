@@ -39,7 +39,7 @@ assert.doesNotMatch(upcomingMeta(findUpcoming("flowing-fists", day)).title, /rel
 
 const read = (f) => readFileSync(new URL(`../apps/public/${f}`, import.meta.url), "utf8"), page = read("app/set/[slug]/Upcoming.js"), view = read("app/set/[slug]/view.js");
 // Before release no ranking is even read. After it, the ranking wins, then an ordinary page, then this one.
-const order = [/if \(soon && !soon\.out\) return/, /await board\(slug\)/, /if \(b\?\.ready\)/, /if \(old\?\.cards\.length\)/, /return soon \?/].map((re) => view.search(re));
+const order = [/if \(soon && !soon\.out\) return/, /await board\(slug\)/, /if \(b\?\.ready\)/, /if \(old\?\.cards\.length\)/, /if \(soon\) return/].map((re) => view.search(re));
 assert.ok(order.every((n, i) => n > 0 && (!i || n > order[i - 1])), "the set page has to take over by itself, and not before the day");
 assert.ok(!/ebay\.(co\.uk|com)|ebaySearchUrl|customId|<img|CardArt|\.(png|jpe?g|webp)/i.test(page), "no eBay links and no pictures on it");
 assert.ok(!/api\/price|soldcomps|supabase/i.test(page + read("lib/upcoming.js")), "it must not be able to spend a lookup");

@@ -46,6 +46,7 @@ Start Stream…    double-click launchers for the relay, at the root because the
 supabase/        migrations, shared by both
 scripts/build-market.mjs   Last Comp's market pages, built daily by Actions
 docs/            research reports; GROWTH_PLAN.md is the current growth plan
+                 LAST_COMP_REVIEW.md is the December 2026 review of the public page
                  HOW_PRICING_WORKS.md is the app's pricing in plain English
                  PRICING_RESEARCH.md is where to strengthen it next
 ```
@@ -571,6 +572,11 @@ stream` (the relay, only while streaming).
 - `scripts/check-receipts.mjs` — `/receipts`: every result a card's price looked
   at is counted or left out once, half a read is never shown as a total, and it
   spends no lookup.
+
+- `scripts/check-bulksold.mjs` — one search shared by a dozen cards of a set
+  (`scripts/lib/bulk-sold.mjs`): every card in exactly one search, a sale only ever
+  filed under the number it prints, which printing it is off real titles, that UK-only
+  searches are ours alone and kept where no page reads them, and that the test saves nothing.
 
 Every case in the first two is a real expansion code or a real sold-listing title. The
 false-positive cases matter more than the true ones: each is something a draft
@@ -1914,6 +1920,27 @@ the site holds the key, so jobs ask `/api/usage` (AUDIT_TOKEN only).
 - `watch-lookups.mjs` tells Telegram, beside the ten-minute posting job.
 - If `/usage` can't be read, our jobs carry on as before and visitors get 300.
 
+## Five things that were wrong on Last Comp (2026-12-29)
+
+- **The nightly Cardmarket save no longer fits in one run.** The app's
+  `/api/cron/prices` was cut off at five minutes, so some games stopped and
+  nothing said so. It runs three times (04, 05, 06 UTC), Pokémon first, then
+  whichever has waited longest. The morning message judges each game by itself.
+- **A night only partly saved is never compared against**
+  (`scripts/lib/whole-days.mjs`, `wholeDays()`): "Modern +12%" was 119 cards
+  against 602. `indexSeries()` also drops a date with under half its basket.
+- **Kept prices follow the rules by themselves** (`scripts/rework-sold.mjs`,
+  before the tracker's lookups). When any file behind `priceCard()` changes, every
+  kept price is worked out again from the saved search, for nothing. It also gives a
+  card the price held under another of its Cardmarket products.
+- **A set we hold cards for is never a 404.** No ranking means an unranked page,
+  `noindex` under five prices.
+- **`/receipts` and `/grading` read row 8 of `post_facets`**, summed in the morning
+  by `build-set-boards.mjs`. Row 7 is the rework's mark.
+- **What a seller keeps**: every price here already has postage in it, so
+  `netPence()` never adds it. `privateNetPence()` is for people selling their own
+  cards: no fee, but Buyer Protection is inside the price a buyer sees.
+
 ## eBay sold prices, kept over time (Last Comp, 2026-12-28)
 
 `soldcomps_cache` is overwritten, so nothing remembered what a card sold for.
@@ -1952,6 +1979,18 @@ history yet.
   doesn't see stays. Raw sales only in `sold_sales`; the PSA 10 median is on
   the card's row.
 - Five failures in a row stops the run, since a spent month fails every card.
+
+## Shared searches: a dozen cards at once (Last Comp, being tested, 2026-12-29)
+
+eBay reads `ascended heroes (001,002,003)` as any of those numbers, so one lookup can
+serve a dozen cards. Twenty by hand on Ascended Heroes: groups of 12 worked, 23 were too
+wide, and two thirds of what came back was from abroad, whose postage makes a 99p common
+£8. So `/api/price` takes `ukOnly: true` from our own jobs (`lib/uk-only.js`, SoldComps'
+`sellerCountry`), and each sale is checked again because eBay may send others.
+
+- **Actions → Test shared searches for a set** is a test: it saves no price. Whether
+  this fills whole sets hangs on what it says.
+- **Expensive cards keep a search each**: shared ones ran 21% over the kept price.
 
 ## Is it worth grading? (Last Comp, 2026-12-27)
 
@@ -3816,13 +3855,14 @@ two Production builds and every push to a branch triggers two Previews. On
 Hobby plan's 100-deployment cap by early afternoon, and the last two fixes sat
 unbuilt for hours — with the live site quietly serving the commit before them.
 
-**Each project skips what it does not need** (`ignoreCommand` in each app's
-`vercel.json`, set 2026-10-10). Neither builds a Preview: branch pushes are
-skipped outright. `compfinder-public` builds Production only when `apps/public`,
-`packages/core` or the root package files changed since its last deploy
-(`VERCEL_GIT_PREVIOUS_SHA`), so an app-only merge never touches the public
-page. A Preview you do want is a **Redeploy** from the dashboard, or delete the
-line. **An ignoreCommand may only exit 0 (skip) or 1 (build); any other code
+**Only `main` makes a deployment** (`git.deploymentEnabled` in each app's
+`vercel.json`, 2026-12-29). A build the `ignoreCommand` cancels STILL counts
+towards the 100 a day, so every branch push was spending two on nothing: 28
+December came to about 90, two thirds of it branches. A branch made before this
+keeps spending until it merges main. On main each project builds only when its own
+folder, `packages/core` or the root package files changed since its last deploy
+(`VERCEL_GIT_PREVIOUS_SHA`); a skipped one still counts, so push to main in
+batches. **An ignoreCommand may only exit 0 (skip) or 1 (build); any other code
 FAILS the deployment.** This file used to say a missing previous SHA "errors,
 which counts as build" — it does not: `git diff` exits 128, and that failed
 every Last Comp deploy from 2026-10-10 to 2026-11-26, because the last good

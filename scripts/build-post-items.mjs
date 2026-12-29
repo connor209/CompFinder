@@ -24,6 +24,7 @@ import { pokemonIndex } from "../apps/public/lib/market/pokemon.js";
 import { POKEMON_ROW } from "../apps/public/lib/market/items.js";
 import { judgeMove } from "../apps/public/lib/market/signals.js";
 import { makeRest, pool, chunks } from "./lib/rest.mjs";
+import { savedDays } from "./lib/whole-days.mjs";
 import { euroRate } from "./lib/euro-rate.mjs";
 import { tcgcsv } from "./lib/image-sources.mjs";
 import {
@@ -194,7 +195,7 @@ const cardPicture = (id, own, found, first) => {
 };
 
 // -- moves ------------------------------------------------------------------
-const held = (await call("cm_price_history?cardmarket_id=eq.574273&select=as_of&order=as_of.asc")).map((r) => r.as_of);
+const held = await savedDays(call, singles.map((r) => r.cardmarket_id));
 const windows = windowDates(held, asOf);
 const past = {};
 async function loadPast(ids) {

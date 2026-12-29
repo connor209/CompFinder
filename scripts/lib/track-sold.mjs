@@ -100,6 +100,26 @@ export function dueCards(cards, state, { now = Date.now(), busy = BUSY, limit = 
 }
 
 /**
+ * Kept prices to work out again from searches already saved, so nothing is spent.
+ *
+ * Everything, when a pricing rule has changed: the card page applies a rule the
+ * moment it ships, and a kept price held the old answer until its next lookup.
+ * On 29 Dec 2026 Sylveon ex 156 was £125.55 on its set page and £227.75 on its own.
+ *
+ * And always, a card with no price of its own whose search is held under another
+ * of its Cardmarket products. Base Set's list moved to different products that
+ * morning, every kept price stayed behind, and the set lost its page.
+ */
+export function toRework(looks, items, { everything = false } = {}) {
+  const has = new Set(looks.filter((l) => l.looked_at).map((l) => Number(l.id))), held = new Set(looks.filter((l) => l.looked_at).map((l) => l.q));
+  const moved = items.filter((x) => x.q && !has.has(Number(x.id)) && held.has(x.q)).map((x) => Number(x.id));
+  return { moved, ids: [...(everything ? has : []), ...moved] };
+}
+
+/** Too many prices lost at once is a broken rule or a bad read, and keeping the old ones is safer. */
+export const tooManyLost = (before, lost) => before >= 50 && lost > before * 0.1;
+
+/**
  * One look, as the rows it becomes. `card` is cardFromRow()'s, so the price is
  * the card page's own, and `res` is /api/price's answer.
  *

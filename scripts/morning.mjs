@@ -83,7 +83,8 @@ const sources = await part("the Cardmarket prices", () => call("cm_price_sources
 // A job is only judged on what we could read: silence isn't proof it didn't run.
 const times = {};
 if (reports) Object.assign(times, { sync: sync ? [sync.at] : [], lab: lab ? [lab.at] : [] });
-if (sources) times.prices = sources.map((s) => s.last_run_at).filter(Boolean);
+// Pokémon alone: the other games finishing used to hide that it hadn't.
+if (sources) times.prices = sources.filter((s) => s.game === "pokemon").map((s) => s.last_run_at).filter(Boolean);
 if (market !== null) times.market = market ? [market.built_at] : [];
 const posts = await part("today's posts", () => call(`social_posts?select=slot&day=eq.${today}&limit=1`));
 // Made at 02:00, so before that has finished there is nothing to say.
@@ -104,7 +105,7 @@ const cat = reports?.("catalogue");
 const text = message({
   now, orders, sales, showMoney, market, pages, lookups, unread, late,
   catalogue: cat?.day === today ? cat.detail : null,
-  wrong: problems({ now, times, reports: { sync: sync?.day === today ? sync : null, lab: lab?.day === today ? lab : null }, user, priceErrors: (sources || []).filter((s) => s.last_error), timer })
+  wrong: problems({ now, times, reports: { sync: sync?.day === today ? sync : null, lab: lab?.day === today ? lab : null }, user, priceErrors: (sources || []).filter((s) => s.last_error), priceGames: sources || [], timer })
 });
 if (print) { console.log(text); process.exit(0); }
 try { await tg.say(text); }

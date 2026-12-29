@@ -117,14 +117,21 @@ const backed = (p) => {
  * Ratios are averaged as multiples (logs), or a card that doubles and halves
  * back would count as a gain. The trim keeps one bad average out.
  *
+ * A date with under half the cards of the fullest one is left out: that is a
+ * night the prices were only partly saved, not a market. On 28 December 2026 the
+ * modern line went from 602 cards to 119 and "rose" 11 points in a day.
+ *
  * `series` is Map(id -> Map(date -> { avg7, low })), dates oldest first.
  */
 export function indexSeries(series, dates, { floor = 20, min = 25 } = {}) {
   const basket = [...series.values()].filter((p) => backed(p.get(dates[0])) && pos(p.get(dates[0]).avg7) >= floor);
   let size = 0;
-  const points = dates.map((date) => {
-    const moves = basket.filter((p) => backed(p.get(date))).map((p) => Math.log(p.get(date).avg7 / p.get(dates[0]).avg7));
-    if (moves.length < min) return null;
+  const every = dates.map((date) => basket.filter((p) => backed(p.get(date))).map((p) => Math.log(p.get(date).avg7 / p.get(dates[0]).avg7)));
+  // The first date is the basket itself, so it is always the fullest.
+  const enough = Math.max(min, basket.length / 2);
+  const points = dates.map((date, i) => {
+    const moves = every[i];
+    if (moves.length < enough) return null;
     size = moves.length;
     return { date, value: Math.round(Math.exp(trimmedMean(moves)) * 1000) / 10 };
   });
@@ -140,6 +147,16 @@ export function fourWeeks(index) {
   return d ? last.value / pts.find((p) => p.date === d).value - 1 : null;
 }
 
+/**
+ * The days that were saved whole. `counts` is Map(date -> how many of our cards
+ * had a price that day). A day with under 90% of the best one was cut short:
+ * whole ones have stayed within 3% of each other since August 2026.
+ */
+export function wholeDays(counts, share = 0.9) {
+  const most = Math.max(0, ...counts.values());
+  return new Set([...counts].filter(([, n]) => n >= most * share).map(([d]) => d));
+}
+
 /** The day we hold that is nearest at-or-before `daysAgo`, within `slack` days. */
 export function pickDate(dates, asOf, daysAgo, slack = 5) {
   const day = 86400000;
@@ -152,4 +169,4 @@ export function pickDate(dates, asOf, daysAgo, slack = 5) {
   return best ? best.d : null;
 }
 
-export default { WHY, judgeMove, trimmedMean, indexSeries, fourWeeks, pickDate };
+export default { WHY, judgeMove, wholeDays, trimmedMean, indexSeries, fourWeeks, pickDate };

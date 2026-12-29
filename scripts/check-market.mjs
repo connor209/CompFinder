@@ -12,7 +12,7 @@
 import { readFileSync, readdirSync, statSync } from "node:fs";
 import { join, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
-import { judgeMove, indexSeries, fourWeeks, trimmedMean, pickDate, WHY } from "../apps/public/lib/market/signals.js";
+import { judgeMove, wholeDays, indexSeries, fourWeeks, trimmedMean, pickDate, WHY } from "../apps/public/lib/market/signals.js";
 import { buildMarket, indexDates, isBoardCard, isSleeper, guideEur, plainCards } from "../apps/public/lib/market/build.js";
 import { laneForDate } from "../apps/public/lib/market/facts.js";
 import { WEEK, buildPost, postsFor, slotTime } from "../apps/public/lib/market/posts.js";
@@ -73,6 +73,9 @@ eq("a missed night doesn't lose the week", indexDates(held, "2026-12-27"), ["202
 eq("four weeks is counted in days", fourWeeks({ points: [["2026-11-15", 50], ["2026-11-29", 80], ["2026-12-20", 90], ["2026-12-27", 100]].map(([date, value]) => ({ date, value })) }), 0.25);
 eq("and says nothing without that week", fourWeeks({ points: [{ date: "2026-11-15", value: 50 }, { date: "2026-12-27", value: 100 }] }), null);
 eq("too few cards is no index", indexSeries(new Map([...flat].slice(0, 5)), dates), null);
+const cut = new Map([...flat].map(([id, p], i) => [id, i < 30 ? p : new Map([...p].filter(([d]) => d !== dates[1]))]).map(([id, p], i) => [id, i < 15 ? p : new Map([...p].filter(([d]) => d !== dates[1]))]));
+eq("a night only partly saved is left out of the line", indexSeries(cut, dates, { min: 10 }).points.map((p) => p.date), [dates[0], dates[2]]);
+eq("the real days of December 2026", [...wholeDays(new Map([["08", 6604], ["15", 11058], ["19", 9200], ["20", 9583], ["22", 755], ["27", 11119], ["28", 7135], ["old", 10851]]))], ["15", "27", "old"]);
 eq("trimmed mean of nothing", trimmedMean([]), null);
 eq("a missed night uses the day beside it", pickDate(["2026-12-18", "2026-11-26"], "2026-12-26", 7), "2026-12-18");
 eq("a long gap uses nothing", pickDate(["2026-11-01"], "2026-12-26", 7), null);

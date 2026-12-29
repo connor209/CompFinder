@@ -27,6 +27,11 @@ export const CHANGELOG = [
   {
     date: "2026-12-29",
     changes: [
+      "\"In your pocket\" was too high, because it counted postage twice: a £3 card said £2.12 when a business keeps about 89p. It now shows what you'd keep selling your own cards, with the business figure beside it.",
+      "Market said modern cards were up 12% in a month. They weren't. Our nightly prices had been cut short, so most of those cards had dropped out of the sum.",
+      "Set pages, the front page's chart and Higher or Lower could show an older price than the card's own page. Sylveon ex 156 was £125.55 on one and £227.75 on the other. They now follow the card page.",
+      "Base Set's page vanished for a day. It's back, and a set we don't have enough prices to rank now shows what we do have.",
+      "The receipts said it couldn't add up. It's added up each morning now.",
       "You can now tap any past sale on a card's page, or in its workings, to see the listing on eBay. They're affiliate links, like our other eBay links, and it never changes which sales we count.",
       "The chart on the front page showed one price and the card's own page showed another. Blastoise ex from 151 was £129 on the chart and £88.77 when you tapped it, because the chart used European averages. The chart and the lists under it now use eBay UK sold prices, and which way a card went comes from those sales too.",
       "The front page had a Charmander from 151 at £75.79 that opened on a page saying £2.37. The £75.79 was a promo with the same name and number, and the page is about the ordinary card. The front page and Market now only show the card you'll actually land on.",

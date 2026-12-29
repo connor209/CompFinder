@@ -16,22 +16,47 @@ import { gbp } from "./money.js";
  *      postage, and a £5 margin is not a £5 margin.
  */
 
-// eBay UK final value fee for trading cards, plus the fixed per-order charge.
-// Kept explicit and adjustable: it is the difference between a deal and a
-// waste of an afternoon on cheap cards, and eBay changes it.
-export const FEE_RATE = 0.1325;
-export const FEE_FIXED_PENCE = 30;
+/**
+ * What eBay UK charges a business, with the VAT on it: 10.9% for Collectables
+ * and 0.35% regulatory, on everything the buyer pays, plus 30p an order up to
+ * £10 and 40p above. Read on 29 December 2026 at
+ * ebay.co.uk/help/selling/fees-credits-invoices/fees-business-sellers?id=4809
+ * which quotes them before VAT. Most card sellers can't claim that back.
+ */
+export const FEE_RATE = 0.135;
+export const FEE_FIXED_PENCE = 48, FEE_FIXED_SMALL_PENCE = 36, SMALL_ORDER_PENCE = 1000;
 export const DEFAULT_POSTAGE_PENCE = 135;
 
-/** What a seller keeps of a sale at `pence`, once eBay has taken its cut and the postage the buyer paid has been spent. */
+/**
+ * What a business keeps of a sale, once eBay has had its cut and the card has
+ * been posted. `pence` is everything the buyer paid, postage included, because
+ * that is what every price on this site is. Adding the postage on again is what
+ * told people a £3 card left them £2.12.
+ */
 export function netPence(pence, postagePence = DEFAULT_POSTAGE_PENCE) {
-  return Math.round((pence + postagePence) * (1 - FEE_RATE) - FEE_FIXED_PENCE - postagePence);
+  return Math.round(pence * (1 - FEE_RATE) - (pence > SMALL_ORDER_PENCE ? FEE_FIXED_PENCE : FEE_FIXED_SMALL_PENCE) - postagePence);
 }
 
-/** The fee in words, "13.25% and 30p", so no caption ever types it out. */
+/**
+ * The same for somebody selling their own cards. eBay charges them nothing, but
+ * the price the buyer sees has a Buyer Protection fee inside it that goes to
+ * eBay: 10p, 7% of the first £20, 4% up to £300 and 2% up to £4,000, off the
+ * item and not the postage. Read the same day at
+ * ebay.co.uk/help/buying/paying-items/buyer-protection-fee?id=5594
+ */
+export function privateNetPence(pence, postagePence = DEFAULT_POSTAGE_PENCE) {
+  let left = pence - postagePence - 10, kept = 0;
+  if (left <= 0) return left;
+  for (const [upTo, rate] of [[2000, 0.07], [28000, 0.04], [370000, 0.02]]) {
+    const part = Math.min(upTo, left / (1 + rate));
+    kept += part; left -= part * (1 + rate);
+  }
+  return Math.round(kept + Math.max(0, left));
+}
+
+/** The business fee in words, so no caption ever types it out. */
 export function feeWords() {
-  const fixed = FEE_FIXED_PENCE >= 100 ? gbp(FEE_FIXED_PENCE) : `${FEE_FIXED_PENCE}p`;
-  return `${Number((FEE_RATE * 100).toFixed(2))}% and ${fixed}`;
+  return `${Number((FEE_RATE * 100).toFixed(2))}% and ${FEE_FIXED_PENCE}p an order (${FEE_FIXED_SMALL_PENCE}p up to £${SMALL_ORDER_PENCE / 100})`;
 }
 
 export function assessAsk({ askPence, comps = [], marketPence, liquidity = null, postagePence = DEFAULT_POSTAGE_PENCE }) {
@@ -81,11 +106,11 @@ export function assessAsk({ askPence, comps = [], marketPence, liquidity = null,
   if (liquidity) notes.push(liquidity.reasons[0]);
   notes.push(
     marginPence > 0
-      ? `Resold at ${gbp(marketPence)} you'd net about ${gbp(netIfResold)} after eBay fees and postage, roughly ${gbp(marginPence)} up.`
-      : `Resold at ${gbp(marketPence)} you'd net about ${gbp(netIfResold)} after fees and postage, which is ${gbp(Math.abs(marginPence))} short of what they're asking.`
+      ? `Resold at ${gbp(marketPence)} a business would net about ${gbp(Math.max(0, netIfResold))} after eBay fees and postage, roughly ${gbp(marginPence)} up.`
+      : `Resold at ${gbp(marketPence)} a business would net about ${gbp(Math.max(0, netIfResold))} after eBay fees and postage, which is ${gbp(Math.abs(marginPence))} short of what they're asking.`
   );
 
   return { call, tone, vsMarket, percentile, below, of: sold.length, netIfResold, marginPence, notes };
 }
 
-export default { assessAsk, netPence, feeWords, FEE_RATE, FEE_FIXED_PENCE, DEFAULT_POSTAGE_PENCE };
+export default { assessAsk, netPence, privateNetPence, feeWords, FEE_RATE, FEE_FIXED_PENCE, DEFAULT_POSTAGE_PENCE };

@@ -9,9 +9,11 @@
  */
 import { indexRow, setBoard } from "../apps/public/lib/set-board.js";
 import { chartCards, soldBoards } from "../apps/public/lib/market/sold-board.js";
-import { CHART_ROW, LOOK_COLUMNS, PLAY_ROW, RANKED_ROW, SETS_ROW, lookOf } from "../apps/public/lib/set-board-store.js";
-import { findPublished, pricedCards, publishedCards, serverCard } from "../apps/public/lib/card-page.js";
+import { CHART_ROW, LOOK_COLUMNS, PLAY_ROW, PUBLISHED_ROW, RANKED_ROW, SETS_ROW, lookOf } from "../apps/public/lib/set-board-store.js";
+import { findPublished, loadAllSets, pricedCards, publishedCards, serverCard } from "../apps/public/lib/card-page.js";
 import { priceCard } from "../apps/public/lib/price.js";
+import { gradingBoard } from "../apps/public/lib/grading.js";
+import { receiptsBoard } from "../apps/public/lib/receipts.js";
 import { addRanked, rankedEntries } from "../apps/public/lib/ranked-cards.js";
 import { findUpcoming, upcomingSets } from "../apps/public/lib/upcoming.js";
 import { planGames, playable } from "../apps/public/lib/play-pick.js";
@@ -58,7 +60,16 @@ const chart = async () => {
   console.log(`front page chart: ${b?.cards || 0} of ${cards.length} cards have enough UK sales to say which way they went`);
   return b;
 };
+// The site's own reads, with the one key this job has.
+process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY ||= key;
+/** /grading and /receipts, off every published card. Null unless all of them were read: half a total isn't one. */
+const sums = async () => {
+  const { complete, grading, receipts } = await loadAllSets({ budgetMs: Infinity, gradingBudgetMs: Infinity }), r = receiptsBoard({ complete, receipts });
+  console.log(`receipts: ${r.looked} results for ${r.cards} cards, ${r.counted} counted · grading: ${gradingBoard({ grading }).rows.length} listed${complete ? "" : " · not every card could be read"}`);
+  return complete && receipts.length ? { complete, grading, receipts } : null;
+};
 if (dry) {
+  await sums();
   const b = await chart();
   for (const c of [...(b?.boards.all.up.slice(0, 8) || []), ...(b?.boards.all.down.slice(0, 8) || [])]) console.log(`  ${`${Math.round(c.pct * 100)}%`.padStart(5)}  ${gbp(c.pence)}  ${c.name} ${c.number}, ${c.set}`);
   for (const d of (await games()).days.slice(-1)) d.rounds.forEach(([a, b]) => console.log(`  ${d.day}  ${a.name} ${a.number} ${gbp(a.pence)} on ${a.used}  or  ${b.name} ${b.number} ${gbp(b.pence)} on ${b.used}`));
@@ -68,8 +79,6 @@ if (dry) {
     b.top.forEach((c, i) => console.log(`  ${String(i + 1).padStart(2)} ${gbp(c.pence).padStart(9)} on ${c.used}, guide ${gbp(c.guidePence)}  ${c.name} ${c.number}`));
     b.waiting.forEach((c) => console.log(`   - guide ${gbp(c.guidePence)}, ${c.name} ${c.number}`));
   }
-  // The site's own reads, with the one key this job has.
-  process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY ||= key;
   // The pages as the site would build them: a price in each, and the same one as its set page.
   const priced = await pricedCards(ranked), on = new Map(ready.flatMap((b) => b.top).map((c) => [c.q, c]));
   const ours = publishedCards().filter((e) => on.has(e.q) === false && [...on.values()].some((c) => c.id === e.id));
@@ -87,6 +96,9 @@ if (dry) {
 if (!ready.length) { console.log("::warning::No set has a ranking, so the list was left as it was."); process.exit(0); }
 const asOf = ready.map((b) => b.to).sort().at(-1);
 await upsert("post_facets", [{ id: SETS_ROW, payload: { asOf, sets: ready.map((b) => indexRow(b, b)) }, as_of: asOf }, { id: RANKED_ROW, payload: ranked, as_of: asOf }], "id");
+const published = await sums();
+if (published) await upsert("post_facets", [{ id: PUBLISHED_ROW, payload: published, as_of: asOf }], "id");
+else console.log("::warning::Not every published card could be read, so /grading and /receipts were left as they were.");
 const plan = await games();
 if (plan.days.length) await upsert("post_facets", [{ id: PLAY_ROW, payload: plan, as_of: asOf }], "id");
 const moves = await chart();

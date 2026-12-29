@@ -46,6 +46,8 @@ export function setBoard(items, looks, now = Date.now()) {
   const last = top.at(-1)?.pence ?? 0, waiting = cards.filter((c) => c.pence == null && c.looked && c.guidePence * gap >= last).slice(0, 10);
   return {
     top, more: priced.filter((c) => !shown.has(c.id)), waiting,
+    // For a set with no ranking yet: what it would most likely be made of.
+    unpriced: cards.filter((c) => c.pence == null).slice(0, TOP),
     // The real number one may be a card we couldn't price, and the page has to say so.
     unsure: waiting.some((c) => c.guidePence * gap > (top[0]?.pence ?? 0)),
     ready: top.length >= MIN_RANKED, from: days[0] || null, to: days.at(-1) || null, totalPence: top.reduce((n, c) => n + c.pence, 0)
