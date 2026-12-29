@@ -110,6 +110,8 @@ eq("a promo isn't on a board under the common's page", one.snapshot.boards.all.w
 eq("nor in the list of cards", one.cards.map((c) => c.cardmarket_id).sort((a, b) => a - b), [273699, 733763, 733800, 796935]);
 eq("and how many were left out is kept", one.snapshot.counts.copies, 6);
 ok("the build hands over the whole catalogue", /buildMarket\(\{ rows, catalogue,/.test(read("scripts/build-market.mjs")));
+// 2026-12-29: a second run in a day left 1,672 of the first one's rows behind.
+ok("a second build in a day takes out what the first one saved and it doesn't", /gone = stored\.filter\(\(id\) => !have\.has\(id\)\)[\s\S]{0,120}remove\("market_cards", `cardmarket_id=in\./.test(read("scripts/build-market.mjs")));
 const steady = { eur: 26, now: { low: 20 }, then: { quarter: { avg7: 20, low: 15 }, month: { avg7: 23 }, week: { avg7: 25 } }, moves: { quarter: { ok: true }, month: { ok: true } } };
 ok("steady climbing is a sleeper", isSleeper(steady));
 ok("one big jump isn't", !isSleeper({ ...steady, then: { ...steady.then, month: { avg7: 20 }, week: { avg7: 20 } }, eur: 40 }));
@@ -250,7 +252,7 @@ ok("the era facts stay on the server", !walk(PUBLIC + "app").some((f) => /^\s*["
   eq("a day nobody pulled still gets today's point", indexDates(["2026-12-13", "2026-12-20"], "2026-12-27"), ["2026-12-13", "2026-12-20", "2026-12-27"]);
 }
 const job = readFileSync(new URL("./build-market.mjs", import.meta.url), "utf8");
-ok("half a price pull can't replace a full table", /cards\.length < Math\.max\(1000, saved \* 0\.6\)/.test(job));
+ok("half a price pull can't replace a full table", /cards\.length < Math\.max\(1000, stored\.length \* 0\.6\)/.test(job));
 ok("a card with no price today doesn't keep its last one", /remove\("market_cards", `as_of=lt\./.test(job));
 ok("a missing migration is one plain line", /err\.missing/.test(job) && /052_market\.sql/.test(job));
 const m052 = readFileSync(new URL("../supabase/migrations/052_market.sql", import.meta.url), "utf8");

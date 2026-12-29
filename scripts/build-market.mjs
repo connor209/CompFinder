@@ -22,10 +22,10 @@ if (!url || !key) { console.error("NEXT_PUBLIC_SUPABASE_URL and SUPABASE_SERVICE
 const { call, keyset, upsert, remove } = makeRest(url, key);
 
 // Asked first, so a missing table is one plain line rather than a crash at the end.
-let saved = 0;
+let stored = [];
 try {
   await call("market_snapshots?select=as_of&limit=1");
-  saved = (await keyset("market_cards", "cardmarket_id")).length;
+  stored = (await keyset("market_cards", "cardmarket_id")).map((r) => r.cardmarket_id);
 } catch (err) {
   if (!err.missing) throw err;
   console.log("::error::market_snapshots or market_cards doesn't exist yet: run supabase/migrations/052_market.sql in Supabase.");
@@ -85,9 +85,12 @@ console.log(`no artist: ${cards.filter((c) => !c.artist).length}, no era: ${card
 if (dry) { console.log("\nDry run: nothing written."); process.exit(0); }
 // A build that found almost nothing is a broken read, not a quiet market.
 // Yesterday's page beats an empty one.
-if (cards.length < Math.max(1000, saved * 0.6)) { console.error(`Only ${cards.length} cards (${saved} saved now); refusing to replace the last snapshot.`); process.exit(1); }
+if (cards.length < Math.max(1000, stored.length * 0.6)) { console.error(`Only ${cards.length} cards (${stored.length} saved now); refusing to replace the last snapshot.`); process.exit(1); }
 await pool(chunks(cards, 500), 4, (c) => upsert("market_cards", c, "cardmarket_id"));
 await upsert("market_snapshots", [{ as_of: asOf, payload: snapshot, built_at: new Date().toISOString() }], "as_of");
 // A card that has dropped under €1 or lost its price would otherwise keep its last one for ever.
 await remove("market_cards", `as_of=lt.${asOf}`);
-console.log(`\nSaved ${cards.length} cards and the ${asOf} snapshot.`);
+// A second run in a day finds the first one's rows with today's date on.
+const have = new Set(cards.map((c) => c.cardmarket_id)), gone = stored.filter((id) => !have.has(id));
+await pool(chunks(gone, 200), 4, (ids) => remove("market_cards", `cardmarket_id=in.(${ids})`));
+console.log(`\nSaved ${cards.length} cards and the ${asOf} snapshot. ${gone.length} cards no longer listed.`);
