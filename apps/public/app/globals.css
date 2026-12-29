@@ -281,6 +281,8 @@ a.ln:hover > :first-child, a.ln:hover .title { text-decoration:underline; }
 /* --- workings --- */
 .rows { margin-top:10px; }
 .row { display:grid; grid-template-columns:1fr auto; gap:2px 14px; align-items:baseline; padding:11px 0; border-bottom:1px solid var(--rule); }
+a.row { text-decoration:none; color:inherit; }
+a.row:hover .note { text-decoration:underline; }
 .row .n, .row .when, .row .note { color:var(--soft); }
 .row .note { grid-column:1 / -1; font-size:15px; }
 

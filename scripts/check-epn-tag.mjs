@@ -110,6 +110,8 @@ const USED_IN = {
   "item-sold": "apps/public/app/item/[slug]/page.js",
   "set-browse": "apps/public/app/set/[slug]/page.js",
   "buy-see-all": SCREEN,
+  "sold-row": SCREEN,
+  "workings-row": "apps/public/app/card/[q]/workings/Workings.js",
   "watch-row": "apps/public/app/wishlist/Wishlist.js",
   "item-buy": "apps/public/app/item/[slug]/page.js",
   "post-card": "apps/public/app/p/[code]/page.js"
@@ -132,6 +134,11 @@ for (const used of screen.match(/tag\("([^"]+)"\)/g) || []) {
 // Every page with a tagged link says so above it, in words eBay accepts ("Affiliate link" isn't one).
 for (const file of new Set(Object.values(USED_IN))) ok(`${file} carries the ad note`, /<AdNote/.test(read(file)));
 ok("the note says Ad", /<b>Ad:<\/b> eBay pays us commission/.test(read("apps/public/app/Brand.js")));
+
+// A past sale is only ever tagged through the one component that checks it is an eBay address.
+const saleLink = read("apps/public/app/SaleLink.js");
+ok("SaleLink tags the listing it links to", saleLink.includes("epnLink(sale.url, { customId })") && saleLink.includes("relFor(sale.url,"));
+ok("SaleLink leaves a sale with no eBay address as a plain row", saleLink.includes("if (!hasListing(sale)) return <div"));
 
 if (failed) {
   console.error(`\ncheck-epn-tag: ${failed} failed`);

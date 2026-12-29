@@ -22,6 +22,7 @@ import { TrayButton } from "../../PostTray";
 import KeepButtons from "../../KeepButtons";
 import GuidePanel from "./GuidePanel";
 import SalesChart from "./SalesChart";
+import SaleLink, { hasListing } from "../../SaleLink";
 import GradingPanel from "./GradingPanel";
 import { AdNote, Note, PageHead } from "../../Brand";
 import { Pct } from "../../Pct";
@@ -347,8 +348,9 @@ function Answer({ query, card, d, set = null, siblings = [], pokemon = [], pendi
             <section>
               <h2>The sales we counted</h2>
               {listedSales.length === 0 && <p className="body">None in the last {days} days.</p>}
+              {listedSales.some(hasListing) && <AdNote>Tap a sale to see it on eBay.</AdNote>}
               {listedSales.map((x, i) => (
-                <div className="ln" key={x.url || i}><span className="when">{(x.endedAt && when(x.endedAt)) || "Sold"}</span><span className="title">{x.title}</span><b>{gbp(x.pence)}</b></div>
+                <SaleLink className="ln" key={x.url || i} sale={x} customId={tag("sold-row")}><span className="when">{(x.endedAt && when(x.endedAt)) || "Sold"}</span><span className="title">{x.title}</span><b>{gbp(x.pence)}</b></SaleLink>
               ))}
               <p style={{ marginTop: 14 }}><a className="link" href={workings}>{d.sales.length > listedSales.length ? `See all ${d.sales.length}` : "See the workings"}, and what you&rsquo;d keep if you sold it</a></p>
             </section>

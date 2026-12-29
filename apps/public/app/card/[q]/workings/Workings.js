@@ -6,7 +6,9 @@ import { useCard } from "@/lib/use-card";
 import { cardHref } from "@/lib/windows";
 import { noteFor } from "@/lib/sale-note";
 import { Crumb, gbp } from "../../../ui";
-import { Note, PageHead } from "../../../Brand";
+import { AdNote, Note, PageHead } from "../../../Brand";
+import SaleLink, { hasListing } from "../../../SaleLink";
+import { cardCustomId } from "@/lib/epn-tag";
 
 const COUNT_WORDS = ["No", "One", "Two", "Three", "Four", "Five", "Six", "Seven", "Eight", "Nine", "Ten", "Eleven", "Twelve"];
 const spell = (n) => COUNT_WORDS[n] || String(n);
@@ -78,14 +80,15 @@ export default function Workings({ query, days }) {
       </PageHead>
       <div className="sheet narrow"><div className="screen">
 
+        {counted.some(hasListing) && <AdNote style={{ marginTop: 0 }}>Tap a sale to see it on eBay.</AdNote>}
         {counted.length > 0 ? (
           <div className="rows" style={{ marginTop: 0 }}>
             {counted.map((s, i) => (
-              <div className="row" key={s.url || i}>
+              <SaleLink className="row" key={s.url || i} sale={s} customId={cardCustomId("workings-row", card)}>
                 <span className="rowprice">{gbp(s.pence)}</span>
                 <span className="when">{when(s.endedAt)}</span>
                 <span className="note">{noteFor(s)}</span>
-              </div>
+              </SaleLink>
             ))}
           </div>
         ) : (

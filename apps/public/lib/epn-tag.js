@@ -35,6 +35,8 @@ export const SLOTS = {
   "buy-wait": "the main button while we are still finding the cheapest listing",
   "buy-error": "the way to eBay when our own search failed",
   "buy-see-all": "the standing eBay search, when our six rows aren't enough",
+  "sold-row": "a past sale on the card page",
+  "workings-row": "a past sale on the workings page",
   "watch-row": "a card on the visitor's own wishlist",
   "item-buy": "the eBay button on a sealed or Japanese item's page",
   "item-sold": "that page's link to what they sold for",
