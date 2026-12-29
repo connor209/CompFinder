@@ -65,7 +65,7 @@ for (const { plans, comps } of cards.values()) {
   try {
     const a = evaluateCard(full.plan, list), b = evaluateCard(full.plan, list.filter((c) => !graded(c)));
     const ids = new Set(b.sales.map((s) => s.item_id));
-    const gone = a.sales.filter((s) => graded(byId.get(String(s.item_id)) || list.find((c) => c._source?.itemId === s.item_id) || {}));
+    const gone = a.sales.filter((s) => graded(byId.get(`id:${s.item_id}`) || {}));
     rows.push({ label: full.q, game: full.plan.game || "pokemon?", a: a.suggested_pence, b: b.suggested_pence, na: a.n_comps, nb: b.n_comps, da: a.decision, db: b.decision, gone, back: b.sales.filter((s) => !a.sales.some((x) => x.item_id === s.item_id)).length, ids });
   } catch { broke++; }
 }
@@ -93,7 +93,7 @@ for (const b of await (await get("lab_batches?select=rows")).json()) for (const 
   if (plan.settings?.subjectGrade) continue;
   const counted = ev.filter((e) => e.counted);
   seen += counted.length;
-  const cond = counted.map((e) => byId.get(String(e.id)));
+  const cond = counted.map((e) => byId.get(`id:${e.id}`));
   known += cond.filter(Boolean).length;
   const price = (l) => housePrice(l.map((e) => ({ itemPricePence: Math.round(e.price * 100), postagePence: Math.round((e.postage || 0) * 100) })), r.condition || "NM", rulesForGame(RULES, r.comps.game || r.card?.game || "")).suggestedPence;
   const gone = counted.filter((_, i) => cond[i] && graded(cond[i])), kept = counted.filter((e) => !gone.includes(e));
