@@ -573,6 +573,9 @@ stream` (the relay, only while streaming).
   at is counted or left out once, half a read is never shown as a total, and it
   spends no lookup.
 
+- `scripts/check-printings.mjs` — each version of a card on set and card pages: which prices
+  show, when a guide stands in, and that it spends no lookup.
+
 - `scripts/check-bulksold.mjs` — one search shared by a dozen cards of a set
   (`scripts/lib/bulk-sold.mjs`): every card in exactly one search, a sale only ever
   filed under the number it prints, which printing it is off real titles, that UK-only
@@ -1990,8 +1993,8 @@ wide, and two thirds of what came back was from abroad, whose postage makes a 99
 
 - **Actions → Sweep a set with shared searches** (`sweep-set.mjs`) searches by kind of card:
   valuable, ordinary, reverse holo, ball patterns, then one at a time. `save` keeps prices per
-  printing (migration 067). No page reads them yet. Whether
-  this fills whole sets hangs on what it says.
+  printing (migration 067). `room` does every set still due, past half the day but never into
+  visitors' lookups.
 - **First run, 25 searches: 23 answered, all 5,367 sales from UK sellers.** Of 271 cards,
   166 had 3 or more sales and 123 had 5. Almost every ex, ultra rare and special
   illustration rare priced, 22 of 24 within 10% of the price we keep. Commons and
@@ -2009,6 +2012,13 @@ wide, and two thirds of what came back was from abroad, whose postage makes a 99
   lists charge for commons, reverse holos or Poke Ball patterns in a set, one vote a listing, eight
   at least. eBay doesn't say which card went, and the price is likely the list's lowest. Only
   for a cheap card with under three sales, never in a history or a ranking.
+- **Pages show them through `lib/printings.js`** (set pages' "Every card", card pages' "Each
+  version"): three sales or a guide or a dash. Under five sales, a price over 3x the going rate
+  isn't shown (Okidogi's ordinary copy read £11.62). The ordinary copy takes the price its page
+  already leads with. Those reads spend nothing, and failing never takes a page down.
+- **Shop-stamped, sealed and "5 of" sales are nobody's** (`anotherThing()`): Lechonk 155/198's
+  Pokemon Center promo made its reverse holo £9.71. A sale or price a later sweep refuses is
+  taken out. After changing a rule run it with `again`: the searches are held for a day.
 - **"Scarlet & Violet" searches by 019/198** and no set name, which works (12 of 12 cards).
 
 ## Is it worth grading? (Last Comp, 2026-12-27)

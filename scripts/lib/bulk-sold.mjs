@@ -5,6 +5,7 @@
  * anything that isn't plain goes to nobody.
  */
 import { setTotal } from "../../apps/public/lib/set-totals.js";
+import { PATTERN_SETS, isLow } from "../../apps/public/lib/printings.js";
 
 /** What one search holds, and the longest search /api/price takes. */
 export const PER_SEARCH = 12, LONGEST = 120;
@@ -24,8 +25,7 @@ export function cardsOf(rows) {
   return [...by.entries()].sort((a, b) => a[0] - b[0]).map(([, r]) => r);
 }
 
-/** Commons, uncommons and plain rares: the cards that also come as a reverse holo. */
-export const isLow = (r) => /^(?:common|uncommon|rare|holo rare|rare holo)$/i.test(r.rarity || "");
+export { isLow };
 /**
  * The printings a set's cheaper cards come in, past the ordinary one, each with
  * the words that ask eBay for it and the ones that keep the others off the page.
@@ -36,7 +36,7 @@ const POKE = { kind: "pokeball", name: "Poke Ball pattern", ask: " (ball,pokebal
 const MASTER = { kind: "masterball", name: "Master Ball pattern", ask: " (master,masterball)", without: "" };
 // The Pokemon come first in a set's numbering, so `last` is where they stop.
 const both = (last) => [POKE, { ...MASTER, of: (r) => Number(r.collector_number) <= last }];
-const PATTERNS = { "prismatic evolutions": both(92), "black bolt": both(78), "white flare": both(78) };
+const PATTERNS = Object.fromEntries(Object.entries(PATTERN_SETS).map(([set, last]) => [set, both(last)]));
 // "151" alone is a number, and "Scarlet & Violet" is on cards from every set of the era.
 const SAYS = { "151": "pokemon 151", "scarlet violet": "" };
 
@@ -140,7 +140,7 @@ export function gapsIn(cards, { used, guide, tracked = [], min = 100, least = 5 
 
 const esc = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 const PATTERN = /\((?:[^)]*\b(?:ball|energy|rocket|symbol|pattern)\b[^)]*)\)|\b(?:pok[eé]|love|friend|quick|dusk|great|ultra|master)\s*-?\s*ball\b|\benergy\s+(?:symbol|pattern|reverse)\b|\brocket\s+(?:symbol|pattern|reverse)\b/giu;
-const REVERSE = /\brev(?:erse)?\b(?:[\s-]*(?:holo(?:foil)?|foil))?/giu, COSMOS = /\bcosmos\b(?:\s*holo)?/giu;
+const REVERSE = /\brev(?:erse)?\b(?:[\s-]*(?:holo(?:foil)?|foil))?/giu, COSMOS = /\bcosmos?\b(?:\s*holo)?/giu;
 
 /**
  * Which printing a title is of: plain, reverse, energy, cosmos, pokeball,
@@ -157,6 +157,17 @@ export function printingOf(title, name) {
   return { kind, title: kind === "plain" ? String(title) : rest.replace(PATTERN, " ").replace(COSMOS, " ").replace(REVERSE, " ").replace("\u0001", own).replace(/\s+/g, " ").trim() };
 }
 
+const SHOP = /\b(?:stamp(?:ed)?|staff|pre[\s-]?release|promo(?:tional)?s?|sealed|exclusive|gamestop|eb games|best buy|pok[eé]mon cent(?:er|re)|jumbo|oversized|miscuts?|misprints?|error|inverted|play\s?sets?|professor program|play! pok[eé]mon|play pok[eé]mon)\b/iu;
+/**
+ * A shop's stamped copy, still in its wrapper, prints the same number and isn't any
+ * printing we price: Lechonk 155/198 from the Pokemon Center read £9.71 as a
+ * reverse holo. Nor is "5 Lechonk" one card. The card's own name goes first.
+ */
+export function anotherThing(title, name) {
+  const own = esc(String(name || "").trim()).replace(/['’]/g, "['’]?");
+  return SHOP.test(own ? String(title).replace(new RegExp(own, "iu"), " ") : String(title)) || (own !== "" && new RegExp(`(?:^|\\s)(?:x\\s?(?:[2-9]|1\\d|20)|(?:[2-9]|1\\d|20)\\s?x?)\\s+${own}`, "iu").test(String(title)));
+}
+
 /** The sales that print this card's number over its set's total, by printing. Each sale once. */
 export function salesOf(card, total, sales) {
   const number = Number(card.number), seen = new Set(), out = {};
@@ -164,13 +175,16 @@ export function salesOf(card, total, sales) {
     const at = [...String(s.title || "").matchAll(/(?<!\d)(\d{1,3})\s*\/\s*(\d{1,3})(?!\d)/g)];
     // Two different cards' numbers is a sale of both.
     if (!at.length || !at.every((m) => Number(m[1]) === number && Number(m[2]) === total)) continue;
+    if (anotherThing(s.title, card.name)) continue;
     const id = `${s._source?.itemId}|${s._source?.endedAt}|${s.itemPricePence}`;
     if (seen.has(id)) continue;
     seen.add(id);
     const p = printingOf(s.title, card.name);
+    // An ordinary common has no foil, so a "holo" one is a shop's own: Honedge 131/182, £13 against 99p.
+    if (p.kind === "plain" && /^(?:common|uncommon)$/i.test(card.rarity || "") && /(?<!non[\s-]?)\b(?:holo|foil)/i.test(s.title)) continue;
     (out[p.kind] ||= []).push({ ...s, title: p.title });
   }
   return out;
 }
 
-export default { PER_SEARCH, LONGEST, FAST_A_WEEK, cardsOf, isLow, searchesFor, passesFor, gaugeSearches, ERA, VALUABLE, dueSweeps, fromKept, gapsIn, printingOf, salesOf };
+export default { PER_SEARCH, LONGEST, FAST_A_WEEK, cardsOf, isLow, searchesFor, passesFor, gaugeSearches, ERA, VALUABLE, dueSweeps, fromKept, gapsIn, printingOf, anotherThing, salesOf };

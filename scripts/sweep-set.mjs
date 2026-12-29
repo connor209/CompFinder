@@ -11,10 +11,16 @@
  * charge (scripts/lib/bulk-sold.mjs has the reasons). It prints how many came out
  * with a price and how they compare with the ones we keep.
  *
+ * --room 600 goes past that half, for a catch-up somebody asked for by hand. The
+ * days left in the month still keep their visitors' lookups (KEEP_FREE besides).
+ *
+ * --again redoes what was looked up in the last 20 hours, for when a rule changed:
+ * the searches are still held, so it costs next to nothing.
+ *
  * --due does whole passes until HALF of the day's lookups are used, before the
  * tracker, which takes what is left. Valuable cards weekly, the rest monthly.
  *
- * No page reads what it keeps yet. Actions: "Sweep a set with shared searches",
+ * Set and card pages show what it keeps (apps/public/lib/printings.js). Actions: "Sweep a set with shared searches",
  * and every morning in "Track eBay sold prices".
  */
 import { cardFromRow, queryForCard } from "../apps/public/lib/card-query.js";
@@ -23,18 +29,20 @@ import { setTotal } from "../apps/public/lib/set-totals.js";
 import { DEFAULT_SOLD_WINDOW } from "../apps/public/lib/windows.js";
 import { auditHeaders } from "./lib/audit-headers.mjs";
 import { gaugesFrom, listKind } from "../apps/public/lib/price-gauge.js";
-import { ours } from "../apps/public/lib/budget.js";
+import { HELD_A_DAY, daysLeft, ours } from "../apps/public/lib/budget.js";
 import { DAILY_LIMIT, leftToday } from "./lib/track-sold.mjs";
 import { ERA, VALUABLE, cardsOf, dueSweeps, fromKept, gapsIn, gaugeSearches, isLow, passesFor, salesOf } from "./lib/bulk-sold.mjs";
 import { chunks, makeRest, pool } from "./lib/rest.mjs";
 import { lookups } from "./lib/usage.mjs";
 
 const args = process.argv.slice(2), argOf = (n) => { const i = args.indexOf(n); return i >= 0 ? args[i + 1] : null; };
-const limit = Number(argOf("--limit") || 60), gaps = Number(argOf("--gaps") || 0), dry = args.includes("--dry-run"), save = args.includes("--save"), auto = args.includes("--due"), KEEP_FREE = 500;
+const limit = Number(argOf("--limit") || 60), gaps = Number(argOf("--gaps") || 0), dry = args.includes("--dry-run"), save = args.includes("--save"), auto = args.includes("--due"), again = args.includes("--again"), room = Number(argOf("--room") || 0), KEEP_FREE = 500;
 const stop = (why) => { console.error(`::error::${why}`); process.exit(1); };
 const pounds = (p) => `£${(p / 100).toFixed(2)}`, wait = (ms) => new Promise((r) => setTimeout(r, ms));
 if (!Number.isInteger(limit) || limit < 1 || limit > 120) stop("--limit wants a whole number up to 120.");
 if (!Number.isInteger(gaps) || gaps < 0 || gaps > 60) stop("--gaps wants a whole number up to 60.");
+if (!Number.isInteger(room) || room < 0 || room > 700 || (room && !auto)) stop("--room wants a whole number up to 700, with --due.");
+if (again && !auto) stop("--again goes with --due.");
 if (auto && !save && !dry) stop("--due keeps what it finds, so it goes with --save.");
 const url = process.env.NEXT_PUBLIC_SUPABASE_URL, key = process.env.SUPABASE_SERVICE_ROLE_KEY;
 if (!url || !key) stop("NEXT_PUBLIC_SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY are required.");
@@ -66,7 +74,7 @@ async function planFor(set) {
 let spent = 0;
 // 40 searches a minute at most, so visitors and the app still get theirs of the 60.
 let nextStart = 0, inARow = 0;
-const turn = () => { const at = Math.max(Date.now(), nextStart); nextStart = at + 1500; return wait(at - Date.now()); };
+const turn = () => { const at = Math.max(Date.now(), nextStart); nextStart = at + (again ? 400 : 1500); return wait(at - Date.now()); };
 async function look(s) {
   if (inARow >= 5) return null;
   await turn();
@@ -76,6 +84,7 @@ async function look(s) {
     if (!json.ok) throw new Error(`HTTP ${res.status} ${json.error || ""}`);
     if (json.ukOnly !== true) stop("The site didn't search UK sellers alone. Has that change gone live?");
     inARow = 0; if (!json.cached) spent++;
+    if (again && spent > 60) stop("Too many of those searches aren't held any more, so it stopped.");
     return json;
   } catch (err) { inARow++; console.log(`  ✗ ${s.query}: ${err.message}`); return null; }
 }
@@ -132,10 +141,10 @@ async function sweep({ set, total, rows, held, guide, tracked }, passes, { most 
     console.log(`\nevery card: ordinary | reverse | Poke Ball | Master Ball, each a price and how many sales`);
     for (const r of rows) console.log(`  ${r.collector_number} ${r.name.slice(0, 27).padEnd(28)}${["plain", "reverse", "pokeball", "masterball"].map((k) => { const p = prices.get(r.cardmarket_id)[k]; return (p ? `${p.pence == null ? "-" : pounds(p.pence)} (${p.used})` : "").padEnd(16); }).join("")}`);
   }
-  if (save) await keep({ set, prices, answered, gauges, stats, whole: searches.length === planned.length });
+  if (save) await keep({ set, prices, seen: new Set(pot.map((c) => String(c._source?.itemId ?? ""))), answered, gauges, stats, whole: searches.length === planned.length });
 }
 
-async function keep({ set, prices, answered, gauges, stats, whole }) {
+async function keep({ set, prices, seen, answered, gauges, stats, whole }) {
   const now = new Date().toISOString(), sales = new Map(), found = new Map();
   for (const [id, by] of prices) for (const [printing, p] of Object.entries(by)) {
     for (const c of p.included) {
@@ -146,6 +155,18 @@ async function keep({ set, prices, answered, gauges, stats, whole }) {
     if (p.pence > 0 && p.used > 0 && answered.has(`${printing}|${id}`)) found.set(`${printing}|${id}`, { card_id: id, printing, pence: p.pence, used: p.used, looked_at: now });
   }
   for (const part of chunks([...sales.values()], 500)) await upsert("swept_sales", part, "card_id,printing,item_id,sold_on");
+  // A sale kept earlier that this look saw and refused is taken out, and so is a price it made.
+  const mark = (r) => [Number(r.card_id), r.printing, r.item_id, r.sold_on].join();
+  let gone = 0;
+  for (const ids of chunks([...prices.keys()], 8)) {
+    const old = await call(`swept_sales?select=card_id,printing,item_id,sold_on&card_id=in.(${ids.join(",")})&limit=1000`);
+    const refused = old.filter((r) => seen.has(r.item_id) && !sales.has(mark(r)));
+    for (const [k, rs] of Map.groupBy(refused, (r) => `${r.card_id}|${r.printing}`)) {
+      const [id, printing] = k.split("|");
+      for (const part of chunks(rs, 50)) await call(`swept_sales?card_id=eq.${id}&printing=eq.${printing}&item_id=in.(${part.map((r) => r.item_id).join(",")})`, { method: "DELETE", headers: { Prefer: "return=minimal" } });
+      gone += rs.length;
+    }
+  }
   // Too few this time: earlier sweeps' sales count as well, back to the same 90 days.
   const since = new Date(Date.now() - DEFAULT_SOLD_WINDOW * 86400000).toISOString().slice(0, 10), thin = [...answered].filter((k) => (found.get(k)?.used || 0) < MIN_UK_SALES);
   for (const ids of chunks([...new Set(thin.map((k) => Number(k.split("|")[1])))], 15)) {
@@ -156,10 +177,13 @@ async function keep({ set, prices, answered, gauges, stats, whole }) {
     }
   }
   for (const part of chunks([...found.values()], 500)) await upsert("swept_prices", part, "card_id,printing");
+  // Looked up, and nothing left to say: an old price must not outlive the sales behind it.
+  const none = Map.groupBy([...answered].filter((k) => !k.startsWith("list|") && !found.has(k)).map((k) => k.split("|")), ([printing]) => printing);
+  for (const [printing, ks] of none) for (const part of chunks(ks.map(([, id]) => id), 100)) await call(`swept_prices?printing=eq.${printing}&card_id=in.(${part.join(",")})`, { method: "DELETE", headers: { Prefer: "return=minimal" } });
   if (gauges.length) await upsert("swept_gauges", gauges.map((g) => ({ set_name: set, printing: g.printing, low_pence: g.low, high_pence: g.high, lists: g.lists, looked_at: now })), "set_name,printing");
   // Said to be done only when all of it was: half a set would wait a month for the rest.
   if (whole) await call("sweep_runs", { method: "POST", headers: { Prefer: "return=minimal" }, body: JSON.stringify([...stats].map(([pass, t]) => ({ set_name: set, pass, lookups: t.spent, failed: t.failed }))) });
-  console.log(`\n  kept ${found.size} prices, ${sales.size} sales and ${gauges.length} guides`);
+  console.log(`\n  kept ${found.size} prices, ${sales.size} sales and ${gauges.length} guides${gone ? `, and took out ${gone} sales it now refuses` : ""}`);
 }
 
 const showPlan = (p, passes) => {
@@ -185,9 +209,15 @@ if (!auto) {
   const usage = (await lookups(BASE))?.usage || null, allowed = ours(usage, DAILY_LIMIT);
   // And never past the day's, when the tracker or the daily posts went first.
   const looked = new Map((await call(`sold_cards?select=id,looked_at,tried_at&or=(looked_at.gte.${today},tried_at.gte.${today})&limit=1000`)).map((r) => [r.id, r]));
-  const budget = Math.max(0, Math.min(Math.floor(allowed / 2), leftToday(looked, allowed)) - used);
+  let budget = Math.max(0, Math.min(Math.floor(allowed / 2), leftToday(looked, allowed)) - used);
+  if (room) {
+    if (!Number.isFinite(usage?.left)) stop("Can't read how many lookups are left, so it can't go past the day's.");
+    budget = Math.max(budget, Math.min(room, usage.left - HELD_A_DAY * daysLeft(usage) - KEEP_FREE));
+  }
   const todo = plans.flatMap((p) => p.passes.map((x) => ({ set: p.set, pass: x.name, searches: x.searches.length })));
-  const { picked, due } = dueSweeps(todo, runs, budget);
+  const { picked, due } = again
+    ? ((held) => ({ picked: held, due: held.length }))(todo.filter((t) => runs.some((r) => r.set_name === t.set && r.pass === t.pass && Date.now() - Date.parse(r.done_at) < 20 * 3600000)))
+    : dueSweeps(todo, runs, budget);
   console.log(`${todo.length} passes over ${plans.length} sets, ${todo.reduce((n, t) => n + t.searches, 0)} searches in all · ${due} due · room for ${budget} lookups today · doing ${picked.length}, ${picked.reduce((n, t) => n + t.searches, 0)} searches`);
   for (const t of picked) console.log(`  ${t.set}: ${t.pass} (${t.searches})`);
   if (dry) { console.log("dry run: nothing looked up."); process.exit(0); }
