@@ -1,5 +1,7 @@
 # Last Comp: seven-way review, 29 December 2026
 
+**29 December 2026: the first five are fixed on the branch** (nightly price save, old kept prices, Base Set's page, the receipts' totals, "In your pocket"). They reach the live site when it is merged and the morning jobs have run.
+
 Reviewers: newcomer, collector new to platforms, former Pulse user, seller and show
 dealer, modern/sealed/Japanese fan, sceptic, editor. Live site plus code.
 
