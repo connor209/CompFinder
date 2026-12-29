@@ -1,5 +1,6 @@
 import { notFound } from "next/navigation";
-import { setView } from "./view";
+import { everyCard, setView } from "./view";
+import EveryCard from "./EveryCard";
 import { Upcoming } from "./Upcoming";
 import { upcomingMeta, upcomingPicture } from "@/lib/upcoming";
 import { Crumb, CardArt } from "../../ui";
@@ -70,6 +71,7 @@ export default async function SetPage({ params }) {
   const set = await setView(slug);
   if (!set) notFound();
   if (set.upcoming) return <Upcoming set={set} />;
+  const every = await everyCard(set);
   const { cards, ranked } = set, priced = cards.filter((c) => c.pence != null), first = cards[0];
 
   return (
@@ -80,6 +82,7 @@ export default async function SetPage({ params }) {
         <PageHead title={`Most expensive ${set.name} cards`}>
           {label(first)} is {set.unsure ? "the most expensive we can price" : "top"}, at about {gbp(first.pence)} from {sales(first.used)}. These {cards.length} are in order of what they really
           sell for on eBay UK, and come to about {totalGbp(set.totalPence)} together. Tap one for every sale behind its price.
+          {every && <> Or see <a className="link" href="#every-card">every card in the set</a>.</>}
         </PageHead>
       ) : (
         <PageHead title={`${set.name} card values`}>
@@ -127,7 +130,8 @@ export default async function SetPage({ params }) {
           customs, damaged copies, and graded slabs, which trade as a different product. Click any card for the
           sales behind its number, including the ones we didn&rsquo;t count.
         </p>
-        <p className="body">
+        {every && <EveryCard name={set.name} every={every} />}
+        <p className="body" style={{ marginTop: 22 }}>
           <a className="link" href="/sets">All sets</a>
           {" · "}
           <a className="link" href="/">Price a card that isn&rsquo;t listed here</a>

@@ -21,6 +21,7 @@ import ShareButton from "../../ShareButton";
 import { TrayButton } from "../../PostTray";
 import KeepButtons from "../../KeepButtons";
 import GuidePanel from "./GuidePanel";
+import VersionsPanel from "./VersionsPanel";
 import SalesChart from "./SalesChart";
 import SaleLink, { hasListing } from "../../SaleLink";
 import GradingPanel from "./GradingPanel";
@@ -209,6 +210,8 @@ function Answer({ query, card, d, set = null, siblings = [], pokemon = [], pendi
   const move = days >= 90 ? soldMove(d.sales) : null;
   const name = [card.name, card.number].filter(Boolean).join(" ");
 
+  // Whether the price at the top is for the ordinary copy: nothing asked for by name but the card.
+  const ordinary = !/\b(?:rev(?:erse)?|ball|pokeball|masterball|cosmos|cracked|stamp(?:ed)?|staff|prerelease|edition|shadowless)\b/i.test(query.toLowerCase().replace(String(card.name || "").toLowerCase(), " "));
   const paid = mostPaid(d.sales);
   // Raw copies by condition, then slabs: one strip, because "what if mine is
   // played, or graded?" is one question. None of the slabs feed the price above.
@@ -343,6 +346,8 @@ function Answer({ query, card, d, set = null, siblings = [], pokemon = [], pendi
               </p>
             </section>
           )}
+
+          {card.id && !d.subjectGrade && <VersionsPanel id={card.id} headline={ordinary && d.marketPence != null ? { pence: d.marketPence, used: d.used, all: !d.ukLeads } : null} />}
 
           <div className="counted">
             <section>

@@ -13,7 +13,7 @@
 --   morning job knows what is due and the tracker knows what is left of the day.
 --
 -- Filled by scripts/sweep-set.mjs --save, which looks nothing up until this has
--- been run. No page reads any of it yet. Safe to run twice.
+-- been run. Set and card pages read them on the server. Safe to run twice.
 
 create table if not exists public.swept_prices (
   card_id bigint not null,          -- Cardmarket's product id, as in post_items

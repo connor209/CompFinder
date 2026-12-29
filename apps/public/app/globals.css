@@ -208,6 +208,17 @@ a.ln:hover > :first-child, a.ln:hover .title { text-decoration:underline; }
 .shelf:hover b:not(.amount) { text-decoration:underline; }
 .setlist { margin-top:34px; }
 .setlist .pills { margin-top:12px; }
+/* Every card in a set. On a phone each card is a name with its versions under it. */
+.ev { margin-top:16px; border-top:2px solid var(--ink); }
+.ev-h { display:none; }
+.ev-r { padding:10px 0; border-bottom:1px solid var(--rule); }
+.ev-r > a { display:block; font-weight:600; text-decoration:none; }
+.ev-r > a:hover { text-decoration:underline; }
+.ev-r i { font-style:normal; font-weight:500; color:var(--soft); }
+.ev-r > span { display:inline-flex; align-items:baseline; gap:5px; margin:2px 16px 0 0; font-size:15px; }
+.ev-r em { font-style:normal; color:var(--soft); }
+.ev-r s { color:var(--soft); text-decoration:none; }
+.ev-r > .ev-0 { display:none; }
 .stand { display:flex; justify-content:center; margin-bottom:11px; padding:20px 0 18px; border-radius:10px; background:var(--side); }
 .stand .art { width:62%; max-width:146px; transform:rotate(-3deg); box-shadow:0 12px 20px -8px rgba(10,15,25,.45); transition:transform .15s; }
 .shelf:nth-child(even) .stand .art { transform:rotate(2.5deg); }
@@ -570,6 +581,12 @@ button.pl-card:hover .art { transform:rotate(0) scale(1.02); }
   .topbar[data-home] .searchfield .go { padding:0 22px; }
   .topbar[data-home] .sitenav { margin:10px 0 0 auto; }
 
+  .ev-r { display:grid; grid-template-columns:minmax(0,1.6fr) repeat(var(--n),minmax(0,1fr)); gap:16px; align-items:baseline; }
+  .ev-r > span, .ev-r > .ev-0 { display:block; margin:0; text-align:right; font-size:16px; }
+  .ev-r em { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); }
+  .ev-r > span { position:relative; }
+  .ev-h > span { font-size:15px; color:var(--soft); }
+  .ev-h > span:first-child { text-align:left; }
   .chart-head { grid-template-columns:minmax(0,1fr) auto; align-items:end; margin-bottom:26px; }
   .cardchart { --cw:74px; height:690px; margin:0; }
   .cc-in { left:70px; right:62px; top:62px; bottom:92px; }

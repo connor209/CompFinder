@@ -148,7 +148,7 @@ eq("no country is unsaid", fromUk({}), null);
   eq("a visitor's search is sent exactly as before", /\$\{seller && `&sellerCountry=\$\{seller\}`\}/.test(route), true);
   const job = readFileSync(new URL("./sweep-set.mjs", import.meta.url), "utf8");
 const kept = job.slice(job.indexOf("async function keep("), job.indexOf("const showPlan"));
-  eq("prices are kept in one place, in tables no page reads", [[...job.matchAll(/upsert\("(\w+)"/g)].map((m) => m[1]), [...kept.matchAll(/upsert\("(\w+)"/g)].length], [["swept_sales", "swept_prices", "swept_gauges"], 3]);
+  eq("prices are kept in one place, in the sweep's own tables", [[...job.matchAll(/upsert\("(\w+)"/g)].map((m) => m[1]), [...kept.matchAll(/upsert\("(\w+)"/g)].length], [["swept_sales", "swept_prices", "swept_gauges"], 3]);
   eq("and only when asked", /if \(save\) await keep\(/.test(job) && job.match(/await keep\(/g).length === 1, true);
   eq("a price is only kept for a card that was searched for", /answered\.has\(`\$\{printing\}\|\$\{id\}`\)/.test(kept), true);
   eq("half a set is never written down as done", /if \(whole\) await call\("sweep_runs"/.test(kept), true);

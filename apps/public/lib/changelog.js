@@ -27,6 +27,8 @@ export const CHANGELOG = [
   {
     date: "2026-12-29",
     changes: [
+      "New: prices for each version of a card, starting with the Scarlet & Violet sets. A set's page now lists every card in it, with the ordinary copy, the reverse holo and any Poke Ball or Master Ball pattern priced apart from eBay UK sales. Card pages show the same. The ordinary Umbreon from Prismatic Evolutions is about £2.28 and the Master Ball one about £65.",
+      "Commons hardly ever sell one at a time, so where we have too few sales we show a guide instead, in grey: what \"pick your card\" listings usually charge for that kind of card. It's never mixed in with a real price.",
       "\"In your pocket\" was too high, because it counted postage twice: a £3 card said £2.12 when a business keeps about 89p. It now shows what you'd keep selling your own cards, with the business figure beside it.",
       "Market said modern cards were up 12% in a month. They weren't. Our nightly prices had been cut short, so most of those cards had dropped out of the sum.",
       "Set pages, the front page's chart and Higher or Lower could show an older price than the card's own page. Sylveon ex 156 was £125.55 on one and £227.75 on the other. They now follow the card page.",

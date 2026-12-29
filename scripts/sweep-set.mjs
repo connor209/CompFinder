@@ -17,7 +17,7 @@
  * --due does whole passes until HALF of the day's lookups are used, before the
  * tracker, which takes what is left. Valuable cards weekly, the rest monthly.
  *
- * No page reads what it keeps yet. Actions: "Sweep a set with shared searches",
+ * Set and card pages show what it keeps (apps/public/lib/printings.js). Actions: "Sweep a set with shared searches",
  * and every morning in "Track eBay sold prices".
  */
 import { cardFromRow, queryForCard } from "../apps/public/lib/card-query.js";

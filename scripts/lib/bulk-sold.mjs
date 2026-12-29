@@ -5,6 +5,7 @@
  * anything that isn't plain goes to nobody.
  */
 import { setTotal } from "../../apps/public/lib/set-totals.js";
+import { PATTERN_SETS, isLow } from "../../apps/public/lib/printings.js";
 
 /** What one search holds, and the longest search /api/price takes. */
 export const PER_SEARCH = 12, LONGEST = 120;
@@ -24,8 +25,7 @@ export function cardsOf(rows) {
   return [...by.entries()].sort((a, b) => a[0] - b[0]).map(([, r]) => r);
 }
 
-/** Commons, uncommons and plain rares: the cards that also come as a reverse holo. */
-export const isLow = (r) => /^(?:common|uncommon|rare|holo rare|rare holo)$/i.test(r.rarity || "");
+export { isLow };
 /**
  * The printings a set's cheaper cards come in, past the ordinary one, each with
  * the words that ask eBay for it and the ones that keep the others off the page.
@@ -36,7 +36,7 @@ const POKE = { kind: "pokeball", name: "Poke Ball pattern", ask: " (ball,pokebal
 const MASTER = { kind: "masterball", name: "Master Ball pattern", ask: " (master,masterball)", without: "" };
 // The Pokemon come first in a set's numbering, so `last` is where they stop.
 const both = (last) => [POKE, { ...MASTER, of: (r) => Number(r.collector_number) <= last }];
-const PATTERNS = { "prismatic evolutions": both(92), "black bolt": both(78), "white flare": both(78) };
+const PATTERNS = Object.fromEntries(Object.entries(PATTERN_SETS).map(([set, last]) => [set, both(last)]));
 // "151" alone is a number, and "Scarlet & Violet" is on cards from every set of the era.
 const SAYS = { "151": "pokemon 151", "scarlet violet": "" };
 
