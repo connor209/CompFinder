@@ -155,6 +155,7 @@ assert.deepEqual(Object.keys(pickDay({ day: DAY, items: [], looks: [], sales: []
   assert.deepEqual(tags(all.guess).slice(3), ["#Dragonite", "#AscendedHeroes"]);
   assert.match(all.movers, /Mew VMAX \(Fusion Strike 1\/100\) is up 22% and N \(Noble Victories 101\/101\) is down 17%/, "rounded as the picture rounds it");
   assert.deepEqual(tags(all.movers).slice(3), ["#Mew", "#NobleVictories"], "a trainer has no Pokémon, so its set stands in");
+  assert.deepEqual(tags(all.top).slice(3), ["#DeltaReign", "#PokemonCollector"]);
   assert.ok(!/Rayquaza/i.test(all.top + ALTS.top(top)[0]), "number 1 is kept for the last picture");
   // A digits-only hashtag isn't one, and "Jungle" is about jungles.
   assert.deepEqual(["151", "Jungle", "Scarlet & Violet", "Pokémon GO", "Champion's Path", ""].map(setTag), ["Pokemon151", "PokemonJungle", "ScarletViolet", "PokemonGO", "ChampionsPath", null]);

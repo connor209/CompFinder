@@ -99,7 +99,7 @@ r = await go("comp", ["a"], { "status_code": { status_code: "ERROR", status: "ba
   assert.ok(v.made.every((m) => m.schedulingType === "automatic" && m.mode === "shareNow" && m.assets[0].video.id === "A")); assert.deepEqual(v.calls.filter((c) => c.q === "upload").map((c) => c.b.url), ["https://x.test/clean.mp4", "https://x.test/v.mp4"], "TikTok gets the copy without our name on it");
   assert.ok(v.calls.every((c) => c.auth === "Bearer BKEY" && !c.url.includes("BKEY")));
   assert.equal(v.made[1].metadata.youtube.title, "Top 5 most expensive Pokémon cards in Evolving Skies (UK prices)", "what somebody would type"); assert.equal(v.made[1].metadata.youtube.privacy, "public"); assert.match(v.made[1].text, /Not affiliated/);
-  assert.equal(v.made[0].text, "Top 5 most expensive Pokémon cards in Evolving Skies (UK prices). By eBay UK sold median, last 30 days. Which one surprises you?\n\n#PokemonTCG #PokemonCards #PokemonCardsUK #EvolvingSkies", "the approved words, less the address");
+  assert.equal(v.made[0].text, "Top 5 most expensive Pokémon cards in Evolving Skies (UK prices). By eBay UK sold median, last 30 days. Which one surprises you?\n\n#PokemonTCG #PokemonCards #PokemonCardsUK #EvolvingSkies #PokemonCollector", "the approved words, less the address");
   v = await run({ files: ["https://x.test/v.mp4"] }); assert.match(v.wrong[0], /TikTok: there is no copy/); assert.deepEqual(Object.keys(v.results), ["youtube"]);
   assert.ok(titleOf(`${"long ".repeat(40)}.`).length <= 100 && !/[<>]/.test(titleOf("a <b> c."))); assert.ok(wordsFor.tiktok(words).metadata.tiktok.isBrandOrganic);
   v = await run({ upload: { id: "A", status: "processing" } }); assert.deepEqual(v.wrong, []);

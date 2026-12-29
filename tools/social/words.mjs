@@ -35,8 +35,8 @@ const withTags = (text, ...own) => `${text}\n\n${tagLine(...own)}`;
 /* -- captions ------------------------------------------------------------------- */
 export const CAPTIONS = {
   comp: (c) => withTags(`Comp of the Day for Pokémon cards in the UK: ${card(c)}. Last comp ${gbp(c.lastPence)}. ${c.sales} eBay UK sales in 30 days, junk left out. Full comps at ${SITE}`, ...pokemonTags(c), setTag(c.set)),
-  // Number 1 is kept back until the last picture, so no tag names it either.
-  top: (t) => withTags(`Top 5 most expensive Pokémon cards in ${t.set} (UK prices). By eBay UK sold median, last 30 days. Which one surprises you? Every sale behind them: ${SITE}/links`, setTag(t.set)),
+  // Number 1 is kept back until the last picture, so no tag names it either. A general one fills the space.
+  top: (t) => withTags(`Top 5 most expensive Pokémon cards in ${t.set} (UK prices). By eBay UK sold median, last 30 days. Which one surprises you? Every sale behind them: ${SITE}/links`, setTag(t.set), "PokemonCollector"),
   movers: ({ up: [u], down: [d] }) => withTags(`This week's biggest Pokémon card movers in the UK: ${card(u)} is ${moved(u)} and ${card(d)} is ${moved(d)}. By eBay UK sold median, this week against last. Every sale behind them: ${SITE}/links`,
     ...(pokemonTags(u).length ? pokemonTags(u).slice(0, 1) : [setTag(u.set)]), ...(pokemonTags(d).length ? pokemonTags(d).slice(0, 1) : [setTag(d.set)])),
   quiz: (c) => `Higher or lower? ${c.name} last sold for above or below ${gbp(c.linePence)}? Answer tomorrow.`,

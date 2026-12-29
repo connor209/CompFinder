@@ -37,7 +37,7 @@ it go out. It adds no words of its own.
   Instagram stops at five (read 29 Dec 2026). They help search, not reach.
   A set that is one word or a number gets "Pokemon" in front (#Pokemon151).
 - **The Top 5 names no Pokémon in its tags or its cover's description**: number 1 is
-  kept for the last picture.
+  kept for the last picture. #PokemonCollector takes the space instead.
 - **Higher or Lower and its answer have none.** They go out as Stories, which carry
   no words.
 - **Feed pictures say what they show** (Instagram's `alt_text`; it takes none on
