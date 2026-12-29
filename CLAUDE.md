@@ -1997,6 +1997,12 @@ wide, and two thirds of what came back was from abroad, whose postage makes a 99
   illustration rare priced, 22 of 24 within 10% of the price we keep. Commons and
   reverse holos mostly didn't: a dozen cards in four printings share one page.
 - **The card numbered as the set's total is searched alone** (217/217 matches every title).
+- **First sweep by kind of card: Prismatic Evolutions, 46 lookups.** On 5 or more UK sales:
+  78 of 80 valuable cards, 66 of 67 Master Ball patterns, 62 of 100 Poke Ball ones, 29 of
+  100 reverse holos, 16 of 88 ordinary copies. 23 of 27 were within 10% of the price we keep.
+- **Cheap commons are short of sales, not of searches**: only 2 of those 8 pages were full, so
+  there was nothing more to find. They sell off "pick your card" lists, which can't be read.
+- **"Scarlet & Violet" searches by 019/198** and no set name, which works (12 of 12 cards).
 
 ## Is it worth grading? (Last Comp, 2026-12-27)
 
