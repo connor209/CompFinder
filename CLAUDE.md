@@ -2019,7 +2019,7 @@ wide, and two thirds of what came back was from abroad, whose postage makes a 99
 - **eBay's own Graded condition reaches us as "New (other)"**, ungraded as "Pre-owned"
   (`apps/public/lib/strays.js`): 85% of 18,000 of the first named a grade in the title, under
   0.1% of 114,000 of the second did. So `priceCard()` drops it from a raw price whatever the
-  title says, then anything over 2.5x or (recent sets only) under 0.4x the middle of five or
+  title says, then anything over 2.5x (4x on old sets) or (recent sets only) under 0.4x the middle of five or
   more, unless that is over a quarter of them. The price is an average, not a median: one £3,078
   slab had Umbreon ex at £942. Core and the app don't do either yet.
 - **A collection row has a `printing`** (`lib/collection.js`), picked by the owner and kept on

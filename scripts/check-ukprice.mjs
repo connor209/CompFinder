@@ -61,6 +61,9 @@ eq("five UK sales is the bar", MIN_UK_SALES, 5);
   eq("a price far off the rest is left out, with the reason", [o.pence, o.used, why(o).sort()], [10000, 8, ["priceOutlier", "priceOutlierLow"]]);
   eq("just inside is kept", priceCard(u, [...many(8, T, 100), comp(T, 245), comp(T, 41)]).used, 10);
   eq("on an old card a cheap copy is a worn one, and stays", [strays([100, 100, 100, 100, 100, 30], "Fossil").low.size, strays([100, 100, 100, 100, 100, 30], "151").low.size], [0, 1]);
+  eq("nor is a dear one a stray until it is four times the rest", [strays([100, 100, 100, 100, 100, 350], "Skyridge").high.size, strays([100, 100, 100, 100, 100, 450], "Skyridge").high.size, strays([100, 100, 100, 100, 100, 350], "151").high.size], [0, 1, 1]);
+  const five = priceCard(u, [...many(4, T, 100), comp(T, 400), ...many(9, T, 200, "from United States")]);
+  eq("taking out a stray doesn't hand the price to overseas sellers", [five.ukLeads, five.pence, five.used], [true, 10000, 4]);
   eq("a quarter of the sales or more is two cards, not strays", [strays([100, 100, 100, 100, 100, 300, 300], "151").high.size, strays([100, 100, 100, 300], "151").high.size], [0, 0]);
 }
 

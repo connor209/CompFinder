@@ -22,7 +22,8 @@ export const declaredSlab = (comp) => /^new \(other\)$/i.test(String(comp?.condi
 export const SV_ERA = ["Scarlet & Violet", "Paldea Evolved", "Obsidian Flames", "151", "Paradox Rift", "Paldean Fates", "Temporal Forces", "Twilight Masquerade", "Shrouded Fable", "Stellar Crown", "Surging Sparks", "Prismatic Evolutions", "Journey Together", "Destined Rivals", "Black Bolt", "White Flare"];
 const RECENT = new Set([...SV_ERA, "Mega Evolution", "Phantasmal Flames", "Ascended Heroes", "Perfect Order", "Chaos Rising", "Pitch Black", "Delta Reign", "30th Celebration"].map((s) => s.toLowerCase()));
 
-export const FAR_ABOVE = 2.5, FAR_BELOW = 0.4;
+/** An old card in much better shape can fetch three times a worn one: a Skyridge Raikou at £364 beside £105. */
+export const FAR_ABOVE = 2.5, FAR_ABOVE_OLD = 4, FAR_BELOW = 0.4;
 /** Sales needed before any can be called a stray, and the most of them that can be. Past that it is two kinds of card, not strays. */
 export const ENOUGH = 5, MOST = 0.25;
 
@@ -30,8 +31,9 @@ export const ENOUGH = 5, MOST = 0.25;
 export function strays(totals, set) {
   const out = { high: new Set(), low: new Set() };
   if (totals.length < ENOUGH) return out;
+  const recent = RECENT.has(String(set || "").toLowerCase());
   const s = [...totals].sort((a, b) => a - b), m = s.length >> 1, mid = s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2;
-  totals.forEach((p, i) => { if (p > mid * FAR_ABOVE) out.high.add(i); else if (p < mid * FAR_BELOW && RECENT.has(String(set || "").toLowerCase())) out.low.add(i); });
+  totals.forEach((p, i) => { if (p > mid * (recent ? FAR_ABOVE : FAR_ABOVE_OLD)) out.high.add(i); else if (p < mid * FAR_BELOW && recent) out.low.add(i); });
   for (const k of ["high", "low"]) if (out[k].size > totals.length * MOST) out[k].clear();
   return out;
 }

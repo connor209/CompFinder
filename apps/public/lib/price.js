@@ -77,7 +77,7 @@ export function priceCard(card, comps = [], { market = UK } = {}) {
     if (!odd.high.size && !odd.low.size) return r;
     const why = new Map(r.included.map((c, i) => [c._source, odd.high.has(i) ? "priceOutlier" : odd.low.has(i) ? "priceOutlierLow" : null]).filter(([, w]) => w));
     const again = uncopied(list.filter((c) => !why.has(c._source)));
-    return { ...again, excluded: [...again.excluded, ...list.filter((c) => why.has(c._source)).map((c) => ({ ...c, totalPence: totalOf(c), exclusionReason: why.get(c._source) }))] };
+    return { ...again, strayed: why.size, excluded: [...again.excluded, ...list.filter((c) => why.has(c._source)).map((c) => ({ ...c, totalPence: totalOf(c), exclusionReason: why.get(c._source) }))] };
   };
   let rec = all.length ? price(all) : null;
 
@@ -96,7 +96,8 @@ export function priceCard(card, comps = [], { market = UK } = {}) {
 
   const used = rec ? rec.included || [] : [];
   const marketUsed = marketRec ? (marketRec.included || []).length : 0;
-  const ukLeads = marketRec?.rawPence != null && marketUsed >= MIN_UK_SALES;
+  // A stray taken out still sold here: it mustn't hand the price to overseas sellers.
+  const ukLeads = marketRec?.rawPence != null && marketUsed + (marketRec.strayed || 0) >= MIN_UK_SALES;
   const wide = { rec, pence: rec?.rawPence ?? null, used: used.length };
 
   // Every sale that isn't in the headline, each with the reason. When UK
