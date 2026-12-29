@@ -8,6 +8,7 @@
  *
  * Pure, so the set page, the card page and the check read it the same way.
  */
+import { gbp } from "./money.js";
 import { gaugeFor } from "./price-gauge.js";
 
 export const MIN_SALES = 3;
@@ -46,4 +47,7 @@ export function versionsOf({ set, row, found = {}, gauges = [], guide = null, kn
   });
 }
 
-export default { MIN_SALES, PRINTINGS, PATTERN_SETS, isLow, printingsOf, versionsOf };
+/** A guide in words. Half the lists for some sets are all at £0.99. */
+export const rangeOf = (v) => (v.low === v.high ? `about ${gbp(v.low)}` : `${gbp(v.low)} to ${gbp(v.high)}`);
+
+export default { MIN_SALES, PRINTINGS, PATTERN_SETS, isLow, printingsOf, versionsOf, rangeOf };

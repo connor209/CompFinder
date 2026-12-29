@@ -2,6 +2,7 @@
 import { useEffect, useState } from "react";
 import { gbp } from "@/lib/money";
 import { longDate } from "@/lib/market/format";
+import { rangeOf } from "@/lib/printings";
 
 /**
  * The same card as a reverse holo or a ball pattern, off prices we already keep.
@@ -28,7 +29,7 @@ export default function VersionsPanel({ id, headline }) {
         <div className="ln" key={v.printing}>
           <span className="title">{v.label}</span>
           <span className="when wide">{v.pence ? `${v.used} ${v.all ? "" : "UK "}sales` : v.low ? "a guide" : "too few sales"}</span>
-          <b>{v.pence ? gbp(v.pence) : v.low ? `${gbp(v.low)} to ${gbp(v.high)}` : "–"}</b>
+          <b>{v.pence ? gbp(v.pence) : v.low ? rangeOf(v) : "–"}</b>
         </div>
       ))}
       <p className="micro" style={{ marginTop: 10 }}>

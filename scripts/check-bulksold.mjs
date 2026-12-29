@@ -5,7 +5,7 @@ import { priceCard } from "../apps/public/lib/price.js";
 import { fromUk, ukSales } from "../apps/public/lib/uk-only.js";
 import { gaugeFor, gaugesFrom, listKind } from "../apps/public/lib/price-gauge.js";
 import { setTotal } from "../apps/public/lib/set-totals.js";
-import { ERA, LONGEST, VALUABLE, dueSweeps, fromKept, gaugeSearches, cardsOf, gapsIn, isLow, passesFor, printingOf, salesOf, searchesFor } from "./lib/bulk-sold.mjs";
+import { anotherThing, ERA, LONGEST, VALUABLE, dueSweeps, fromKept, gaugeSearches, cardsOf, gapsIn, isLow, passesFor, printingOf, salesOf, searchesFor } from "./lib/bulk-sold.mjs";
 
 let ran = 0, failures = 0;
 const eq = (what, got, want) => { ran++; if (JSON.stringify(got) !== JSON.stringify(want)) { failures++; console.error(`✗ ${what}\n    got  ${JSON.stringify(got)}\n    want ${JSON.stringify(want)}`); } };
@@ -152,6 +152,9 @@ const kept = job.slice(job.indexOf("async function keep("), job.indexOf("const s
   eq("and only when asked", /if \(save\) await keep\(/.test(job) && job.match(/await keep\(/g).length === 1, true);
   eq("a price is only kept for a card that was searched for", /answered\.has\(`\$\{printing\}\|\$\{id\}`\)/.test(kept), true);
   eq("half a set is never written down as done", /if \(whole\) await call\("sweep_runs"/.test(kept), true);
+  eq("a shop's stamped copy, a sealed one and a lot are nobody's", ["Pokémon TCG Lechonk 155/198 Pokémon Center Exclusive Stamped", "Lechonk 154/198 GameStop Exclusive Promo", "5 Lechonk 154/198 Reverse Holo Scarlet and Violet", "x3 Lechonk 155/198", "Lechonk 155/198 Reverse Holo", "Pokemon 151 Lechonk 155/198", "Pokemon 2023 Lechonk 155/198"].map((t) => anotherThing(t, "Lechonk")), [true, true, true, true, false, false, false]);
+  eq("unless it's the card's own name", anotherThing("Pokemon Center Lady 185/165 151 Reverse", "Pokemon Center Lady"), false);
+  eq("a price goes when its sales do", [/swept_prices\?printing=eq/.test(kept), /seen\.has\(r\.item_id\) && !sales\.has/.test(kept)], [true, true]);
   const track = readFileSync(new URL("./track-sold.mjs", import.meta.url), "utf8"), flow = readFileSync(new URL("../.github/workflows/track-sold.yml", import.meta.url), "utf8");
   eq("the sweep takes half the day and the tracker what is left", [/Math\.min\(Math\.floor\(allowed \/ 2\), leftToday\(looked, allowed\)\) - used\)/.test(job), /ours\(left, DAILY_LIMIT\)\) - sweptToday\)/.test(track), flow.indexOf("sweep-set.mjs --due") > 0 && flow.indexOf("sweep-set.mjs --due") < flow.indexOf("node scripts/track-sold.mjs")], [true, true, true]);
   eq("and it checks it can keep them before a lookup is spent", job.indexOf("067_swept_prices.sql") < job.indexOf("await lookups(BASE)"), true);

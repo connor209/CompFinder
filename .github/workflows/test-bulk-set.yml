@@ -24,6 +24,10 @@ on:
         description: "Every Scarlet & Violet set still due instead of one set, up to this many lookups (700 at most)"
         type: string
         default: '0'
+      again:
+        description: "Redo every set looked up in the last 20 hours from the searches we hold, after a rule changed"
+        type: boolean
+        default: false
       save:
         description: "Keep the prices (needs migration 067)"
         type: boolean
@@ -58,12 +62,14 @@ jobs:
           LIMIT: ${{ inputs.limit }}
           GAPS: ${{ inputs.gaps }}
           ROOM: ${{ inputs.room }}
+          AGAIN: ${{ inputs.again }}
           SAVE: ${{ inputs.save }}
           DRY_RUN: ${{ inputs.dry_run }}
         run: |
           set -o pipefail
           args=(--set "$SET" --limit "$LIMIT" --gaps "$GAPS")
           [ "$ROOM" != "0" ] && args=(--due --room "$ROOM")
+          [ "$AGAIN" = "true" ] && args=(--due --again)
           [ "$SAVE" = "true" ] && args+=(--save)
           [ "$DRY_RUN" = "true" ] && args+=(--dry-run)
           node scripts/sweep-set.mjs "${args[@]}" | tee run.log

@@ -157,6 +157,17 @@ export function printingOf(title, name) {
   return { kind, title: kind === "plain" ? String(title) : rest.replace(PATTERN, " ").replace(COSMOS, " ").replace(REVERSE, " ").replace("\u0001", own).replace(/\s+/g, " ").trim() };
 }
 
+const SHOP = /\b(?:stamp(?:ed)?|staff|pre[\s-]?release|promo(?:tional)?s?|sealed|exclusive|gamestop|eb games|best buy|pok[eé]mon cent(?:er|re)|jumbo|oversized|miscut|misprint)\b/iu;
+/**
+ * A shop's stamped copy, still in its wrapper, prints the same number and isn't any
+ * printing we price: Lechonk 155/198 from the Pokemon Center read £9.71 as a
+ * reverse holo. Nor is "5 Lechonk" one card. The card's own name goes first.
+ */
+export function anotherThing(title, name) {
+  const own = esc(String(name || "").trim()).replace(/['’]/g, "['’]?");
+  return SHOP.test(own ? String(title).replace(new RegExp(own, "iu"), " ") : String(title)) || (own !== "" && new RegExp(`(?:^|\\s)(?:x\\s?(?:[2-9]|1\\d|20)|(?:[2-9]|1\\d|20)\\s?x?)\\s+${own}`, "iu").test(String(title)));
+}
+
 /** The sales that print this card's number over its set's total, by printing. Each sale once. */
 export function salesOf(card, total, sales) {
   const number = Number(card.number), seen = new Set(), out = {};
@@ -164,6 +175,7 @@ export function salesOf(card, total, sales) {
     const at = [...String(s.title || "").matchAll(/(?<!\d)(\d{1,3})\s*\/\s*(\d{1,3})(?!\d)/g)];
     // Two different cards' numbers is a sale of both.
     if (!at.length || !at.every((m) => Number(m[1]) === number && Number(m[2]) === total)) continue;
+    if (anotherThing(s.title, card.name)) continue;
     const id = `${s._source?.itemId}|${s._source?.endedAt}|${s.itemPricePence}`;
     if (seen.has(id)) continue;
     seen.add(id);
@@ -173,4 +185,4 @@ export function salesOf(card, total, sales) {
   return out;
 }
 
-export default { PER_SEARCH, LONGEST, FAST_A_WEEK, cardsOf, isLow, searchesFor, passesFor, gaugeSearches, ERA, VALUABLE, dueSweeps, fromKept, gapsIn, printingOf, salesOf };
+export default { PER_SEARCH, LONGEST, FAST_A_WEEK, cardsOf, isLow, searchesFor, passesFor, gaugeSearches, ERA, VALUABLE, dueSweeps, fromKept, gapsIn, printingOf, anotherThing, salesOf };

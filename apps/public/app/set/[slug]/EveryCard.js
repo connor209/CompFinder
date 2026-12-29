@@ -1,6 +1,6 @@
 import { gbp } from "@/lib/money";
 import { cardPath, longDate } from "@/lib/market/format";
-import { PRINTINGS } from "@/lib/printings";
+import { PRINTINGS, rangeOf } from "@/lib/printings";
 
 /** Every card in the set and what each version of it sells for. Server only, off prices we already keep. */
 export default function EveryCard({ name, every }) {
@@ -24,7 +24,7 @@ export default function EveryCard({ name, every }) {
               const v = c.versions.find((x) => x.printing === k);
               return v ? (
                 <span key={k} title={v.pence ? `${v.used} sales` : undefined}>
-                  <em>{l}</em>{v.pence ? <b>{gbp(v.pence)}</b> : v.low ? <s>{gbp(v.low)} to {gbp(v.high)}</s> : <s>–</s>}
+                  <em>{l}</em>{v.pence ? <b>{gbp(v.pence)}</b> : v.low ? <s>{rangeOf(v)}</s> : <s>–</s>}
                 </span>
               ) : <span className="ev-0" key={k} />;
             })}
