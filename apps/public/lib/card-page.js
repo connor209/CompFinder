@@ -300,7 +300,7 @@ export function hubView(result) {
  * is priced and dropped as it arrives, and running long stops the loop with
  * `complete: false` rather than the whole page.
  *
- * It also fills /grading. That page needs the same 455 payloads, and a second
+ * It also fills /grading, from the morning job with no time limit (publishedSums()). That page needs the same 455 payloads, and a second
  * read of them would double the heaviest one on the site, so each card's raw
  * and slab sales are compared here while its comps are in hand.
  *
@@ -311,7 +311,7 @@ export function hubView(result) {
  * it got a price — straight from the manifest — so a cache failure costs the
  * numbers and never the list.
  */
-export async function loadAllSets({ windowDays = DEFAULT_SOLD_WINDOW, maxAgeDays = MAX_SERVER_PRICE_AGE_DAYS, budgetMs = 7000 } = {}) {
+export async function loadAllSets({ windowDays = DEFAULT_SOLD_WINDOW, maxAgeDays = MAX_SERVER_PRICE_AGE_DAYS, budgetMs = 7000, gradingBudgetMs = 4000 } = {}) {
   const supabase = createPublicClient();
   // One read for the catalogue: 455 short ids in the URL, which is the same
   // filter pricedCards has used for the sitemap since it shipped.
@@ -386,7 +386,7 @@ export async function loadAllSets({ windowDays = DEFAULT_SOLD_WINDOW, maxAgeDays
         if (receipt) receipts.push(receipt);
         if (priced?.pence == null) continue;
         const t0 = Date.now();
-        const graded = gradingMs < 4000 ? gradingRow(subject, priced) : null;
+        const graded = gradingMs < gradingBudgetMs ? gradingRow(subject, priced) : null;
         gradingMs += Date.now() - t0;
         if (graded) grading.push({ ...graded, id: entry.id, q: entry.q, name: card.name, number: card.number, set: entry.set, image: card.image, asOf: String(row.fetched_at || "").slice(0, 10) });
         const set = bySlug.get(entry.slug);

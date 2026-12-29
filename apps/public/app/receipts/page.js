@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { cachedAllSets } from "../sets/cached-sets";
+import { publishedSums } from "../sets/cached-sets";
 import { Note, PageHead } from "../Brand";
 import { CardArt } from "../ui";
 import { receiptsBoard } from "@/lib/receipts";
@@ -7,7 +7,7 @@ import { cardPath, longDate } from "@/lib/market/format";
 
 /**
  * Every result behind the published cards, counted and left out. Rides on the
- * hourly read /grading makes. On demand, so the build needs no database.
+ * morning's sums, as /grading does. On demand, so the build needs no database.
  */
 export const dynamic = "force-dynamic";
 export const maxDuration = 30;
@@ -16,7 +16,7 @@ const n = (x) => x.toLocaleString("en-GB"), TITLE = "The receipts: what goes int
 const ABOUT = "How many eBay results we looked at, how many we counted and why we left the rest out, across every card we publish.";
 
 async function board() {
-  try { return receiptsBoard(await cachedAllSets()); } catch (err) {
+  try { return receiptsBoard(await publishedSums()); } catch (err) {
     console.error("/receipts: could not read the published cards", err);
     return receiptsBoard(null);
   }

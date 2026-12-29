@@ -13,6 +13,7 @@ import { readFileSync } from "node:fs";
 import { buildMarket, windowDates, indexDates, isBoardCard } from "../apps/public/lib/market/build.js";
 import { makeFacts } from "../apps/public/lib/market/facts.js";
 import { makeRest, pool, chunks } from "./lib/rest.mjs";
+import { savedDays } from "./lib/whole-days.mjs";
 import { euroRate } from "./lib/euro-rate.mjs";
 
 const dry = process.argv.includes("--dry-run");
@@ -45,16 +46,14 @@ console.log(`${rows.length} of them English singles`);
 // Cards under €1 too: the ordinary copy of a £75 promo is usually a 10c common.
 const catalogue = await keyset("card_catalog", "cardmarket_id,name,collector_number,rarity,expansion,expansion_code,game", "game=eq.pokemon&collector_number=not.is.null");
 
-// The guide is daily, so an always-traded card's history (Umbreon VMAX 215,
-// Evolving Skies) is the list of days we hold.
-const held = (await call("cm_price_history?cardmarket_id=eq.574273&select=as_of&order=as_of.asc")).map((r) => r.as_of);
+const held = [...new Set([...await savedDays(call, rows.map((r) => r.cardmarket_id)), asOf])].sort();
 const windows = windowDates(held, asOf);
 const dates = indexDates(held, asOf);
-const wanted = [...new Set([...Object.values(windows).filter(Boolean), ...dates])];
-
-const byDate = new Map(wanted.map((d) => [d, new Map()]));
-const jobs = wanted.flatMap((d) => chunks(rows.map((r) => r.cardmarket_id), 200).map((ids) => [d, ids]));
-await pool(jobs, 8, async ([d, ids]) => {
+// Today's come from today's prices, which are saved before the history is.
+const byDate = new Map([[asOf, new Map(rows.map((r) => [r.cardmarket_id, latest.get(r.cardmarket_id)]))]]);
+const wanted = [...new Set([...Object.values(windows).filter(Boolean), ...dates])].filter((d) => d !== asOf);
+for (const d of wanted) byDate.set(d, new Map());
+await pool(wanted.flatMap((d) => chunks(rows.map((r) => r.cardmarket_id), 200).map((ids) => [d, ids])), 8, async ([d, ids]) => {
   for (const r of await call(`cm_price_history?select=cardmarket_id,trend,avg7,low&as_of=eq.${d}&cardmarket_id=in.(${ids})`)) byDate.get(d).set(r.cardmarket_id, r);
 });
 const series = new Map();

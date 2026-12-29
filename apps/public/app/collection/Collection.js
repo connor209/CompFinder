@@ -5,7 +5,7 @@ import { CONDITIONS, LIMIT, readCollectionCsv, readHoldings, summarise, toCsv, t
 import { compareVisits, dayWords, forgetVisits, localDay, readVisits, rollVisits, snapshot, writeVisits } from "@/lib/since";
 import { queryForCard } from "@/lib/card-query";
 import { useLive } from "@/lib/use-live";
-import { DEFAULT_POSTAGE_PENCE, FEE_FIXED_PENCE, FEE_RATE } from "@/lib/verdict";
+import { DEFAULT_POSTAGE_PENCE, feeWords, netPence, privateNetPence } from "@/lib/verdict";
 import { cardPath, money, pctText, tone } from "@/lib/market/format";
 import { gbp } from "@/lib/money";
 import AddCard from "../AddCard";
@@ -60,9 +60,9 @@ export default function Collection() {
   const value = (h) => (unitValue(h, live.get(h.id)).pence ?? -1) * h.qty;
   const rows = [...holdings].sort((a, b) => sort === "value" ? value(b) - value(a) : sort === "move" ? (live.get(b.id)?.month ?? -9) - (live.get(a.id)?.month ?? -9) : 0);
   // A real sale is per card: each one loses the fixed fee and its postage.
-  const net = holdings.reduce((sum, h) => {
+  const kept = (by) => holdings.reduce((sum, h) => {
     const v = unitValue(h, live.get(h.id)).pence;
-    return v == null ? sum : sum + h.qty * Math.max(0, Math.round((v + DEFAULT_POSTAGE_PENCE) * (1 - FEE_RATE)) - FEE_FIXED_PENCE - DEFAULT_POSTAGE_PENCE);
+    return v == null ? sum : sum + h.qty * Math.max(0, by(v));
   }, 0);
 
   // Only when the line and the cost cover the same cards, or it compares two different piles.
@@ -114,11 +114,12 @@ export default function Collection() {
               {since.compared < since.total && <span>Counts {since.compared} of your {since.total} cards, the ones we can compare fairly.</span>}</p>}
             <div className="ln"><span>{t.gainPence < 0 ? "Below" : "Above"} what you paid</span>
               <b>{t.costed ? <span className="pct" data-tone={tone(t.gainPct ?? t.gainPence)}>{money(Math.abs(t.gainPence))}{t.gainPct != null && ` (${pctText(t.gainPct)})`}</span> : "—"}</b></div>
-            <div className="ln"><span>In your pocket if you sold it all on eBay</span><b>{money(net)}</b></div>
+            <div className="ln"><span>In your pocket if you sold it all on eBay</span><b>{money(kept(privateNetPence))}</b></div>
+            <div className="ln"><span>The same, as a business seller</span><b>{money(kept(netPence))}</b></div>
             <p className="micro">
               {t.costed ? (t.costed < t.cards && `What you paid covers ${t.costed} of ${t.cards} cards. `) : "Add what you paid to see how far up you are. "}
               {t.unvalued > 0 && `${t.unvalued} ${t.unvalued === 1 ? "has" : "have"} no price yet. `}
-              &ldquo;In your pocket&rdquo; is after a business seller&rsquo;s {(FEE_RATE * 100).toFixed(2)}% + {FEE_FIXED_PENCE}p fees and {money(DEFAULT_POSTAGE_PENCE)} post a card.
+              &ldquo;In your pocket&rdquo; sells each card by itself, with {money(DEFAULT_POSTAGE_PENCE)} spent on postage. eBay&rsquo;s Buyer Protection fee comes off too, because it&rsquo;s inside the price a buyer sees. A business pays {feeWords()} instead, VAT included.
             </p>
           </div>
           {worth.points.length > 1 && (

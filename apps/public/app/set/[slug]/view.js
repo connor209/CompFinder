@@ -2,12 +2,13 @@ import { cache } from "react";
 import { unstable_cache } from "next/cache";
 import { findSet, loadSetCards } from "@/lib/card-page";
 import { loadSetBoard } from "@/lib/set-board-store";
+import { MIN_RANKED, TOP } from "@/lib/set-board";
 import { findUpcoming } from "@/lib/upcoming";
 
 /**
  * What a set page shows, for the page and its share picture alike. Ranked when
  * enough of the set has an eBay price; otherwise the cards we already had pages
- * for, which claim no order. Costs no SoldComps requests either way.
+ * for or the ones we hold for the set, which claim no order. Costs no SoldComps requests either way.
  */
 const TEN_MINUTES = { revalidate: 600, tags: ["soldcomps-cache"] };
 const board = unstable_cache((slug) => loadSetBoard(slug), ["set-board"], TEN_MINUTES);
@@ -28,5 +29,8 @@ export const setView = cache(async (slug) => {
   }
   const old = ours && await published(slug);
   if (old?.cards.length) return { ...old, ranked: false, more: [], waiting: [] };
-  return soon ? { ...soon, upcoming: true, cards: [] } : null;
+  if (soon) return { ...soon, upcoming: true, cards: [] };
+  // A set we have cards for is never a 404. Base Set was one for a day.
+  const cards = b && [...b.top, ...b.more, ...b.unpriced].slice(0, TOP);
+  return cards?.length ? { slug, name: b.name, released: b.released, ranked: false, thin: cards.filter((c) => c.pence != null).length < MIN_RANKED, cards, more: [], waiting: [] } : null;
 });

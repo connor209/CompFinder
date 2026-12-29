@@ -28,6 +28,10 @@ assert.deepEqual(at({ timer: { key: true, status: 204, expires: "2027-03-01 10:0
 assert.match(at({ timer: { key: true, status: 204, expires: "2027-01-05 10:00:00 UTC" } })[0], /in 6 days/);
 assert.deepEqual(at({ timer: { key: true, status: null, expires: null } }), []);
 
+// One game stopping used to hide behind the others.
+assert.deepEqual(at({ priceGames: [{ game: "pokemon", last_run_at: "2026-12-20T04:30:00Z" }, { game: "magic", last_run_at: "2026-12-28T04:38:00Z" }, { game: "yugioh", last_run_at: "2026-11-14T04:40:00Z" }] }), ["Cardmarket prices have stopped for yugioh (last saved 14 November)."]);
+assert.match(readFileSync(new URL("./morning.mjs", import.meta.url), "utf8"), /times\.prices = sources\.filter\(\(s\) => s\.game === "pokemon"\)/);
+
 // Sales: a missing cost is unknown, never free.
 const t = salesTotals([{ line_item_id: "1", ebay_item_id: "a", quantity: 1, sold_pence: 1000 }, { line_item_id: "2", ebay_item_id: "b", quantity: 2, sold_pence: 500 }, { line_item_id: "3", ebay_item_id: "b", quantity: 1, sold_pence: null }], { listingCosts: [{ ebay_item_id: "a", cost_pence: 300 }], cards: [{ reserved_line: "2#1", cost_pence: 10 }], feePct: 10 });
 assert.deepEqual(t, { sales: 3, cards: 4, revenue: 1500, profit: 600, costed: 1 });

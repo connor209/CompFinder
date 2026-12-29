@@ -48,6 +48,14 @@ jobs:
           cache: npm
       - name: Install
         run: npm ci --no-audit --no-fund
+      # Kept prices from before a pricing rule changed, worked out again. Spends nothing.
+      - name: Rework kept prices
+        id: rework
+        continue-on-error: true
+        env:
+          NEXT_PUBLIC_SUPABASE_URL: ${{ secrets.NEXT_PUBLIC_SUPABASE_URL }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+        run: node scripts/rework-sold.mjs ${{ inputs.dry_run && '--dry-run --all' || '' }}
       - name: Track
         id: track
         env:
@@ -78,10 +86,10 @@ jobs:
         run: |
           { echo '```'; cat run.log 2>/dev/null || echo "(no output)"; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
       # Not on a dry run, which loses nothing and is watched by whoever pressed it.
-      - if: ${{ (failure() || cancelled()) && !inputs.dry_run }}
+      - if: ${{ (failure() || cancelled() || steps.rework.outcome == 'failure') && !inputs.dry_run }}
         env:
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
-          WHAT: ${{ steps.track.outcome == 'success' && 'The eBay prices were looked up, but the list of sets on Last Comp was not refreshed.' || 'The sold tracker stopped early. Some eBay prices were not looked up.' }}
+          WHAT: ${{ steps.track.outcome == 'success' && job.status == 'success' && 'Old eBay prices on Last Comp could not be worked out again, so some set pages may differ from the card pages.' || steps.track.outcome == 'success' && 'The eBay prices were looked up, but the list of sets on Last Comp was not refreshed.' || 'The sold tracker stopped early. Some eBay prices were not looked up.' }}
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
         run: node scripts/tell-social.mjs "$WHAT"

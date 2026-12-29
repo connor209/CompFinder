@@ -7,7 +7,7 @@ import { loadSnapshot } from "@/lib/market/read";
 import { loadItems, loadPokemonIndex } from "@/lib/market/items";
 import { gradingBoard } from "@/lib/grading";
 import { receiptsBoard } from "@/lib/receipts";
-import { cachedAllSets } from "./sets/cached-sets";
+import { publishedSums } from "./sets/cached-sets";
 import { todaysGame } from "./play/cached";
 import { pokemonDirectives, pokemonPath } from "@/lib/market/pokemon";
 
@@ -54,7 +54,7 @@ export default async function sitemap() {
 
   // Only while there are enough cards on it to be a page. It carries its own
   // noindex the rest of the time, off the same function.
-  const all = await cachedAllSets().catch(() => null), receipts = receiptsBoard(all);
+  const all = await publishedSums().catch(() => null), receipts = receiptsBoard(all);
   const grading = gradingBoard(all);
   if (receipts.ready) staticPages.push({ url: `${base}/receipts`, lastModified: new Date(receipts.to || now), changeFrequency: "weekly", priority: 0.7 });
   if (grading.ready) staticPages.push({ url: `${base}/grading`, lastModified: new Date(grading.to || now), changeFrequency: "weekly", priority: 0.8 });

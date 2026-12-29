@@ -20,7 +20,7 @@ const pounds = (p) => `${p < 0 ? "-" : ""}£${(Math.abs(p) / 100).toLocaleString
 export const JOBS = {
   sync: { name: "The eBay sync", due: "03:00", grace: 90 },
   lab: { name: "The lab's sale check", due: "03:45", grace: 90 },
-  prices: { name: "The Cardmarket prices", due: "04:30", grace: 85 },
+  prices: { name: "The Pokémon Cardmarket prices", due: "04:30", grace: 85 },
   posts: { name: "Today's posts", due: "02:00", grace: 90 },
   market: { name: "The market pages", due: "05:20", grace: 35 },
   tracker: { name: "The eBay sold tracker", due: "06:40", grace: 120, within: 16 }
@@ -40,7 +40,7 @@ export function ran(job, times, now) {
 const STEP = { listings: "listings", stacks: "adding cards to stacks", sales: "sales" };
 
 /** Everything that went wrong overnight, in words. `times` is { job: [when it last finished] }. */
-export function problems({ now, times, reports = {}, user, priceErrors = [], timer = null }) {
+export function problems({ now, times, reports = {}, user, priceErrors = [], priceGames = [], timer = null }) {
   const out = [];
   for (const [key, job] of Object.entries(JOBS)) if (times[key] && !ran(job, times[key], now)) out.push(`${job.name} didn't run or didn't finish.`);
   const { sync, lab } = reports;
@@ -53,6 +53,9 @@ export function problems({ now, times, reports = {}, user, priceErrors = [], tim
     if (over) out.push(`${n(over, "lab sale")} with no copy left to send. Look at these first.`);
   }
   for (const p of priceErrors) out.push(`Cardmarket prices, ${p.game}: ${p.last_error}`);
+  // The last run of the night may still be going at 7, so a game gets two days.
+  const stuck = priceGames.filter((s) => s.game !== "pokemon" && !s.last_error && s.last_run_at && now - Date.parse(s.last_run_at) > 2 * DAY);
+  if (stuck.length) out.push(`Cardmarket prices have stopped for ${stuck.map((s) => `${s.game} (last saved ${new Date(s.last_run_at).toLocaleDateString("en-GB", { day: "numeric", month: "long", timeZone: "UTC" })})`).join(", ")}.`);
   if (timer) {
     const ends = /^\d{4}-\d\d-\d\d/.exec(timer.expires || "")?.[0], left = ends ? Math.floor((Date.parse(ends) - now) / DAY) : null;
     if (timer.key === false) out.push("The timer has no GitHub key, so jobs start hours late.");

@@ -6,8 +6,8 @@ import { createPublicClient, createServiceClient } from "./supabase.js";
 import { NONE } from "./ranked-cards.js";
 import { setBoard } from "./set-board.js";
 
-/** post_facets: 1 is the Studio's menus, 2 every Pokémon, 3 the sets with a ranking, 4 the cards ranked, 5 the Higher or Lower games, 6 the front page's chart. */
-export const SETS_ROW = 3, RANKED_ROW = 4, PLAY_ROW = 5, CHART_ROW = 6;
+/** post_facets: 1 is the Studio's menus, 2 every Pokémon, 3 the sets with a ranking, 4 the cards ranked, 5 the Higher or Lower games, 6 the front page's chart, 7 when kept prices were last worked out again, 8 /grading and /receipts. */
+export const SETS_ROW = 3, RANKED_ROW = 4, PLAY_ROW = 5, CHART_ROW = 6, REWORK_ROW = 7, PUBLISHED_ROW = 8;
 /** The tracker's look at a card, with how many of its sales were kept. */
 export const LOOK_COLUMNS = "id,pence,used,uk_pence,uk_used,looked_at,sold_sales(count)";
 export const lookOf = (r) => ({ ...r, id: Number(r.id), kept: r.sold_sales?.[0]?.count ?? null });
@@ -32,6 +32,13 @@ export async function loadRankedCards() {
   const { data, error } = await createPublicClient().from("post_facets").select("payload").eq("id", RANKED_ROW).maybeSingle();
   if (error) throw new Error(error.message);
   return data?.payload || NONE;
+}
+
+/** What the published cards' sales come to, for /grading and /receipts, or null before the morning job has written it. Throws when it can't be read. */
+export async function loadPublishedSums() {
+  const { data, error } = await createPublicClient().from("post_facets").select("payload").eq("id", PUBLISHED_ROW).maybeSingle();
+  if (error) throw new Error(`published cards: ${error.message}`);
+  return data?.payload || null;
 }
 
 /** The front page's chart, or null before the morning job has written it. Throws when it can't be read. */

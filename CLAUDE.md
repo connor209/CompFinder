@@ -1915,6 +1915,27 @@ the site holds the key, so jobs ask `/api/usage` (AUDIT_TOKEN only).
 - `watch-lookups.mjs` tells Telegram, beside the ten-minute posting job.
 - If `/usage` can't be read, our jobs carry on as before and visitors get 300.
 
+## Five things that were wrong on Last Comp (2026-12-29)
+
+- **The nightly Cardmarket save no longer fits in one run.** The app's
+  `/api/cron/prices` was cut off at five minutes, so some games stopped and
+  nothing said so. It runs three times (04, 05, 06 UTC), Pokémon first, then
+  whichever has waited longest. The morning message judges each game by itself.
+- **A night only partly saved is never compared against**
+  (`scripts/lib/whole-days.mjs`, `wholeDays()`): "Modern +12%" was 119 cards
+  against 602. `indexSeries()` also drops a date with under half its basket.
+- **Kept prices follow the rules by themselves** (`scripts/rework-sold.mjs`,
+  before the tracker's lookups). When any file behind `priceCard()` changes, every
+  kept price is worked out again from the saved search, for nothing. It also gives a
+  card the price held under another of its Cardmarket products.
+- **A set we hold cards for is never a 404.** No ranking means an unranked page,
+  `noindex` under five prices.
+- **`/receipts` and `/grading` read row 8 of `post_facets`**, summed in the morning
+  by `build-set-boards.mjs`. Row 7 is the rework's mark.
+- **What a seller keeps**: every price here already has postage in it, so
+  `netPence()` never adds it. `privateNetPence()` is for people selling their own
+  cards: no fee, but Buyer Protection is inside the price a buyer sees.
+
 ## eBay sold prices, kept over time (Last Comp, 2026-12-28)
 
 `soldcomps_cache` is overwritten, so nothing remembered what a card sold for.

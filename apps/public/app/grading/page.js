@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { cachedAllSets } from "../sets/cached-sets";
+import { publishedSums } from "../sets/cached-sets";
 import { MarketTabs } from "../market/parts";
 import { Note, PageHead } from "../Brand";
 import { CardArt } from "../ui";
@@ -10,8 +10,7 @@ import { cardPath, longDate, money } from "@/lib/market/format";
 /**
  * Where a slab has sold for most over a raw copy, after costs.
  *
- * Read off the same hourly pass over the cache as /sets, so it costs no second
- * read and never a SoldComps request. On demand rather than prerendered for
+ * Read off the sums the morning job writes, so it never costs a SoldComps request. On demand rather than prerendered for
  * the reason /sets is: the build must not need a database.
  */
 export const dynamic = "force-dynamic";
@@ -21,7 +20,7 @@ const TITLE = "Pokémon cards worth grading: raw against graded prices";
 const ABOUT = "Where graded Pokémon cards have sold on eBay for most over a raw copy, after eBay fees and the cost of grading, with how many sales each figure rests on.";
 
 async function board() {
-  try { return gradingBoard(await cachedAllSets()); } catch (err) {
+  try { return gradingBoard(await publishedSums()); } catch (err) {
     console.error("/grading: could not read the published cards", err);
     return gradingBoard(null);
   }
@@ -77,7 +76,7 @@ export default async function GradingPage() {
             <p className="micro basis">
               From eBay sales over 90 days for the {b.compared} cards we follow that have enough raw and graded sales to
               compare. {b.behind > 0 && <>{b.behind} of them came out behind even at the top grade we could price, so they aren&rsquo;t here. </>}
-              A grade needs {BOARD_SALES} sales to be on this list. Each one is after eBay&rsquo;s {feeWords()} and £{EXAMPLE_FEE.pence / 100} for
+              A grade needs {BOARD_SALES} sales to be on this list. Each one is after a business seller&rsquo;s eBay fees of {feeWords()} and £{EXAMPLE_FEE.pence / 100} for
               grading, which is {EXAMPLE_FEE.who}&rsquo;s {EXAMPLE_FEE.service} price on {longDate(EXAMPLE_FEE.asOf)} and only an example: other companies charge their own.
               Postage isn&rsquo;t taken off. Tap a card to put in your own costs. Past prices, not advice.
             </p>

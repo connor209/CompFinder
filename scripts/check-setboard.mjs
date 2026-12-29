@@ -51,6 +51,11 @@ assert.equal(board([...rows, item(8, 4900, { q: "Card 1" })], { ...five, 8: look
   const f = setShareFields({ set: { name: "A" }, cards: b.top, ranked: true, now: new Date(now) });
   assert.equal(f.basis, "5 of the top 20"); assert.match(f.stamp, /28 Dec/);
 }
+// Base Set, 29 Dec 2026: cards but no ranking was a 404. Priced first, then what it's likely made of.
+{
+  const b = board(rows, { 3: five[3] });
+  assert.equal(b.ready, false); assert.deepEqual([...b.top, ...b.more, ...b.unpriced].map((c) => c.id), [3, 1, 2, 4, 5]);
+}
 // The UK's count beside the UK's price.
 assert.equal(board(rows, { ...five, 1: look(5000, 40, { uk_pence: 5000, uk_used: 12 }) }).top[0].used, 12);
 
@@ -60,4 +65,5 @@ assert.match(page, /Cardmarket&rsquo;s European averages/, "the other kind of pr
 assert.match(view, /if \(!ours\) throw err/, "a failed read must never be a 404");
 for (const f of ["app/set/[slug]/page.js", "app/sets/page.js", "lib/set-share.js", "app/ItemPages.js", "app/pokemon/page.js", "app/artist/[slug]/page.js", "app/wishlist/Wishlist.js", "app/market/cards/page.js", "lib/market/posts.js"]) assert.ok(!/dearest/i.test(read(f).replace(/\/\*[\s\S]*?\*\/|\/\/.*/g, "")), `${f}: say "most expensive"`);
 assert.match(read("app/sitemap.js"), /loadSetIndex/);
+assert.match(view, /never a 404/); assert.match(page, /set\.thin \? \{ robots: [^}]+\} \} : \{ alternates/, "a canonical or a noindex, never both");
 console.log("set pages: ranked on eBay UK sold prices with three sales or more, what we can't price is named, and nothing here spends a lookup.");

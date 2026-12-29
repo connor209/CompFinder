@@ -46,7 +46,7 @@ export async function POST(request) {
   }
 
   // Only worth pruning after a full run; a single game barely moves the needle.
-  const pruned = game ? null : await prunePriceHistory(admin);
+  const pruned = game || results.some((r) => r.waiting) ? null : await prunePriceHistory(admin);
   const fx = await refreshEurGbp(admin);
   const failed = results.filter((r) => !r.ok).length;
   return NextResponse.json({ ok: failed === 0, failed, pruned, fx, results });

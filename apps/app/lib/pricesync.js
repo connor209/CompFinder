@@ -1,4 +1,4 @@
-import { parsePriceGuide, worthTracking } from "@/lib/priceguide";
+import { parsePriceGuide, worthTracking } from "./priceguide.js";
 
 /**
  * The Cardmarket price ingest, shared by the nightly cron and the manual
@@ -56,9 +56,33 @@ export async function syncGamePrices(admin, source, { historyMin = HISTORY_MIN }
   }
 }
 
-/** Pull every enabled game, or just one. Never throws — read the results. */
-export async function syncPrices(admin, { game = null } = {}) {
-  let q = admin.from("cm_price_sources").select("game,url,enabled").eq("enabled", true);
+/** Vercel stops a run at five minutes, and a game started after this may not finish. */
+export const START_BY_MS = 150000;
+const FRESH_MS = 12 * 3600000;
+
+/**
+ * Which games to pull, in order: Pokémon, because Last Comp's market pages are
+ * built from it an hour later, then whichever has waited longest.
+ *
+ * They used to go in whatever order the database handed back. Together they no
+ * longer fit in five minutes, so the run was stopped partway and the same games
+ * lost every night: Yu-Gi-Oh from 14 November, Lorcana from 1 November, Pokémon
+ * from 28 December 2026. Nothing was recorded, because the run never got that far.
+ *
+ * `skipFresh` leaves out what an earlier run finished tonight, so the second
+ * and third runs in vercel.json pick up where the first one stopped.
+ */
+export function syncOrder(sources, { now = Date.now(), skipFresh = false } = {}) {
+  const at = (s) => (s.last_run_at ? Date.parse(s.last_run_at) : 0);
+  return sources
+    .filter((s) => !(skipFresh && !s.last_error && now - at(s) < FRESH_MS))
+    .sort((a, b) => (b.game === "pokemon") - (a.game === "pokemon") || at(a) - at(b) || (a.game < b.game ? -1 : 1));
+}
+
+/** Pull every enabled game, or just one. Never throws on a game that fails: read the results. */
+export async function syncPrices(admin, { game = null, skipFresh = false, startByMs = START_BY_MS, pull = syncGamePrices, clock = Date.now } = {}) {
+  const started = clock();
+  let q = admin.from("cm_price_sources").select("game,url,enabled,last_run_at,last_error").eq("enabled", true);
   if (game) q = q.eq("game", game);
   const { data: sources, error } = await q;
   if (error) throw new Error(`Run migration 017 first — ${error.message}`);
@@ -67,7 +91,10 @@ export async function syncPrices(admin, { game = null } = {}) {
   }
 
   const results = [];
-  for (const src of sources) results.push(await syncGamePrices(admin, src));
+  for (const src of syncOrder(sources, { now: started, skipFresh })) {
+    if (results.length && clock() - started > startByMs) { results.push({ game: src.game, ok: false, waiting: true, error: "No time left in this run. The next one starts with it." }); continue; }
+    results.push(await pull(admin, src));
+  }
   return results;
 }
 

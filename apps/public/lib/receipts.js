@@ -2,8 +2,8 @@
  * "The receipts": across every card we publish, how many eBay results a price
  * looked at, how many it counted, and why the rest were left out.
  *
- * Added up from the same priceCard() answer each card page shows, on the hourly
- * read /grading already makes, so it can't disagree with a card page and never
+ * Added up from the same priceCard() answer each card page shows, in the same
+ * pass as /grading, so it can't disagree with a card page and never
  * costs a lookup. A sale can turn up in two cards' searches and is counted in
  * each, so these are results looked at, never "sales", and the page says so.
  *

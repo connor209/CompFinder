@@ -4,7 +4,8 @@
  *   node scripts/check-tracksold.mjs      (or: npm run check)
  */
 import { readFileSync } from "node:fs";
-import { BUSY, DAILY_LIMIT, catchUp, chooseCards, dueCards, leftToday, readLook, trackedCards, wholeSets } from "./lib/track-sold.mjs";
+import { BUSY, DAILY_LIMIT, catchUp, chooseCards, dueCards, leftToday, readLook, toRework, tooManyLost, trackedCards, wholeSets } from "./lib/track-sold.mjs";
+import { filesBehind, fingerprint } from "./lib/fingerprint.mjs";
 import { cleanBuild, costOf, eraOf, hasLook, inBuild, progressOf, rankCards } from "../apps/public/lib/studio/builds.js";
 import { priceCard } from "../apps/public/lib/price.js";
 
@@ -22,6 +23,20 @@ eq("a fast seller is due daily, the rest weekly, a new one now", dueCards(cards,
 eq("a job that starts early still counts as the next day", dueCards(cards, st({ 1: [0.97, 9], 2: [6.97, 1], 3: [0.2, 8], 4: [1, 1], 5: [1, 1] }), { now: +NOW, busy: 2 }).today.map((c) => c.id), [1, 2]);
 eq("nobody sells fast before the first look", dueCards(cards, new Map(), { now: +NOW }).fast, 0);
 eq("pressing Run again doesn't spend the day twice", [leftToday(st({ 1: [0.1, 1], 2: [0.2, 1], 3: [1, 1] }), 10, +NOW), leftToday(st({ 1: [0.1, 1], 2: [0.1, 1] }), 1, +NOW)], [8, 0]);
+
+/* -- kept prices worked out again ------------------------------------------- */
+{
+  const looks = [{ id: 660224, q: "Charizard 4 Base Set", looked_at: ago(1) }, { id: 7, q: "Seven", looked_at: ago(1) }, { id: 8, q: "Tried only", looked_at: null }];
+  const items = [{ id: 273699, q: "Charizard 4 Base Set" }, { id: 7, q: "Seven" }, { id: 8, q: "Tried only" }, { id: 9, q: "Never looked up" }];
+  eq("a card whose search is held under another product gets its price", toRework(looks, items).ids, [273699]);
+  eq("and a changed rule means every kept price", toRework(looks, items, { everything: true }).ids, [660224, 7, 273699]);
+  eq("losing a lot at once is a fault", [tooManyLost(2900, 291), tooManyLost(2900, 100), tooManyLost(5, 5)], [true, false, false]);
+  const behind = filesBehind(["apps/public/lib/price.js"]);
+  eq("a rule in any of these counts as a change", ["reprints", "slabs", "set-totals", "tokens", "settings", "upcoming"].every((f) => behind.includes(`apps/public/lib/${f}.js`)) && behind.includes("packages/core/pricing.js"), true);
+  eq("the same code gives the same mark", fingerprint(["apps/public/lib/price.js"]) === fingerprint(["apps/public/lib/price.js"]), true);
+  const job = readFileSync(new URL("./rework-sold.mjs", import.meta.url), "utf8").replace(/\/\*[\s\S]*?\*\//g, "");
+  eq("it spends no lookup", /api\/price|fetch\(|auditHeaders/.test(job), false);
+}
 
 /* -- the budget, over two real months of days -------------------------------- */
 {

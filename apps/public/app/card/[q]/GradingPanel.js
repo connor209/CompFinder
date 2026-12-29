@@ -77,8 +77,8 @@ export default function GradingPanel({ d, days }) {
           </div>
           <p className="micro">
             {example && <>£{text(EXAMPLE_FEE.pence)} is only an example: it&rsquo;s {EXAMPLE_FEE.who}&rsquo;s {EXAMPLE_FEE.service} price on {longDate(EXAMPLE_FEE.asOf)}. {company !== EXAMPLE_FEE.who && <>{company} charges its own price, so put that in. </>}</>}
-            Each grade is the middle price of the {days} days of sales on this page, less eBay&rsquo;s {feeWords()}. Private sellers
-            pay no eBay fees. We can&rsquo;t tell you what grade a card would get, and this isn&rsquo;t advice.
+            Each grade is the middle price of the {days} days of sales on this page, less a business seller&rsquo;s eBay fees of {feeWords()}. Private
+            sellers don&rsquo;t pay those. We can&rsquo;t tell you what grade a card would get, and this isn&rsquo;t advice.
           </p>
         </>
       )}

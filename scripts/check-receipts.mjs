@@ -28,7 +28,13 @@ for (const x of [null, {}, { complete: true, receipts: lots.slice(1) }]) assert.
   assert.equal(r.counted + r.left, comps.length); assert.ok(r.counted >= 6 && r.left >= 2);
 }
 
+// Added up in the morning and only ever stored whole.
+{
+  const job = readFileSync(new URL("./build-set-boards.mjs", import.meta.url), "utf8");
+  assert.match(job, /return complete && receipts\.length \? /); assert.match(job, /if \(published\) await upsert\("post_facets", \[\{ id: PUBLISHED_ROW/);
+}
 const page = readFileSync(new URL("../apps/public/app/receipts/page.js", import.meta.url), "utf8");
 assert.ok(!/api\/price|soldcomps/i.test(page.replace(/\/\*[\s\S]*?\*\//g, "")), "it spends no lookup");
+assert.match(page, /publishedSums/, "doing the sum on a visit ran out of time");
 assert.ok(!/junk|dearest|—/i.test(page), "a slab isn't junk");
 console.log("receipts: ok");
