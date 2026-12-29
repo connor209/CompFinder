@@ -5,6 +5,7 @@
  * anything that isn't plain goes to nobody.
  */
 import { setTotal } from "../../apps/public/lib/set-totals.js";
+import { SV_ERA } from "../../apps/public/lib/strays.js";
 import { PATTERN_SETS, isLow } from "../../apps/public/lib/printings.js";
 
 /** What one search holds, and the longest search /api/price takes. */
@@ -102,7 +103,7 @@ export function gaugeSearches(set) {
 }
 
 /** The Scarlet & Violet era, oldest first. */
-export const ERA = ["Scarlet & Violet", "Paldea Evolved", "Obsidian Flames", "151", "Paradox Rift", "Paldean Fates", "Temporal Forces", "Twilight Masquerade", "Shrouded Fable", "Stellar Crown", "Surging Sparks", "Prismatic Evolutions", "Journey Together", "Destined Rivals", "Black Bolt", "White Flare"];
+export const ERA = SV_ERA;
 export const VALUABLE = "valuable cards";
 const DAY = 86400000;
 
@@ -157,7 +158,7 @@ export function printingOf(title, name) {
   return { kind, title: kind === "plain" ? String(title) : rest.replace(PATTERN, " ").replace(COSMOS, " ").replace(REVERSE, " ").replace("\u0001", own).replace(/\s+/g, " ").trim() };
 }
 
-const SHOP = /\b(?:stamp(?:ed)?|staff|pre[\s-]?release|promo(?:tional)?s?|sealed|exclusive|gamestop|eb games|best buy|pok[eé]mon cent(?:er|re)|jumbo|oversized|miscuts?|misprints?|error|inverted|play\s?sets?|professor program|play! pok[eé]mon|play pok[eé]mon)\b/iu;
+const SHOP = /\b(?:stamp(?:ed)?|staff|pre[\s-]?release|promo(?:tional)?s?|sealed|exclusive|gamestop|eb games|best buy|pok[eé]mon cent(?:er|re)|jumbo|oversized|miscuts?|misprints?|error|inverted|play\s?sets?|professor program|play!?\s*pok[eé]mon|pok[eé]mon day|prize pack|swirls?|texture shift|damaged|art print|display mount|korean|lots?|others)\b|(?<![\/#\d])(?:[2-9]|[1-4]\d)[\s-]cards?\b|\+\s*\d+\s+cards?\b/iu;
 /**
  * A shop's stamped copy, still in its wrapper, prints the same number and isn't any
  * printing we price: Lechonk 155/198 from the Pokemon Center read £9.71 as a

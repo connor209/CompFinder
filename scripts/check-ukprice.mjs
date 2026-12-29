@@ -49,6 +49,21 @@ eq("five UK sales is the bar", MIN_UK_SALES, 5);
   eq("and it is left out as a slab", [v.used, v.excludedComps.map((c) => c.exclusionReason)], [5, ["graded"]]);
 }
 
+{ // Slabs only eBay's own condition gives away, and prices that stand alone.
+  const { declaredSlab, strays } = await import("../apps/public/lib/strays.js");
+  const u = { name: "Umbreon ex", number: "161", set: "Prismatic Evolutions", language: "English", q: "Umbreon ex 161 Prismatic Evolutions" }, T = "Umbreon ex Prismatic Evolutions SIR EX Holo 161/131 English HP 280";
+  const as = (condition, ...cs) => cs.map((c) => ({ ...c, condition })), why = (r) => r.excludedComps.map((c) => c.exclusionReason);
+  const r = priceCard(u, [...as("Pre-owned", ...many(8, T, 720)), ...as("New (other)", comp(T, 3078), comp(T, 800))]);
+  eq("eBay's Graded condition is a slab, whatever it went for", [r.pence, r.used, why(r)], [72000, 8, ["graded", "graded"]]);
+  eq("which conditions, and a title saying ungraded wins", ["New (other)", "Pre-owned", "Brand new", "", undefined].map((condition) => declaredSlab({ title: T, condition })).concat(declaredSlab({ title: "Ungraded " + T, condition: "New (other)" })), [true, false, false, false, false, false]);
+  eq("pricing a slab, a graded sale is kept", priceCard({ ...u, asked: "PSA 10 Umbreon ex 161" }, as("New (other)", ...many(5, "Umbreon ex 161/131 Prismatic Evolutions PSA 10", 2000))).used, 5);
+  const o = priceCard(u, [...many(8, T, 100), comp(T, 260), comp(T, 39)]);
+  eq("a price far off the rest is left out, with the reason", [o.pence, o.used, why(o).sort()], [10000, 8, ["priceOutlier", "priceOutlierLow"]]);
+  eq("just inside is kept", priceCard(u, [...many(8, T, 100), comp(T, 245), comp(T, 41)]).used, 10);
+  eq("on an old card a cheap copy is a worn one, and stays", [strays([100, 100, 100, 100, 100, 30], "Fossil").low.size, strays([100, 100, 100, 100, 100, 30], "151").low.size], [0, 1]);
+  eq("a quarter of the sales or more is two cards, not strays", [strays([100, 100, 100, 100, 100, 300, 300], "151").high.size, strays([100, 100, 100, 300], "151").high.size], [0, 0]);
+}
+
 const a = page([...many(5, Q, 100), ...many(9, Q, 150, US), comp(Q + " Japanese", 90, US)]);
 eq("five UK sales make the price", [a.ukLeads, a.marketPence, a.used], [true, 10000, 5]);
 eq("the pooled figure is still there, and it is dearer", [a.widePence > 12000, a.wideUsed], [true, 14]);

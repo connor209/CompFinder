@@ -2016,6 +2016,12 @@ wide, and two thirds of what came back was from abroad, whose postage makes a 99
   version"): three sales or a guide or a dash. Under five sales, a price over 3x the going rate
   isn't shown (Okidogi's ordinary copy read £11.62). The ordinary copy takes the price its page
   already leads with. Those reads spend nothing, and failing never takes a page down.
+- **eBay's own Graded condition reaches us as "New (other)"**, ungraded as "Pre-owned"
+  (`apps/public/lib/strays.js`): 85% of 18,000 of the first named a grade in the title, under
+  0.1% of 114,000 of the second did. So `priceCard()` drops it from a raw price whatever the
+  title says, then anything over 2.5x or (recent sets only) under 0.4x the middle of five or
+  more, unless that is over a quarter of them. The price is an average, not a median: one £3,078
+  slab had Umbreon ex at £942. Core and the app don't do either yet.
 - **A collection row has a `printing`** (`lib/collection.js`), picked by the owner and kept on
   their device. Another version is never valued at the ordinary copy's price: its own, or
   "rough guide" (the middle of the range), or nothing. `loadHoldingsData()` hands the versions

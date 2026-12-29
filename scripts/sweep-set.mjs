@@ -15,7 +15,8 @@
  * days left in the month still keep their visitors' lookups (KEEP_FREE besides).
  *
  * --again redoes what was looked up in the last 20 hours, for when a rule changed:
- * the searches are still held, so it costs next to nothing.
+ * the searches are still held, so it costs next to nothing. Without --save it only
+ * says which prices would change.
  *
  * --due does whole passes until HALF of the day's lookups are used, before the
  * tracker, which takes what is left. Valuable cards weekly, the rest monthly.
@@ -43,7 +44,7 @@ if (!Number.isInteger(limit) || limit < 1 || limit > 120) stop("--limit wants a 
 if (!Number.isInteger(gaps) || gaps < 0 || gaps > 60) stop("--gaps wants a whole number up to 60.");
 if (!Number.isInteger(room) || room < 0 || room > 700 || (room && !auto)) stop("--room wants a whole number up to 700, with --due.");
 if (again && !auto) stop("--again goes with --due.");
-if (auto && !save && !dry) stop("--due keeps what it finds, so it goes with --save.");
+if (auto && !save && !dry && !again) stop("--due keeps what it finds, so it goes with --save.");
 const url = process.env.NEXT_PUBLIC_SUPABASE_URL, key = process.env.SUPABASE_SERVICE_ROLE_KEY;
 if (!url || !key) stop("NEXT_PUBLIC_SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY are required.");
 const BASE = (process.env.PUBLIC_SITE_URL || "https://comp-finder-public.vercel.app").replace(/\/$/, "");
@@ -93,7 +94,7 @@ async function look(s) {
 async function sweep({ set, total, rows, held, guide, tracked }, passes, { most = Infinity, gaps = 0, list = true } = {}) {
   const planned = passes.flatMap((p) => p.searches.map((s) => ({ ...s, pass: p.name }))), searches = planned.slice(0, most);
   // Every sale found goes in one pot, whichever pass found it: the title says whose it is.
-  const pot = [], lists = [], answered = new Set(), again = [], stats = new Map(passes.map((p) => [p.name, { searches: 0, sales: 0, mine: 0, cut: 0, spent: 0, failed: 0 }]));
+  const pot = [], lists = [], answered = new Set(), retry = [], stats = new Map(passes.map((p) => [p.name, { searches: 0, sales: 0, mine: 0, cut: 0, spent: 0, failed: 0 }]));
   const cardOf = new Map(rows.map((r) => { const c = cardFromRow(r); c.q = queryForCard(c); return [r.cardmarket_id, c]; }));
   const take = (s, json) => {
     const isList = s.kind === "list", t = stats.get(s.pass);
@@ -104,14 +105,14 @@ async function sweep({ set, total, rows, held, guide, tracked }, passes, { most 
     t.searches++; t.sales += json.comps.length; t.mine += mine; t.cut += json.hasNextPage ? 1 : 0; t.spent += json.cached ? 0 : 1;
     if (list) console.log(`  ${String(mine).padStart(4)} of ${String(json.comps.length).padStart(3)} UK sales${json.hasNextPage ? ", more to come" : ""}${json.cached ? " (kept)" : ""}  ${s.query}`);
   };
-  await pool(searches, 3, async (s) => { const json = await look(s); if (json) take(s, json); else again.push(s); });
+  await pool(searches, 3, async (s) => { const json = await look(s); if (json) take(s, json); else retry.push(s); });
   if (inARow >= 5) stop("The searches are failing, so it stopped.");
   // eBay's search drops about 1 in 10 of these. Once more each.
-  for (const s of again) { const json = await look(s); if (json) take(s, json); else stats.get(s.pass).failed++; }
+  for (const s of retry) { const json = await look(s); if (json) take(s, json); else stats.get(s.pass).failed++; }
 
   const priceAll = () => new Map(rows.map((r) => {
     const card = cardOf.get(r.cardmarket_id);
-    return [r.cardmarket_id, Object.fromEntries(Object.entries(salesOf(card, total, pot)).map(([kind, found]) => { const p = priceCard(card, found); return [kind, { pence: p.pence, used: p.pence == null ? 0 : p.used, included: p.rec?.included || [] }]; }))];
+    return [r.cardmarket_id, Object.fromEntries(Object.entries(salesOf(card, total, pot)).map(([kind, found]) => { const p = priceCard(card, found); return [kind, { pence: p.pence, used: p.pence == null ? 0 : p.used, included: p.rec?.included || [], why: p.excludedComps.map((c) => c.exclusionReason) }]; }))];
   }));
   let prices = priceAll();
   // Only the valuable cards: a cheap one is short because it hardly sells, and its own search finds no more.
@@ -140,6 +141,20 @@ async function sweep({ set, total, rows, held, guide, tracked }, passes, { most 
   if (list) {
     console.log(`\nevery card: ordinary | reverse | Poke Ball | Master Ball, each a price and how many sales`);
     for (const r of rows) console.log(`  ${r.collector_number} ${r.name.slice(0, 27).padEnd(28)}${["plain", "reverse", "pokeball", "masterball"].map((k) => { const p = prices.get(r.cardmarket_id)[k]; return (p ? `${p.pence == null ? "-" : pounds(p.pence)} (${p.used})` : "").padEnd(16); }).join("")}`);
+  }
+  // Against what is kept for every version, when a rule has changed.
+  if (again) {
+    const was = new Map();
+    for (const ids of chunks(rows.map((r) => r.cardmarket_id), 150)) for (const r of await call(`swept_prices?select=card_id,printing,pence,used&card_id=in.(${ids.join(",")})`)) was.set(`${r.printing}|${r.card_id}`, r);
+    const why = {}, moves = [];
+    for (const r of rows) for (const [kind, p] of Object.entries(prices.get(r.cardmarket_id))) {
+      for (const x of p.why) why[x] = (why[x] || 0) + 1;
+      const w = was.get(`${kind}|${r.cardmarket_id}`);
+      if (w && w.used >= 3 && answered.has(`${kind}|${r.cardmarket_id}`)) moves.push({ r, kind, w, p, x: p.used >= 3 ? p.pence / w.pence : 0 });
+    }
+    const gone = moves.filter((m) => !m.x), far = moves.filter((m) => m.x && Math.abs(m.x - 1) > 0.1);
+    console.log(`\n  against what we kept: ${moves.length} prices on 3+ sales, ${far.length} move over 10%, ${gone.length} drop under 3 sales · left out: ${Object.entries(why).sort((a, b) => b[1] - a[1]).map(([k, n]) => `${k} ${n}`).join(", ")}`);
+    [...far].sort((a, b) => Math.abs(b.p.pence - b.w.pence) - Math.abs(a.p.pence - a.w.pence)).slice(0, 8).concat(gone).forEach((m) => console.log(`    ${m.r.collector_number} ${m.r.name} ${m.kind}: ${pounds(m.w.pence)} (${m.w.used}) to ${m.p.pence == null ? "no price" : pounds(m.p.pence)} (${m.p.used})`));
   }
   if (save) await keep({ set, prices, seen: new Set(pot.map((c) => String(c._source?.itemId ?? ""))), answered, gauges, stats, whole: searches.length === planned.length });
 }

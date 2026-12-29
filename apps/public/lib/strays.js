@@ -1,0 +1,37 @@
+/**
+ * Sales that aren't an ordinary raw copy at an ordinary price, whatever the title says.
+ *
+ * SLABS. eBay makes a card's seller say Graded or Ungraded, and it reaches us as the
+ * sale's condition: "New (other)" for graded, "Pre-owned" for not. Of 135,000 sales read on
+ * 29 December 2026, 85% of the first named a grade in the title and under one in a
+ * thousand of the second did. The other 15% are slabs nobody wrote down: a
+ * £3,078 "Umbreon ex ... Holo 161/131" beside £720 raw ones.
+ *
+ * PRICES. With those gone, only one counted sale in 170 is still over two and a half
+ * times the middle: swirls, "+ others", somebody's mistake. The price is an average, so
+ * one is enough to move it. A few going for far LESS are damaged, a print, or another
+ * card under this one's number, but on an old card that is just a worn copy, so the low
+ * side is only judged on recent sets.
+ *
+ * Last Comp only. Core keeps its own, much wider, limits for both products.
+ */
+const SAYS_RAW = /\b(?:un|non[\s-]?|not\s+)graded\b/i;
+export const declaredSlab = (comp) => /^new \(other\)$/i.test(String(comp?.condition || "").trim()) && !SAYS_RAW.test(comp?.title || "");
+
+/** The Scarlet & Violet era, oldest first: the sets the sweep covers. */
+export const SV_ERA = ["Scarlet & Violet", "Paldea Evolved", "Obsidian Flames", "151", "Paradox Rift", "Paldean Fates", "Temporal Forces", "Twilight Masquerade", "Shrouded Fable", "Stellar Crown", "Surging Sparks", "Prismatic Evolutions", "Journey Together", "Destined Rivals", "Black Bolt", "White Flare"];
+const RECENT = new Set([...SV_ERA, "Mega Evolution", "Phantasmal Flames", "Ascended Heroes", "Perfect Order", "Chaos Rising", "Pitch Black", "Delta Reign", "30th Celebration"].map((s) => s.toLowerCase()));
+
+export const FAR_ABOVE = 2.5, FAR_BELOW = 0.4;
+/** Sales needed before any can be called a stray, and the most of them that can be. Past that it is two kinds of card, not strays. */
+export const ENOUGH = 5, MOST = 0.25;
+
+/** Which of these totals stand alone, as { high: Set, low: Set } of places in the list. */
+export function strays(totals, set) {
+  const out = { high: new Set(), low: new Set() };
+  if (totals.length < ENOUGH) return out;
+  const s = [...totals].sort((a, b) => a - b), m = s.length >> 1, mid = s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2;
+  totals.forEach((p, i) => { if (p > mid * FAR_ABOVE) out.high.add(i); else if (p < mid * FAR_BELOW && RECENT.has(String(set || "").toLowerCase())) out.low.add(i); });
+  for (const k of ["high", "low"]) if (out[k].size > totals.length * MOST) out[k].clear();
+  return out;
+}

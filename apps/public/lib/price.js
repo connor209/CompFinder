@@ -20,6 +20,7 @@ import { settingsForCard } from "./settings.js";
 import { reprintCut } from "./reprints.js";
 import { otherSets } from "./set-totals.js";
 import { missedSlab } from "./slabs.js";
+import { declaredSlab, strays } from "./strays.js";
 import { preorders } from "./upcoming.js";
 
 /**
@@ -48,7 +49,7 @@ export function priceCard(card, comps = [], { market = UK } = {}) {
   const tokens = buildCompTokens({ name: card.name, number: card.number }, card.q);
   const numbered = sameNumber(comps, card.number), elsewhere = new Set(otherSets(numbered, card));
   const aceSpec = numbered.some((c) => /\bace\s*-?\s*spec\b/i.test(c.title || ""));
-  const slabs = new Set(settings.subjectGrade ? [] : numbered.filter((c) => missedSlab(c.title, { ...card, aceSpec })));
+  const slabs = new Set(settings.subjectGrade ? [] : numbered.filter((c) => declaredSlab(c) || missedSlab(c.title, { ...card, aceSpec })));
   const early = new Set(preorders(numbered, card.set));
   const guarded = numbered.filter((c) => !elsewhere.has(c) && !slabs.has(c) && !early.has(c));
   const { chosen, rest } = splitByMarket(guarded, market);
@@ -63,12 +64,20 @@ export function priceCard(card, comps = [], { market = UK } = {}) {
     sides.flatMap((r) => r.excluded).filter((c) => c.exclusionReason === "reprint").map(totalOf),
     sides.flatMap((r) => r.included).map(totalOf)
   );
-  const price = cut == null ? plain : (list) => {
+  const uncopied = cut == null ? plain : (list) => {
     const under = new Set(plain(list).included.filter((c) => totalOf(c) <= cut).map((c) => c._source));
     if (!under.size) return plain(list);
     const r = plain(list.filter((c) => !under.has(c._source)));
     const left = list.filter((c) => under.has(c._source)).map((c) => ({ ...c, totalPence: totalOf(c), exclusionReason: "likelyReprint" }));
     return { ...r, excluded: [...r.excluded, ...left] };
+  };
+  // Last, once everything that isn't the card has gone: what is far off the rest.
+  const price = (list) => {
+    const r = uncopied(list), odd = strays(r.included.map(totalOf), card.set);
+    if (!odd.high.size && !odd.low.size) return r;
+    const why = new Map(r.included.map((c, i) => [c._source, odd.high.has(i) ? "priceOutlier" : odd.low.has(i) ? "priceOutlierLow" : null]).filter(([, w]) => w));
+    const again = uncopied(list.filter((c) => !why.has(c._source)));
+    return { ...again, excluded: [...again.excluded, ...list.filter((c) => why.has(c._source)).map((c) => ({ ...c, totalPence: totalOf(c), exclusionReason: why.get(c._source) }))] };
   };
   let rec = all.length ? price(all) : null;
 

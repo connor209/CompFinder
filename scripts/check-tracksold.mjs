@@ -32,7 +32,7 @@ eq("pressing Run again doesn't spend the day twice", [leftToday(st({ 1: [0.1, 1]
   eq("and a changed rule means every kept price", toRework(looks, items, { everything: true }).ids, [660224, 7, 273699]);
   eq("losing a lot at once is a fault", [tooManyLost(2900, 291), tooManyLost(2900, 100), tooManyLost(5, 5)], [true, false, false]);
   const behind = filesBehind(["apps/public/lib/price.js"]);
-  eq("a rule in any of these counts as a change", ["reprints", "slabs", "set-totals", "tokens", "settings", "upcoming"].every((f) => behind.includes(`apps/public/lib/${f}.js`)) && behind.includes("packages/core/pricing.js"), true);
+  eq("a rule in any of these counts as a change", ["reprints", "slabs", "strays", "set-totals", "tokens", "settings", "upcoming"].every((f) => behind.includes(`apps/public/lib/${f}.js`)) && behind.includes("packages/core/pricing.js"), true);
   eq("the same code gives the same mark", fingerprint(["apps/public/lib/price.js"]) === fingerprint(["apps/public/lib/price.js"]), true);
   const job = readFileSync(new URL("./rework-sold.mjs", import.meta.url), "utf8").replace(/\/\*[\s\S]*?\*\//g, "");
   eq("it spends no lookup", /api\/price|fetch\(|auditHeaders/.test(job), false);

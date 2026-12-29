@@ -27,6 +27,7 @@ export const CHANGELOG = [
   {
     date: "2026-12-29",
     changes: [
+      "Some prices were too high because graded cards were being counted as ordinary ones. eBay sellers say when a card is graded, even if the title doesn't, and we now read that. A sale far away from all the others is left out too. Umbreon ex 161 from Prismatic Evolutions was the worst: it said about £940 when most were going for around £720.",
       "Your collection can now say which version of a card you own. Pick reverse holo, Poke Ball or Master Ball on a Scarlet & Violet card and it's counted at what that version sells for on eBay UK, not the ordinary copy's price. More ordinary cards from those sets have a UK sold price there too.",
       "The value line on your collection now follows each card's own eBay UK sales, version by version, and ends on the same figure as your total. It used European average prices before, so the two could disagree.",
       "New: prices for each version of a card, starting with the Scarlet & Violet sets. A set's page now lists every card in it, with the ordinary copy, the reverse holo and any Poke Ball or Master Ball pattern priced apart from eBay UK sales. Card pages show the same. The ordinary Umbreon from Prismatic Evolutions is about £2.28 and the Master Ball one about £65.",
