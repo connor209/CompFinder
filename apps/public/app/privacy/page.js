@@ -72,9 +72,9 @@ export default function PrivacyPage() {
             have no way to read them &mdash; clearing them, or your browser data, removes them for good.
           </li>
           <li>
-            <b>Your wishlist and collection.</b> The cards, how many you have, what you paid and what you&rsquo;d pay
+            <b>Your wishlist and collection.</b> The cards, which version, how many you have, what you paid and what you&rsquo;d pay
             are kept in your own browser. To show prices, those pages ask us for a list of cards by number, and so does the front page for cards you&rsquo;ve set a price on. They never
-            send quantities, costs or your target prices, and we don&rsquo;t record who asked. Which cards we&rsquo;ve told
+            send versions, quantities, costs or your target prices, and we don&rsquo;t record who asked. Which cards we&rsquo;ve told
             you have reached your price is kept in your browser too. Clearing your browser
             data removes both lists, so save a copy from the collection page if you want one.
           </li>

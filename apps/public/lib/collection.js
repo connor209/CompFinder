@@ -9,6 +9,8 @@
  * Every read drops what it can't use. This is data from older builds, other
  * people's spreadsheets and hand-edited files as much as from this one.
  */
+import { PRINTING_KEYS, labelOf, readPrinting } from "./printings.js";
+
 const WATCH = "lc-watch";
 const HOLD = "lc-portfolio";
 export const LIMIT = 500;
@@ -35,7 +37,7 @@ export function cleanHoldings(list) {
   return (Array.isArray(list) ? list : []).map((r, i) => {
     const b = base(r);
     return b && { ...b, key: text(r.key) || `${b.id}-${i}-${b.added}`, qty: Math.min(9999, Math.max(1, int(r.qty) || 1)),
-      condition: CONDITIONS.includes(r.condition) ? r.condition : "NM", costPence: pence(r.costPence), ownPence: pence(r.ownPence) || null };
+      condition: CONDITIONS.includes(r.condition) ? r.condition : "NM", printing: PRINTING_KEYS.includes(r.printing) ? r.printing : "plain", costPence: pence(r.costPence), ownPence: pence(r.ownPence) || null };
   }).filter(Boolean).slice(0, LIMIT);
 }
 
@@ -53,19 +55,23 @@ export const writeHoldings = (list) => write(HOLD, cleanHoldings(list));
 /**
  * What one copy is counted at: your own figure, then what it sells for on
  * eBay UK, then the guide. The source comes back with it, because those are
- * three different claims. A slab is never given a raw card's price.
+ * three different claims. A slab is never given a raw card's price, and a reverse
+ * holo or a ball pattern is never given the ordinary copy's: it has its own, or a
+ * "range" (the middle of what lists charge for that kind of card), or nothing.
  */
 export function unitValue(h, live) {
   if (h.ownPence) return { pence: h.ownPence, from: "own" };
   if (h.condition === "Graded") return { pence: null, from: "graded" };
+  const v = live?.versions?.find((x) => x.printing === (h.printing || "plain")), range = v?.low ? { pence: Math.round((v.low + v.high) / 2), from: "range" } : null;
+  if (h.printing && h.printing !== "plain") return v?.pence ? { pence: v.pence, from: "sold" } : range || { pence: null, from: "none" };
   if (live?.soldPence) return { pence: live.soldPence, from: "sold" };
   if (live?.guidePence) return { pence: live.guidePence, from: "guide" };
-  return { pence: null, from: "none" };
+  return range || { pence: null, from: "none" };
 }
 
 /** Totals. Gain is only ever over cards carrying both a value and a cost. */
 export function summarise(holdings, live) {
-  const t = { cards: 0, valuePence: 0, costPence: 0, gainPence: 0, costed: 0, unvalued: 0, soldPence: 0, guidePence: 0, ownPence: 0 };
+  const t = { cards: 0, valuePence: 0, costPence: 0, gainPence: 0, costed: 0, unvalued: 0, soldPence: 0, guidePence: 0, rangePence: 0, ownPence: 0 };
   let costedCost = 0;
   for (const h of holdings) {
     t.cards += h.qty;
@@ -80,9 +86,9 @@ export function summarise(holdings, live) {
   return t;
 }
 
-/** What the cards held now were worth each week, on guide prices only. */
+/** What the cards held now were worth each week, on guide prices only. Those are for the ordinary copy, so no other version is in it. */
 export function worthOverTime(holdings, weekly) {
-  const rows = holdings.filter((h) => h.condition !== "Graded" && weekly.series[h.id]?.some((v) => v));
+  const rows = holdings.filter((h) => h.condition !== "Graded" && (h.printing || "plain") === "plain" && weekly.series[h.id]?.some((v) => v));
   if (!rows.length) return { points: [], cards: 0 };
   // A gap is carried from the price before it (or after, at the start), so a
   // quiet week for one card doesn't look like the collection losing it.
@@ -103,10 +109,10 @@ const cell = (v) => {
 };
 const pounds = (p) => (p == null ? "" : (p / 100).toFixed(2));
 export function toCsv(holdings, live = new Map()) {
-  const head = ["Name", "Number", "Set", "Quantity", "Condition", "Cost each", "Your value each", "Value each", "Value from", "Added", "Card ID"];
+  const head = ["Name", "Number", "Set", "Quantity", "Condition", "Version", "Cost each", "Your value each", "Value each", "Value from", "Added", "Card ID"];
   const rows = holdings.map((h) => {
     const v = unitValue(h, live.get(h.id));
-    return [h.name, h.number, h.set, h.qty, h.condition, pounds(h.costPence), pounds(h.ownPence), pounds(v.pence), v.from, h.added, h.id];
+    return [h.name, h.number, h.set, h.qty, h.condition, labelOf(h.printing), pounds(h.costPence), pounds(h.ownPence), pounds(v.pence), v.from, h.added, h.id];
   });
   return [head, ...rows].map((r) => r.map(cell).join(",")).join("\r\n");
 }
@@ -133,6 +139,7 @@ const COLUMNS = {
   set: ["set", "setname", "expansion", "edition"],
   qty: ["quantity", "qty", "count", "amount"],
   condition: ["condition", "cardcondition"],
+  printing: ["version", "printing", "finish", "variant", "variance"],
   cost: ["costeach", "averagecostpaid", "averagecost", "pricepaid", "purchaseprice", "cost", "paid"],
   own: ["yourvalueeach"],
   grade: ["grade", "graded"],
@@ -166,7 +173,7 @@ export function readCollectionCsv(textIn) {
     rows: rows.map((r) => ({
       id: /^\d+$/.test(get(r, "id")) ? Number(get(r, "id")) : null,
       name: get(r, "name"), number: get(r, "number"), set: get(r, "set"),
-      qty: Math.max(1, int(get(r, "qty")) || 1), condition: readCondition(get(r, "condition"), get(r, "grade")),
+      qty: Math.max(1, int(get(r, "qty")) || 1), condition: readCondition(get(r, "condition"), get(r, "grade")), printing: readPrinting(get(r, "printing")),
       costPence: get(r, "cost") ? amount(get(r, "cost")) : null, ownPence: get(r, "own") ? amount(get(r, "own")) : null
     })).filter((r) => r.name)
   };

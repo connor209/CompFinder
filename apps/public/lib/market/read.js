@@ -5,6 +5,7 @@
  * a day, so "no snapshot yet" is an ordinary answer and never an error page.
  * None of this can reach SoldComps.
  */
+import { loadVersionsFor } from "../printings-store.js";
 import { createPublicClient, createServiceClient } from "../supabase.js";
 import { cardFromRow, queryForCard } from "../card-query.js";
 import { selectCatalog } from "../catalog-select.js";
@@ -127,12 +128,19 @@ export async function loadHoldingsData(ids) {
   } catch { /* no service key: guide figures only */ }
 
   const pct = (v) => (v == null ? null : Number(v));
-  return cards.map((c) => ({
+  const list = cards.map((c) => ({
     id: c.id, q: c.q, name: c.name, number: c.number, set: c.set, image: c.image,
     guidePence: toPence(guideEur(g.get(c.id)), rate), guideAt: g.get(c.id)?.as_of || null,
     soldPence: sold.get(c.id)?.pence ?? null, soldUsed: sold.get(c.id)?.used ?? 0, soldUk: !!sold.get(c.id)?.uk,
     week: pct(m.get(c.id)?.week_pct), month: pct(m.get(c.id)?.month_pct)
   }));
+  // Adds to the list, so failing to read it leaves the prices above as they were.
+  let versions = new Map();
+  try { versions = await loadVersionsFor(list); } catch (err) { console.error("versions:", err?.message); }
+  return list.map((c) => {
+    const vs = versions.get(c.id) || null, plain = vs?.find((v) => v.printing === "plain");
+    return { ...c, versions: vs, ...(c.soldPence == null && plain?.pence ? { soldPence: plain.pence, soldUsed: plain.used, soldUk: true } : {}) };
+  });
 }
 
 /** Weekly guide prices for a list of cards: { dates, series: { id: [pence|null] } }. */

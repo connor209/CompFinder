@@ -158,8 +158,27 @@ eq("a missing week isn't a loss", worthOverTime([h], { dates: ["a", "b", "c"], s
 const file = toCsv(cleanHoldings([{ id: 7, name: 'Mr. "Mime", the\nfirst', number: "4/99", set: "=cmd()", qty: 3, condition: "LP", costPence: 1234, ownPence: 99 }]), new Map());
 const [back] = readCollectionCsv(file).rows;
 eq("a saved file loads back", [back.id, back.name, back.number, back.set, back.qty, back.condition, back.costPence, back.ownPence], [7, 'Mr. "Mime", the\nfirst', "4/99", "=cmd()", 3, "LP", 1234, 99]);
+{
+  const vs = [{ printing: "plain", pence: 228, used: 54 }, { printing: "reverse", low: 99, high: 146 }, { printing: "pokeball" }, { printing: "masterball", pence: 6520, used: 27 }];
+  const c = new Map([[1, { soldPence: 228, soldUk: true, guidePence: 60, versions: vs }]]), of = (printing, more = {}) => cleanHoldings([{ id: 1, name: "Umbreon", key: "u", qty: 1, printing, ...more }])[0];
+  const v = (h) => unitValue(h, c.get(1));
+  eq("each version has its own price", [v(of("plain")), v(of("masterball"))], [{ pence: 228, from: "sold" }, { pence: 6520, from: "sold" }]);
+  eq("a version that hardly sells is a rough guide", v(of("reverse")), { pence: 123, from: "range" });
+  eq("and never the ordinary copy's price or guide", [v(of("pokeball")), unitValue(of("reverse"), { soldPence: 228, guidePence: 60, versions: null })], [{ pence: null, from: "none" }, { pence: null, from: "none" }]);
+  eq("an ordinary common has the guide price first, the rough one last", [{ guidePence: 5 }, {}].map((x) => unitValue(of("plain"), { ...x, versions: [{ printing: "plain", low: 99, high: 124 }] })), [{ pence: 5, from: "guide" }, { pence: 112, from: "range" }]);
+  eq("a graded Master Ball is still a slab", v(of("masterball", { condition: "Graded" })), { pence: null, from: "graded" });
+  eq("a row from before versions is the ordinary copy", [of(undefined).printing, of("gold").printing], ["plain", "plain"]);
+  eq("the totals add every kind", [summarise([of("plain"), of("reverse"), of("masterball")], c).valuePence, summarise([of("reverse")], c).rangePence], [6871, 123]);
+  eq("the weekly line leaves other versions out", worthOverTime([of("reverse")], { dates: ["a"], series: { 1: [60] } }).cards, 0);
+  eq("the version is in the file and comes back", readCollectionCsv(toCsv([of("masterball")], c)).rows[0].printing, "masterball");
+  eq("another app's words for it", ["Reverse Holofoil", "Normal", "Holofoil", "Poké Ball Pattern", "Master Ball Reverse Holo", ""].map((x) => readCollectionCsv(`Name,Printing\nA,${x}`).rows[0].printing), ["reverse", "plain", "plain", "pokeball", "masterball", "plain"]);
+  const then = { date: "2026-12-22", rows: snapshot([of("plain")], c) };
+  eq("changing the version isn't a move", compareVisits(then, [of("masterball")], c), null);
+  eq("a visit from before versions still compares", compareVisits({ ...then, rows: then.rows.map(({ printing, ...r }) => ({ ...r, pence: 128 })) }, [of("plain")], c).deltaPence, 100);
+  eq("a rough guide never moves", snapshot([of("reverse")], c), []);
+}
 ok("a formula is defused", file.includes("'=cmd()"));
-eq("another app's columns", readCollectionCsv("Product Name,Card Number,Set,Card Condition,Average Cost Paid,Quantity,Grade\nGengar,5/62,Fossil,Lightly Played,£12.50,2,Ungraded").rows[0], { id: null, name: "Gengar", number: "5/62", set: "Fossil", qty: 2, condition: "LP", costPence: 1250, ownPence: null });
+eq("another app's columns", readCollectionCsv("Product Name,Card Number,Set,Card Condition,Average Cost Paid,Quantity,Grade\nGengar,5/62,Fossil,Lightly Played,£12.50,2,Ungraded").rows[0], { id: null, name: "Gengar", number: "5/62", set: "Fossil", qty: 2, condition: "LP", printing: "plain", costPence: 1250, ownPence: null });
 ok("a file without names is refused", readCollectionCsv("a,b\n1,2").error);
 eq("grades", [readCondition("Near Mint", "PSA 10"), readCondition("Near Mint", "Ungraded"), readCondition("Heavily Played")], ["Graded", "NM", "HP"]);
 eq("quoted commas", parseCsv('a,"b,c"\r\n'), [["a", "b,c"]]);

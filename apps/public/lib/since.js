@@ -12,6 +12,7 @@
  * Your own figure is yours to change, so it never counts either.
  */
 import { CONDITIONS, unitValue } from "./collection.js";
+import { labelOf } from "./printings.js";
 
 const VISITS = "lc-visits";
 const DAY = 86400000;
@@ -25,8 +26,8 @@ export const localDay = (d = new Date()) => `${d.getFullYear()}-${String(d.getMo
 function rowOf(h, live) {
   const c = live.get(h.id);
   const v = unitValue(h, c);
-  if (v.pence == null || v.from === "own") return null;
-  return { key: h.key, id: h.id, qty: h.qty, condition: h.condition, pence: v.pence, kind: v.from === "sold" ? (c.soldUk ? "uk" : "world") : "guide" };
+  if (v.pence == null || v.from === "own" || v.from === "range") return null;
+  return { key: h.key, id: h.id, qty: h.qty, condition: h.condition, printing: h.printing || "plain", pence: v.pence, kind: v.from === "sold" ? (c.soldUk || (h.printing && h.printing !== "plain") ? "uk" : "world") : "guide" };
 }
 export const snapshot = (holdings, live) => holdings.map((h) => rowOf(h, live)).filter(Boolean);
 
@@ -55,13 +56,13 @@ export function compareVisits(prev, holdings, live) {
   for (const h of holdings) {
     t.total += h.qty;
     const now = rowOf(h, live), was = then.get(h.key);
-    if (!now || !was || was.id !== h.id || was.qty !== h.qty || was.condition !== h.condition || was.kind !== now.kind) continue;
+    if (!now || !was || was.id !== h.id || was.qty !== h.qty || was.condition !== h.condition || (was.printing || "plain") !== now.printing || was.kind !== now.kind) continue;
     if (now.pence > was.pence * TOO_FAR || now.pence * TOO_FAR < was.pence) { t.doubted += h.qty; continue; }
     t.compared += h.qty;
     t.wasPence += was.pence * h.qty;
     t.deltaPence += (now.pence - was.pence) * h.qty;
-    const id = `${h.id}-${was.pence}`;
-    const c = cards.get(id) || { id, q: h.q, name: h.name, number: h.number, set: h.set, image: h.image || live.get(h.id)?.image, qty: 0, wasPence: was.pence, pence: now.pence, source: KINDS[now.kind] };
+    const id = `${h.id}-${now.printing}-${was.pence}`;
+    const c = cards.get(id) || { id, q: h.q, name: h.name, number: h.number, set: h.set, version: now.printing === "plain" ? null : labelOf(now.printing), image: h.image || live.get(h.id)?.image, qty: 0, wasPence: was.pence, pence: now.pence, source: KINDS[now.kind] };
     cards.set(id, { ...c, qty: c.qty + h.qty });
   }
   if (!t.compared) return null;

@@ -43,6 +43,30 @@ export async function loadSetVersions(set) {
   };
 }
 
+/**
+ * Versions for a list of cards somebody is keeping: card id to its versions, for
+ * the ones in a swept set. `cards` carry `guidePence`, and `soldPence` where the
+ * card's own page has a price, which wins.
+ */
+export async function loadVersionsFor(cards) {
+  const mine = cards.filter((c) => c.set && plainNumber(c.number)), out = new Map();
+  if (!mine.length) return out;
+  const db = createServiceClient(), sets = [...new Set(mine.map((c) => c.set))];
+  const gauges = Map.groupBy(rows(await db.from("swept_gauges").select("set_name,printing,low_pence,high_pence,lists").in("set_name", sets)), (g) => g.set_name);
+  const swept = mine.filter((c) => gauges.has(c.set));
+  if (!swept.length) return out;
+  const found = Map.groupBy(rows(await db.from("card_catalog").select("cardmarket_id,name,collector_number,rarity,expansion").eq("game", "pokemon")
+    .in("expansion", [...gauges.keys()]).in("collector_number", [...new Set(swept.map((c) => c.number))]).order("cardmarket_id").limit(1000)), (r) => r.expansion);
+  const firsts = new Map([...found].map(([set, list]) => [set, ordinary(list)]));
+  const pairs = swept.map((c) => [c, firsts.get(c.set)?.get(Number(c.number))]).filter(([, r]) => r);
+  const prices = Map.groupBy(await pricesFor(db, [...new Set(pairs.map(([, r]) => r.cardmarket_id))]), (r) => Number(r.card_id));
+  for (const [c, r] of pairs) {
+    out.set(c.id, versionsOf({ set: c.set, row: { number: c.number, rarity: r.rarity }, found: byPrinting(prices.get(Number(r.cardmarket_id)) || []), guide: c.guidePence ?? null,
+      gauges: gauges.get(c.set).map((g) => ({ printing: g.printing, low: g.low_pence, high: g.high_pence, lists: g.lists })), known: c.soldPence ? { pence: c.soldPence, used: c.soldUsed } : null }));
+  }
+  return out;
+}
+
 /** One card's versions for its own page, or null when we have none to show. */
 export async function loadCardVersions(id) {
   const db = createServiceClient();

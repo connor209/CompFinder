@@ -17,6 +17,7 @@ const SURE = 5, FAR = 3;
 /** Where a set has too few lists to say, a cheap card's ordinary copy costs about this. */
 const USUAL = 150;
 
+export const PRINTING_KEYS = ["plain", "reverse", "pokeball", "masterball"];
 export const PRINTINGS = [["plain", "Ordinary"], ["reverse", "Reverse holo"], ["pokeball", "Poke Ball"], ["masterball", "Master Ball"]];
 
 /** Commons, uncommons and plain rares: the cards that also come as a reverse holo. */
@@ -49,7 +50,16 @@ export function versionsOf({ set, row, found = {}, gauges = [], guide = null, kn
   });
 }
 
+/** What a spreadsheet's Version or Printing column says. Anything we don't price apart is the ordinary copy. */
+export function readPrinting(v) {
+  const s = String(v || "");
+  if (/master\s*-?\s*ball/i.test(s)) return "masterball";
+  if (/pok[eé]\s*-?\s*ball/i.test(s)) return "pokeball";
+  return /\brev(?:erse)?\b/i.test(s) ? "reverse" : "plain";
+}
+export const labelOf = (printing) => PRINTINGS.find(([k]) => k === printing)?.[1] || PRINTINGS[0][1];
+
 /** A guide in words. Half the lists for some sets are all at £0.99. */
 export const rangeOf = (v) => (v.low === v.high ? `about ${gbp(v.low)}` : `${gbp(v.low)} to ${gbp(v.high)}`);
 
-export default { MIN_SALES, PRINTINGS, PATTERN_SETS, isLow, printingsOf, versionsOf, rangeOf };
+export default { MIN_SALES, PRINTINGS, PATTERN_SETS, isLow, printingsOf, versionsOf, readPrinting, labelOf, rangeOf };

@@ -1,11 +1,12 @@
 "use client";
 import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
-import { CONDITIONS, LIMIT, readCollectionCsv, readHoldings, summarise, toCsv, today, unitValue, worthOverTime, writeHoldings } from "@/lib/collection";
+import { CONDITIONS, LIMIT, cleanHoldings, readCollectionCsv, readHoldings, summarise, toCsv, today, unitValue, worthOverTime, writeHoldings } from "@/lib/collection";
 import { compareVisits, dayWords, forgetVisits, localDay, readVisits, rollVisits, snapshot, writeVisits } from "@/lib/since";
 import { queryForCard } from "@/lib/card-query";
 import { useLive } from "@/lib/use-live";
 import { DEFAULT_POSTAGE_PENCE, feeWords, netPence, privateNetPence } from "@/lib/verdict";
+import { PRINTINGS, labelOf } from "@/lib/printings";
 import { cardPath, money, pctText, tone } from "@/lib/market/format";
 import { gbp } from "@/lib/money";
 import AddCard from "../AddCard";
@@ -14,7 +15,7 @@ import { Way } from "../Pct";
 import { CardArt } from "../ui";
 import { Note, PageHead } from "../Brand";
 
-const FROM = { sold: "UK sold", guide: "guide price", own: "your figure", graded: "set your own value", none: "no price yet" };
+const FROM = { sold: "UK sold", guide: "guide price", range: "rough guide", own: "your figure", graded: "set your own value", none: "no price yet" };
 const parse = (v) => { const n = parseFloat(String(v).replace(/[^0-9.]/g, "")); return Number.isFinite(n) ? Math.round(n * 100) : null; };
 
 export default function Collection() {
@@ -28,7 +29,7 @@ export default function Collection() {
   const holdings = list || [];
   const ids = useMemo(() => [...new Set(holdings.map((h) => h.id))].sort((a, b) => a - b), [holdings]);
   const { live, state } = useLive(ids);
-  const save = (next) => { setList(next); if (!writeHoldings(next)) setNote("This browser wouldn't save that. Private browsing usually blocks it."); };
+  const save = (next) => { setList(cleanHoldings(next)); if (!writeHoldings(next)) setNote("This browser wouldn't save that. Private browsing usually blocks it."); };
   const edit = (key, patch) => save(holdings.map((h) => (h.key === key ? { ...h, ...patch } : h)));
 
   const idKey = ids.join(",");
@@ -94,7 +95,7 @@ export default function Collection() {
         } catch { /* listed as missed below */ }
       }
       if (!card) { missed.push([r.name, r.number, r.set].filter(Boolean).join(" ")); continue; }
-      added.push({ ...card, key: `${card.id}-${Date.now()}-${i}`, added: today(), qty: r.qty, condition: r.condition, costPence: r.costPence, ownPence: r.ownPence });
+      added.push({ ...card, key: `${card.id}-${Date.now()}-${i}`, added: today(), qty: r.qty, condition: r.condition, printing: r.printing, costPence: r.costPence, ownPence: r.ownPence });
     }
     save([...added, ...readHoldings()]);
     setNote(`${added.length} added.${missed.length ? ` ${missed.length} we couldn't be sure of, so add those by hand: ${missed.slice(0, 8).join("; ")}${missed.length > 8 ? `; and ${missed.length - 8} more` : ""}.` : ""}`);
@@ -138,11 +139,11 @@ export default function Collection() {
           {since.movers.map((m) => (
             <Link className="mover" href={cardPath(m.q)} key={m.id}>
               <CardArt src={m.image} alt="" className="xs" />
-              <span className="who"><b>{m.name}{m.qty > 1 ? ` ×${m.qty}` : ""}</b><span>{[m.number, m.set].filter(Boolean).join(" · ")}</span></span>
+              <span className="who"><b>{m.name}{m.qty > 1 ? ` ×${m.qty}` : ""}</b><span>{[m.number, m.set, m.version].filter(Boolean).join(" · ")}</span></span>
               <span className="fig"><Way tone={m.deltaPence < 0 ? "down" : "up"}>{m.deltaPence < 0 ? "−" : "+"}{gbp(Math.abs(m.deltaPence))}</Way><span>{gbp(m.wasPence)} to <b>{gbp(m.pence)}</b>{m.qty > 1 && " each"}</span><span>{m.source}</span></span>
             </Link>
           ))}
-          <p className="micro">Only cards you had both times, in the same number and condition, with the same kind of price. Adding a card never counts as a gain.
+          <p className="micro">Only cards you had both times, in the same number, condition and version, with the same kind of price. Adding a card never counts as a gain.
             {since.doubted > 0 && ` ${since.doubted} moved too far to believe, so we left ${since.doubted === 1 ? "it" : "them"} out.`}</p>
         </section>
       )}
@@ -167,9 +168,11 @@ export default function Collection() {
           const box = (label, val, on, width = 74) => <label><span>{label}</span><input key={val ?? "none"} style={{ width }} inputMode="decimal" defaultValue={val == null ? "" : (val / 100).toString()} aria-label={`${label} for ${h.name}`} onKeyDown={(e) => e.key === "Enter" && e.currentTarget.blur()} onBlur={(e) => { const n = e.target.value.trim() ? parse(e.target.value) : null; if (n !== val) on(n); }} /></label>;
           return (
             <div className="keeprow" key={h.key}>
-              <Link href={cardPath(h.q)} className="keepcard"><CardArt src={h.image || c?.image} alt={h.name} className="xs" /><span className="who"><b>{h.name}{h.qty > 1 ? ` ×${h.qty}` : ""}</b><span>{[h.number, h.set].filter(Boolean).join(" · ")}</span></span></Link>
+              <Link href={cardPath(h.q)} className="keepcard"><CardArt src={h.image || c?.image} alt={h.name} className="xs" /><span className="who"><b>{h.name}{h.qty > 1 ? ` ×${h.qty}` : ""}</b><span>{[h.number, h.set, h.printing !== "plain" && labelOf(h.printing)].filter(Boolean).join(" · ")}</span></span></Link>
               <span className="fig"><b className="big">{v.pence == null ? (state === "loading" && !c ? "…" : "—") : money(v.pence * h.qty)}</b><span>{FROM[v.from]}{gain != null && <> · <span className="pct" data-tone={tone(gain)}>{gain < 0 ? "−" : "+"}{money(Math.abs(gain))}</span></>}</span></span>
               <span className="keeptools">
+                {(c?.versions?.length > 1 || h.printing !== "plain") && <label><span>Version</span><select value={h.printing} aria-label={`Version of ${h.name}`} onChange={(e) => edit(h.key, { printing: e.target.value })}>
+                  {PRINTINGS.filter(([k]) => k === h.printing || k === "plain" || c?.versions?.some((x) => x.printing === k)).map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select></label>}
                 <label><span>Qty</span><input key={h.qty} style={{ width: 48 }} inputMode="numeric" defaultValue={h.qty} aria-label={`Quantity of ${h.name}`} onBlur={(e) => { const n = Math.min(9999, Math.max(1, parseInt(e.target.value, 10) || 1)); if (n !== h.qty) edit(h.key, { qty: n }); else e.target.value = h.qty; }} /></label>
                 <label><span>Condition</span><select value={h.condition} onChange={(e) => edit(h.key, { condition: e.target.value })}>{CONDITIONS.map((x) => <option key={x}>{x}</option>)}</select></label>
                 {box("Paid £", h.costPence, (n) => edit(h.key, { costPence: n }))}
@@ -180,7 +183,7 @@ export default function Collection() {
           );
         })}
       </div>}
-      {rows.length > 0 && <p className="micro basis">&ldquo;UK sold&rdquo; comes from real eBay UK sales in a search from the last five weeks. &ldquo;Guide price&rdquo; is Cardmarket&rsquo;s European average, all conditions together. Neither is adjusted for the condition you pick: if yours is played or graded, type your own figure under Worth and it is used instead.</p>}
+      {rows.length > 0 && <p className="micro basis">&ldquo;UK sold&rdquo; comes from real eBay UK sales, postage included. Scarlet &amp; Violet cards have a Version to pick, because a reverse holo or a Master Ball pattern sells for its own price. &ldquo;Rough guide&rdquo; means that version hardly sells by itself, so it&rsquo;s the middle of what &ldquo;pick your card&rdquo; listings charge for that kind of card. &ldquo;Guide price&rdquo; is Cardmarket&rsquo;s European average, all conditions together. Neither is adjusted for the condition you pick: if yours is played or graded, type your own figure under Worth and it is used instead.</p>}
     </div></div>
     </main>
   );

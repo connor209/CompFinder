@@ -2016,6 +2016,10 @@ wide, and two thirds of what came back was from abroad, whose postage makes a 99
   version"): three sales or a guide or a dash. Under five sales, a price over 3x the going rate
   isn't shown (Okidogi's ordinary copy read £11.62). The ordinary copy takes the price its page
   already leads with. Those reads spend nothing, and failing never takes a page down.
+- **A collection row has a `printing`** (`lib/collection.js`), picked by the owner and kept on
+  their device. Another version is never valued at the ordinary copy's price: its own, or
+  "rough guide" (the middle of the range), or nothing. `loadHoldingsData()` hands the versions
+  over by card id; changing the version never counts as a move.
 - **Shop-stamped, sealed and "5 of" sales are nobody's** (`anotherThing()`): Lechonk 155/198's
   Pokemon Center promo made its reverse holo £9.71. A sale or price a later sweep refuses is
   taken out. After changing a rule run it with `again`: the searches are held for a day.
