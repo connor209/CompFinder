@@ -65,8 +65,10 @@ eq("five UK sales is the bar", MIN_UK_SALES, 5);
   const five = priceCard(u, [...many(4, T, 100), comp(T, 400), ...many(9, T, 200, "from United States")]);
   eq("taking out a stray doesn't hand the price to overseas sellers", [five.ukLeads, five.pence, five.used], [true, 10000, 4]);
   const birch = { name: "Professor Birch", number: "82", set: "EX Emerald", rarity: "Promo", language: "English", q: "Professor Birch 82 EX Emerald" }, B = "Professor Birch 82/106 EX Emerald";
-  const again = priceCard(birch, [9, 10, 23, 69, 96, 451].map((p) => comp(B, p)));
-  eq("leaving one stray out never lets back a sale already refused", [again.used, again.hi, why(again).sort()], [4, 6900, ["priceOutlier", "priceOutlier"]]);
+  const again = priceCard(birch, [9, 10, 23, 23, 23, 69, 96, 451].map((p) => comp(B, p)));
+  eq("leaving one stray out never lets back a sale already refused", [again.used, again.hi, why(again).sort()], [6, 6900, ["priceOutlier", "priceOutlier"]]);
+  const pz = { name: "Pikachu & Zekrom GX", number: "184", set: "Team Up", language: "English", q: "Pikachu & Zekrom GX 184 Team Up" };
+  eq("what core already left out counts towards the quarter", priceCard(pz, [13.5, 24, 32, 35, 129, 350].map((p) => comp("Pikachu & Zekrom GX 184/181 Team Up", p))).hi, 12900);
   eq("a quarter of the sales or more is two cards, not strays", [strays([100, 100, 100, 100, 100, 300, 300], "151").high.size, strays([100, 100, 100, 300], "151").high.size], [0, 0]);
 }
 

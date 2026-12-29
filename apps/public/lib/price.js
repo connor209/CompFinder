@@ -73,7 +73,8 @@ export function priceCard(card, comps = [], { market = UK } = {}) {
   };
   // Last, once everything that isn't the card has gone: what is far off the rest.
   const price = (list) => {
-    const r = uncopied(list), odd = strays(r.included.map(totalOf), card.set);
+    const r = uncopied(list), coreCut = (why) => r.excluded.filter((c) => c.exclusionReason === why).length;
+    const odd = strays(r.included.map(totalOf), card.set, { high: coreCut("priceOutlier"), low: coreCut("priceOutlierLow") });
     if (!odd.high.size && !odd.low.size) return r;
     const why = new Map(r.included.map((c, i) => [c._source, odd.high.has(i) ? "priceOutlier" : odd.low.has(i) ? "priceOutlierLow" : null]).filter(([, w]) => w));
     // Only the sales that counted go round again: with fewer of them, some of the

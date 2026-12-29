@@ -27,13 +27,17 @@ export const FAR_ABOVE = 2.5, FAR_ABOVE_OLD = 4, FAR_BELOW = 0.4;
 /** Sales needed before any can be called a stray, and the most of them that can be. Past that it is two kinds of card, not strays. */
 export const ENOUGH = 5, MOST = 0.25;
 
-/** Which of these totals stand alone, as { high: Set, low: Set } of places in the list. */
-export function strays(totals, set) {
+/**
+ * Which of these totals stand alone, as { high: Set, low: Set } of places in the list.
+ * `gone` is how many core already left out for their price, { high, low }: they count
+ * towards the most there can be, or two rules in turn could take every good sale.
+ */
+export function strays(totals, set, gone = {}) {
   const out = { high: new Set(), low: new Set() };
   if (totals.length < ENOUGH) return out;
   const recent = RECENT.has(String(set || "").toLowerCase());
   const s = [...totals].sort((a, b) => a - b), m = s.length >> 1, mid = s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2;
   totals.forEach((p, i) => { if (p > mid * (recent ? FAR_ABOVE : FAR_ABOVE_OLD)) out.high.add(i); else if (p < mid * FAR_BELOW && recent) out.low.add(i); });
-  for (const k of ["high", "low"]) if (out[k].size > totals.length * MOST) out[k].clear();
+  for (const k of ["high", "low"]) if (out[k].size + (gone[k] || 0) > (totals.length + (gone[k] || 0)) * MOST) out[k].clear();
   return out;
 }
