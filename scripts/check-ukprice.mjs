@@ -10,7 +10,7 @@
  */
 import { readFileSync } from "node:fs";
 import { MIN_UK_SALES, priceCard } from "../apps/public/lib/price.js";
-import { reprintCut } from "../apps/public/lib/reprints.js";
+import { FAR_DEARER, knownCut, reprintCut } from "../apps/public/lib/reprints.js";
 import { derive } from "../apps/public/lib/use-card.js";
 import { shareFields } from "../apps/public/lib/share-card.js";
 
@@ -130,6 +130,17 @@ const sp = derive(syl, syl.q, { comps: two, hasNextPage: false }, { comps: [] },
 ok("and the page says so", sp.caveats.some((x) => /^We left out 5 cheaper sales, £55\.00 or less/.test(x.text)));
 const worn = priceCard(syl, two.filter((x) => !/30th/.test(x.title)));
 eq("the same sales with nothing labelled all count", worn.used, 12);
+// Luxray LV.X, 29 Dec 2026: nearly every UK sale is the Celebrations reprint and only two are the card.
+const lux = { name: "Luxray LV.X", number: "109", set: "Rising Rivals", language: "English", q: "Luxray LV.X 109 Rising Rivals" };
+const lt = "Luxray GL LV.X 109/111 Rising Rivals Holo", lr = "Luxray GL LV.X 109/111 Celebrations";
+const luxSales = [comp(lr, 3), comp(lr, 6), ...[11, 11, 12, 12, 15].map((p) => comp(lr, p, US)), ...[4, 4, 5, 7, 8, 11, 88, 103].map((p) => comp(lt, p)), ...[10, 12, 16, 22, 86, 92, 100, 121, 129, 140, 155, 161].map((p) => comp(lt, p, US))];
+const lx = priceCard(lux, luxSales), gone = (r, k) => r.excludedComps.filter((x) => x.exclusionReason === k).length;
+eq("Luxray: the originals alone, from everywhere, since two UK sales aren't a price", [lx.ukLeads, lx.used, lx.lo, lx.hi], [false, 10, 8600, 16100]);
+eq("and every sale is still accounted for", [gone(lx, "reprint"), gone(lx, "likelyReprint"), lx.used + lx.excluded], [7, 10, luxSales.length]);
+eq("a card never reprinted keeps its cheap copies", priceCard({ ...lux, set: "Rising Rivals X" }, luxSales.filter((x) => !/Celebrations/.test(x.title))).excludedComps.some((x) => x.exclusionReason === "likelyReprint"), false);
+eq("nothing but reprints means no price, never the reprint's", ((r) => [r.pence, r.viaName])(priceCard(lux, luxSales.filter((x) => x.itemPricePence < 5000))), [null, false]);
+eq("the line is each side's own, or both together where one has too few", [knownCut(lux, [300, 600, 500], []), knownCut(lux, [300], [300, 1100, 1200]), knownCut({ ...lux, number: "010" }, [300, 600, 500], [])], [1010, 2222, null]);
+eq("only cards that sell for well over their reprint are on the list", Object.entries(FAR_DEARER).filter(([k, [r, o]]) => k !== k.toLowerCase() || /\|0/.test(k) || o / r < 2.5 || o < 30), []);
 /* -- the red, green and blue Mews ------------------------------------------ */
 const red = { name: "Mew", number: "R/RGB", set: "30th Celebration", language: "English", q: "Mew R/RGB 30th Celebration" };
 const mews = [...many(3, "Pokemon Mew R/RGB 30th Celebration", 2000), ...many(2, "Mew Red RGB Rare 30th Celebration", 2000), ...many(6, "Mew B/RGB 30th Celebration", 3000), ...many(9, "Mew 065/128 30th Celebration", 1), ...many(4, "Mew 30th Celebration RGB", 2500), comp("Mew Red Green Blue RGB set 30th Celebration", 7000)];

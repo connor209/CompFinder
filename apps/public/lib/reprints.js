@@ -63,4 +63,47 @@ export function reprintCut(labelled, counted) {
   return null;
 }
 
-export default { reprintWords, reprintCut };
+/**
+ * Old cards reprinted under their own number that sell for far more than the
+ * reprint: "set|number": [reprint, original], Cardmarket's 30-day averages in
+ * euros, 29 Dec 2026. Only how many times dearer matters, so they age slowly.
+ *
+ * The gap rule above can't help these. On eBay UK nearly every Gengar 94/102 is
+ * the reprint (£31.56, where the Triumphant one goes for over £150), so there
+ * are never five originals above the gap. Knowing both cards exist, a sale down
+ * at the reprint's price is the reprint however few originals are left.
+ *
+ * Not here: a card under 2.5 times its reprint (Charizard 4, Rayquaza EX 85),
+ * where a worn original and a reprint cost the same and nothing tells them
+ * apart, and one under about 30 euros, where postage hides the difference.
+ */
+export const FAR_DEARER = {
+  "base set|2": [21, 146], "base set|15": [17, 108], "team rocket|8": [6.9, 86], "team rocket|15": [1.2, 44],
+  "gym challenge|15": [4.9, 143], "neo revelation|66": [44, 383], "ex legend maker|88": [17, 226], "ex dragon frontiers|93": [15, 84],
+  "pop series 5|17": [131, 3549], "rising rivals|109": [5.7, 47], "supreme victors|145": [6.9, 62], "black & white|113": [19, 56],
+  "black & white|114": [19, 94],
+  "gym heroes|18": [5.6, 53], "neo destiny|106": [23, 477], "aquapolis|149": [159, 3451], "ex delta species|11": [6.5, 38],
+  "ex unseen forces|108": [11, 147], "great encounters|106": [11, 75], "triumphant|94": [46, 387], "triumphant|99": [15, 102],
+  "triumphant|100": [14, 53], "noble victories|101": [10, 60], "paldea evolved|203": [76, 368]
+};
+
+const middle = (list) => { const s = [...list].sort((a, b) => a - b), n = s.length; return n % 2 ? s[(n - 1) / 2] : (s[n / 2 - 1] + s[n / 2]) / 2; };
+
+/**
+ * The most a sale of one of those can be and still be taken for the reprint,
+ * in pence, or null for any other card. A third of the way up from what
+ * labelled reprints go for to the original, on a scale of times rather than
+ * pounds: reprints are all new and sell close together, originals run from
+ * ruined to perfect, so the doubt belongs nearer the reprint.
+ *
+ * `labelled` is one side's, UK or overseas, because postage alone puts a £2 card
+ * at £10 from abroad. `anywhere` is both, for a side with too few of its own.
+ */
+export function knownCut(card, labelled, anywhere) {
+  const at = FAR_DEARER[`${card?.set || ""}|${String(card?.number || "").split("/")[0].replace(/^0+/, "")}`.toLowerCase()];
+  if (!at) return null;
+  const from = [labelled, anywhere].find((l) => l.length >= MIN_LABELLED);
+  return Math.round((from ? middle(from) : at[0] * 100) * Math.cbrt(at[1] / at[0]));
+}
+
+export default { reprintWords, reprintCut, knownCut };

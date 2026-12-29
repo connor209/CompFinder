@@ -1714,6 +1714,15 @@ Sylveon ex 156 read £125.55, between about £25 and about £225.
 - `scripts/replay-public.mjs` is how: it saves the sales off the published
   pages for nothing, then prices them offline for `diff-runs.mjs`.
   `audit-big.mjs` has its own copy of the pipeline and only sees the title step.
+- **`FAR_DEARER` is the 24 old cards worth 2.5 times their reprint or more**
+  (2026-12-29). The gap needs five originals above it, and on eBay UK there are
+  hardly any: Gengar 94 read £31.56 off sixteen reprints. For these `knownCut()`
+  draws a line from the labelled reprints and how many times dearer the original
+  is, apart for UK and overseas sales because of postage. Nothing above it means
+  no price. A new anniversary set with old numbers needs its cards added.
+- **Everything under the line goes before the second look**, not only what had
+  counted, or core's outlier rules stand down and let the rest back in.
+- Still pooled: Charizard 4, Rayquaza EX 85 and others near their reprint's price.
 - The app still pools these.
 
 ## Other cards and slabs that got into a price (Last Comp, 2026-12-28)

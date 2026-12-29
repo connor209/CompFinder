@@ -17,7 +17,7 @@ import CompFinderPricing from "@compfinder/core/pricing.js";
 import { buildCompTokens, sameNumber } from "./tokens.js";
 import { UK, splitByMarket } from "./markets.js";
 import { settingsForCard } from "./settings.js";
-import { reprintCut } from "./reprints.js";
+import { knownCut, reprintCut } from "./reprints.js";
 import { otherSets } from "./set-totals.js";
 import { missedSlab } from "./slabs.js";
 import { declaredSlab, strays } from "./strays.js";
@@ -59,16 +59,20 @@ export function priceCard(card, comps = [], { market = UK } = {}) {
   // Each side is judged by itself: pooled, eBay's product ids can throw out
   // good UK sales, and the gap has to be read with those in it. The answer is
   // then used on every list, so the figures agree about which are the reprint.
-  const sides = [chosen, rest].filter((l) => l.length).map(plain);
-  const cut = reprintCut(
-    sides.flatMap((r) => r.excluded).filter((c) => c.exclusionReason === "reprint").map(totalOf),
-    sides.flatMap((r) => r.included).map(totalOf)
-  );
-  const uncopied = cut == null ? plain : (list) => {
-    const under = new Set(plain(list).included.filter((c) => totalOf(c) <= cut).map((c) => c._source));
-    if (!under.size) return plain(list);
-    const r = plain(list.filter((c) => !under.has(c._source)));
-    const left = list.filter((c) => under.has(c._source)).map((c) => ({ ...c, totalPence: totalOf(c), exclusionReason: "likelyReprint" }));
+  const sides = [chosen, rest].map((l) => (l.length ? plain(l) : { included: [], excluded: [] }));
+  const tagged = sides.map((r) => r.excluded.filter((c) => c.exclusionReason === "reprint").map(totalOf)), everyTag = tagged.flat();
+  // A card we know was reprinted has a line for each side; any other needs the gap.
+  const gap = reprintCut(everyTag, sides.flatMap((r) => r.included).map(totalOf));
+  const [cutHere, cutAbroad] = tagged.map((t) => knownCut(card, t, everyTag) ?? gap);
+  const here = new Set(chosen.map((c) => c._source));
+  const uncopied = cutHere == null ? plain : (list) => {
+    const isLow = (c) => totalOf(c) <= (here.has(c._source) ? cutHere : cutAbroad), low = list.filter(isLow), first = plain(list);
+    if (!first.included.some(isLow)) return first;
+    // All of them go before the second look, not just the ones that had counted:
+    // with fewer sales some rules stand down, and the rest would come back in.
+    const why = new Map(first.excluded.map((c) => [c._source, c.exclusionReason]));
+    const r = plain(list.filter((c) => !isLow(c)));
+    const left = low.map((c) => ({ ...c, totalPence: totalOf(c), exclusionReason: /^priceOutlier|^$/.test(why.get(c._source) || "") ? "likelyReprint" : why.get(c._source) }));
     return { ...r, excluded: [...r.excluded, ...left] };
   };
   // Last, once everything that isn't the card has gone: what is far off the rest.
@@ -89,7 +93,8 @@ export function priceCard(card, comps = [], { market = UK } = {}) {
   // the name alone matches several, the number is likelier wrong than the
   // market empty. Mirrors the card screen.
   let viaName = false;
-  if (rec && (rec.included || []).length === 0) {
+  // Not when what went was the reprint: the name alone would bring it all back.
+  if (rec && (rec.included || []).length === 0 && !rec.excluded.some((c) => c.exclusionReason === "likelyReprint")) {
     const alt = CompFinderPricing.recommend(
       all, settings, buildCompTokens({ name: card.name }, card.q), "sold", null, card.set
     );
