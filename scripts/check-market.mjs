@@ -20,6 +20,7 @@ import { cleanHoldings, cleanWatch, parseCsv, readCollectionCsv, readCondition, 
 import { cleanVisits, compareVisits, dayWords, localDay, rollVisits, snapshot } from "../apps/public/lib/since.js";
 import { middleLine, mostPaid, soldMove, splitOdd } from "../apps/public/lib/sold-stats.js";
 import { plotCards, STEADY } from "../apps/public/lib/market/plot.js";
+import { MIN_SIDE, chartCards, soldBoards } from "../apps/public/lib/market/sold-board.js";
 import { pctText, tone } from "../apps/public/lib/market/format.js";
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
@@ -211,7 +212,7 @@ eq("a move is the middle of each side", soldMove(sold([110, 1], [110, 2], [110, 
   // The front page's chart: a card's place is a fact, so one is left off rather than moved.
   const c = (id, pct, pence, image = "x") => ({ id, pct, pence, image, name: `Card ${id}` });
   const board = {
-    week: { up: [c(1, 0.8, 5000), c(2, 0.79, 5100), c(3, 0.3, 900), c(4, 0.2, 90000), c(5, 0.5, 700, null)], down: [c(6, -0.4, 2000), c(7, -0.1, 40000)] },
+    up: [c(1, 0.8, 5000), c(2, 0.79, 5100), c(3, 0.3, 900), c(4, 0.2, 90000), c(5, 0.5, 700, null)], down: [c(6, -0.4, 2000), c(7, -0.1, 40000)],
     dear: [c(8, 0.002, 200000), c(4, 0.2, 90000), c(9, null, 100000)]
   };
   const p = plotCards(board);
@@ -222,7 +223,26 @@ eq("a move is the middle of each side", soldMove(sold([110, 1], [110, 2], [110, 
   ok("risers right, fallers left, dearer higher", at[1].x > at[3].x && at[3].x > 0.5 && at[7].x < 0.5 && at[6].x < at[7].x && at[8].y < at[4].y && at[4].y < at[1].y);
   ok("a card that held still sits in the steady band", Math.abs(at[8].pct) < STEADY && at[8].x > p.steady[0] && at[8].x < p.steady[1]);
   ok("a phone shows some of the same cards", p.points.some((q) => q.phone) && p.points.filter((q) => q.phone).length <= 9);
-  eq("too few cards is no chart", plotCards({ week: { up: [c(1, 0.5, 500)], down: [] } }), null);
+  eq("too few cards is no chart", plotCards({ up: [c(1, 0.5, 500)], down: [] }), null);
+}
+
+{
+  // The number on the front page is the one the card's own page leads with, and so is the way it went.
+  const at = "2026-12-28T08:00:00Z", now = Date.parse("2026-12-29T08:00:00Z"), day = (ago) => new Date(Date.parse(at) - ago * 86400000).toISOString().slice(0, 10);
+  const item = (id, extra) => ({ id, q: `card ${id}`, name: `Card ${id}`, number: "1", set_name: "151", image: "https://x/y.webp", released: "2023-09-22", pence: 12900, ...extra });
+  const look = (extra) => ({ pence: 8877, used: 34, uk_pence: 8877, uk_used: 34, kept: 60, looked_at: at, ...extra });
+  const sides = (n, is, was) => [...Array.from({ length: n }, (_, i) => ({ sold_on: day(2 + i), pence: is })), ...Array.from({ length: n }, (_, i) => ({ sold_on: day(40 + i), pence: was }))];
+  const items = [item(1), item(2), item(3), item(4), item(5, { released: "1999-01-09" })];
+  const looks = new Map([[1, look()], [2, look({ pence: 11803 })], [3, look({ looked_at: "2026-11-01T08:00:00Z" })], [4, look()], [5, look()]]);
+  const cards = chartCards(items, looks, now);
+  eq("a price led by overseas sellers, or an old one, isn't on the chart", cards.map((x) => x.id), [1, 4, 5]);
+  const b = soldBoards(cards, new Map([[1, sides(MIN_SIDE, 9000, 10000)], [4, sides(MIN_SIDE - 1, 9000, 1000)], [5, [...sides(MIN_SIDE, 12000, 10000), ...Array.from({ length: 40 }, () => ({ sold_on: day(100), pence: 1 }))]]]));
+  eq("the price is eBay's, never the guide's", b.boards.all.down.map((x) => [x.id, x.pence, x.pct]), [[1, 8877, -0.1]]);
+  eq("too few sales either side says nothing, and nothing past 90 days counts", b.boards.all.up.map((x) => [x.id, x.pct]), [[5, 0.2]]);
+  eq("each era has its own", [b.boards.modern.dear.map((x) => x.id), b.boards.vintage.dear.map((x) => x.id), b.cards], [[1], [5], 2]);
+  eq("no sales is no chart", soldBoards(cards, new Map()), null);
+  const page = read("apps/public/app/page.js");
+  ok("the front page's chart and lists are eBay's", /plotCards\(sold\.boards\[key\]\)/.test(page) && /rows=\{month\.up\}/.test(page) && !/s\.boards/.test(page));
 }
 
 /* -- 6. what these pages must never do ------------------------------------ */

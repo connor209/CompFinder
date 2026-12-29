@@ -1,21 +1,22 @@
 /**
  * The list of sets behind /sets and the sitemap: which have a ranking, and what
  * leads each, and every card one ranks, which is what gives it a page of its
- * own for Google. Then the next days' Higher or Lower games, off the same
- * prices. Runs after the morning's lookups. Spends nothing.
+ * own for Google. Then the next days' Higher or Lower games and the front page's
+ * chart, off the same prices. Runs after the morning's lookups. Spends nothing.
  *
  *   node scripts/build-set-boards.mjs --dry-run         # print it, write nothing
  *   node scripts/build-set-boards.mjs --dry-run 151     # and one set in full
  */
 import { indexRow, setBoard } from "../apps/public/lib/set-board.js";
-import { LOOK_COLUMNS, PLAY_ROW, RANKED_ROW, SETS_ROW, lookOf } from "../apps/public/lib/set-board-store.js";
+import { chartCards, soldBoards } from "../apps/public/lib/market/sold-board.js";
+import { CHART_ROW, LOOK_COLUMNS, PLAY_ROW, RANKED_ROW, SETS_ROW, lookOf } from "../apps/public/lib/set-board-store.js";
 import { findPublished, pricedCards, publishedCards, serverCard } from "../apps/public/lib/card-page.js";
 import { priceCard } from "../apps/public/lib/price.js";
 import { addRanked, rankedEntries } from "../apps/public/lib/ranked-cards.js";
 import { findUpcoming, upcomingSets } from "../apps/public/lib/upcoming.js";
 import { planGames, playable } from "../apps/public/lib/play-pick.js";
 import { londonDay } from "../apps/public/lib/play.js";
-import { makeRest, pool } from "./lib/rest.mjs";
+import { chunks, makeRest, pool } from "./lib/rest.mjs";
 
 const args = process.argv.slice(2), dry = args.includes("--dry-run"), show = args.filter((a) => !a.startsWith("--"));
 const url = process.env.NEXT_PUBLIC_SUPABASE_URL, key = process.env.SUPABASE_SERVICE_ROLE_KEY;
@@ -44,7 +45,22 @@ const games = async () => {
   console.log(`Higher or Lower: ${cards.length} cards we'd stake an answer on · games saved up to ${plan.days.at(-1)?.day || "none, too few fair pairs"}`);
   return plan;
 };
+const chart = async () => {
+  const cards = chartCards(items.filter((x) => findUpcoming(x.set_slug)?.out !== false).map((x) => ({ ...x, id: Number(x.id) })), by), sales = new Map();
+  await pool(chunks(cards.map((c) => c.id), 40), 4, async (ids) => {
+    for (let from = 0; ; from += 1000) {
+      const page = await call(`sold_sales?select=card_id,sold_on,pence&uk=is.true&card_id=in.(${ids.join(",")})&order=card_id,item_id,sold_on&limit=1000&offset=${from}`);
+      for (const s of page) { const id = Number(s.card_id); if (!sales.has(id)) sales.set(id, []); sales.get(id).push(s); }
+      if (page.length < 1000) return;
+    }
+  });
+  const b = soldBoards(cards, sales);
+  console.log(`front page chart: ${b?.cards || 0} of ${cards.length} cards have enough UK sales to say which way they went`);
+  return b;
+};
 if (dry) {
+  const b = await chart();
+  for (const c of [...(b?.boards.all.up.slice(0, 8) || []), ...(b?.boards.all.down.slice(0, 8) || [])]) console.log(`  ${`${Math.round(c.pct * 100)}%`.padStart(5)}  ${gbp(c.pence)}  ${c.name} ${c.number}, ${c.set}`);
   for (const d of (await games()).days.slice(-1)) d.rounds.forEach(([a, b]) => console.log(`  ${d.day}  ${a.name} ${a.number} ${gbp(a.pence)} on ${a.used}  or  ${b.name} ${b.number} ${gbp(b.pence)} on ${b.used}`));
   for (const b of ready) console.log(`  ${b.slug.padEnd(34)} ${String(b.top.length).padStart(2)} ranked, ${String(b.waiting.length).padStart(2)} unranked, ${String(b.more.length).padStart(2)} more · ${gbp(b.totalPence)} · ${b.top[0].name} ${gbp(b.top[0].pence)}`);
   for (const b of all.filter((x) => show.includes(x.slug))) {
@@ -73,5 +89,9 @@ const asOf = ready.map((b) => b.to).sort().at(-1);
 await upsert("post_facets", [{ id: SETS_ROW, payload: { asOf, sets: ready.map((b) => indexRow(b, b)) }, as_of: asOf }, { id: RANKED_ROW, payload: ranked, as_of: asOf }], "id");
 const plan = await games();
 if (plan.days.length) await upsert("post_facets", [{ id: PLAY_ROW, payload: plan, as_of: asOf }], "id");
+const moves = await chart();
+// No chart is a bad read too: yesterday's stays.
+if (moves) await upsert("post_facets", [{ id: CHART_ROW, payload: moves, as_of: asOf }], "id");
+else console.log("::warning::No card had enough sales for the front page's chart, so it was left as it was.");
 if (!(plan.days.at(-1)?.day > londonDay())) console.log("::warning::No Higher or Lower game could be made for tomorrow, so /play will say it isn't ready.");
 console.log("saved.");

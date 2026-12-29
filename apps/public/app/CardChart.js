@@ -22,7 +22,7 @@ export default function CardChart({ lanes, children }) {
           {plot.prices.map((p) => <span className="cc-price" key={p.pence} style={{ "--y": p.y }}><b>£{(p.pence / 100).toLocaleString("en-GB")}</b></span>)}
           {plot.points.map((p) => (
             <Link key={`${on}-${p.id}`} className="cc-card" data-phone={p.phone || undefined} href={cardPath(p.q)} prefetch={false} style={at(p)}
-                  aria-label={`${p.name}, ${p.set}, ${money(p.pence)}, ${pctText(p.pct)} this week`}>
+                  aria-label={`${p.name}, ${p.set}, ${money(p.pence)}, ${pctText(p.pct)} in a month`}>
               <CardArt src={p.image} alt="" />
               <b>{money(p.pence)}</b>
               <span className="cc-tip">{p.name}<br />{pctText(p.pct)}</span>

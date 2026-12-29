@@ -3,7 +3,7 @@ import CardChart from "./CardChart";
 import WishHits from "./WishHits";
 import Link from "next/link";
 import { CardArt } from "./ui";
-import { snapshot } from "./market/cached";
+import { snapshot, soldBoards } from "./market/cached";
 import { Pct } from "./market/parts";
 import { LANES } from "@/lib/market/facts";
 import { plotCards } from "@/lib/market/plot";
@@ -45,10 +45,10 @@ function Movers({ title, rows }) {
 }
 
 export default async function Home() {
-  const s = await snapshot();
-  const lanes = s ? [{ key: "all", label: "Everything" }, ...Object.values(LANES)]
-    .map(({ key, label }) => ({ key, label, plot: plotCards(s.boards[key]) })).filter((l) => l.plot) : [];
-  const week = s?.boards.all.week;
+  const [s, sold] = await Promise.all([snapshot(), soldBoards()]);
+  const lanes = sold ? [{ key: "all", label: "Everything" }, ...Object.values(LANES)]
+    .map(({ key, label }) => ({ key, label, plot: plotCards(sold.boards[key]) })).filter((l) => l.plot) : [];
+  const month = sold?.boards.all;
   return (
     <main className="home">
       <Splash />
@@ -58,17 +58,17 @@ export default async function Home() {
         <p className="lead">Type its name and number into the box. You get the price people paid on eBay UK, and every sale behind it.</p>
         {lanes.length > 0 && (
           <CardChart lanes={lanes}>
-            <h2>Where cards went this week</h2>
-            <p className="lead">Further right went up more, higher up costs more. These are Cardmarket&rsquo;s European averages. Tap a card for its eBay UK price and the sales behind it.</p>
+            <h2>Where cards went this month</h2>
+            <p className="lead">Further right went up more, higher up costs more. The prices are what they sell for on eBay UK. Tap a card for the sales behind it.</p>
           </CardChart>
         )}
 
-        {week && (
+        {month && (
           <>
             <div className="three">
-              <Movers title="Up most" rows={week.up} />
-              <Movers title="Down most" rows={week.down} />
-              {s.refused.length > 0 && (
+              <Movers title="Up most" rows={month.up} />
+              <Movers title="Down most" rows={month.down} />
+              {s?.refused.length > 0 && (
                 <section>
                   <h2>Moves we don&rsquo;t believe</h2>
                   {s.refused.slice(0, 3).map((r) => (
@@ -81,7 +81,8 @@ export default async function Home() {
               )}
             </div>
             <p className="micro" style={{ marginTop: 18 }}>
-              These prices are Cardmarket&rsquo;s European averages for the week to {longDate(s.asOf)}, turned into pounds. Tap a card for its eBay UK price.{" "}
+              Prices are eBay UK sold prices, last looked up {sold.from === sold.to ? `on ${longDate(sold.to)}` : `between ${longDate(sold.from)} and ${longDate(sold.to)}`}. A move is the middle sale of the last 30 days against the 60 before, and a card needs eight UK sales on each side to be here.
+              {s?.refused.length > 0 && " The moves we don’t believe are in Cardmarket’s European averages for the week."}{" "}
               <Link className="link" href="/market">See the whole market</Link>
             </p>
           </>

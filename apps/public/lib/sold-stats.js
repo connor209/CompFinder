@@ -22,12 +22,13 @@ export function mostPaid(sales) {
 
 /**
  * The last 30 days against the sales before them. Needs four sales on each
- * side: two sales either way is one buyer's mood, not a move.
+ * side: two sales either way is one buyer's mood, not a move. The front page
+ * asks for more (lib/market/sold-board.js).
  */
-export function soldMove(sales, now = Date.now()) {
+export function soldMove(sales, now = Date.now(), min = 4) {
   const dated = sales.filter((s) => s.t && s.pence > 0);
   const recent = dated.filter((s) => now - s.t <= 30 * DAY), before = dated.filter((s) => now - s.t > 30 * DAY);
-  if (recent.length < 4 || before.length < 4) return null;
+  if (recent.length < min || before.length < min) return null;
   const was = middle(before.map((s) => s.pence)), is = middle(recent.map((s) => s.pence));
   return { pct: is / was - 1, was, is };
 }

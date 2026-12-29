@@ -27,6 +27,7 @@ export const CHANGELOG = [
   {
     date: "2026-12-29",
     changes: [
+      "The chart on the front page showed one price and the card's own page showed another. Blastoise ex from 151 was £129 on the chart and £88.77 when you tapped it, because the chart used European averages. The chart and the lists under it now use eBay UK sold prices, and which way a card went comes from those sales too.",
       "The front page had a Charmander from 151 at £75.79 that opened on a page saying £2.37. The £75.79 was a promo with the same name and number, and the page is about the ordinary card. The front page and Market now only show the card you'll actually land on.",
       "Set what you'd pay for a card on your wishlist, and the front page now tells you when it sells for that on eBay UK. It used to count a European average as reaching your price, which it isn't.",
       "Some cards said we were highly sure of a price and to treat it as a ballpark, both at once. If the sales are a long way apart, it now says medium.",

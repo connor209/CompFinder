@@ -1,8 +1,9 @@
 /**
  * The front page's chart, where the cards are the points: across is how far a
- * card moved this week, up is what it costs.
+ * card moved this month, up is what it costs. Both are eBay UK sold prices, from
+ * sold-board.js.
  *
- * Which cards go on it is decided here, in order: this week's risers, fallers
+ * Which cards go on it is decided here, in order: the month's risers, fallers
  * and the dearest cards take turns, and one that would land on a card already
  * placed is left off. A phone has room for fewer, so each point says whether it
  * is on that one too. Nothing is ever nudged to fit: a card's place is a fact.
@@ -32,7 +33,7 @@ const fits = (p, placed, s) => placed.every((o) => Math.abs(o.x - p.x) * s.w >= 
 export function plotCards(board) {
   if (!board) return null;
   const dear = board.dear || [];
-  const pool = turns(board.week.up, board.week.down, dear, dear.filter((c) => Math.abs(c.pct) < STEADY * 2))
+  const pool = turns(board.up, board.down, dear, dear.filter((c) => Math.abs(c.pct) < STEADY * 2))
     .filter((c) => c.pence > 0 && c.pct != null);
   if (pool.length < 5) return null;
   const reach = Math.max(0.05, ...pool.map((c) => Math.abs(c.pct)));

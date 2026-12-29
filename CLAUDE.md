@@ -1402,7 +1402,7 @@ cards sitting at an angle. `apps/public/app/globals.css` holds the tokens.
 - **One typeface, Schibsted Grotesk**, self-hosted through `next/font`.
   **Never `tabular-nums` with it**: its tabular figures look like a typewriter's.
 - **The front page is a chart made of cards** (`app/CardChart.js`, placed by
-  `lib/market/plot.js`): across is the week's move, up is the price. A card's
+  `lib/market/plot.js`): across is the month's move, up is the price. A card's
   place is a fact, so one that would land on another is left off, never nudged.
 - **`app/Brand.js` is server-safe** (no `"use client"`): `Mark`, `Lockup` for
   the PNG routes, `Note`, `PageHead`. So is `app/Pct.js`.
@@ -1630,6 +1630,14 @@ or with no snapshot, each says the figures aren't ready; none errors.
   still count the others.
 - **A rise over 150% is never counted** (`huge`): the first real run led with a
   Bayleef "up 302%" to £160 that sells for £45 at most.
+- **The front page's chart and its two lists are eBay UK, not Cardmarket**
+  (`lib/market/sold-board.js`, 2026-12-29). A Blastoise ex read £129 there and
+  £88.77 on its page, and the two markets' moves hardly agree (correlation about
+  0.1). The price is the tracker's, the move is `soldMove()`, both what the card
+  page prints, and a card needs eight UK sales each side of the 30 days: on four,
+  one was "up 371%". Row 6 of `post_facets`, written by `build-set-boards.mjs`,
+  so no visit spends a lookup. No row, no chart. "Moves we don't believe",
+  `/market` and the daily market posts are still Cardmarket's, and say so.
 - **Eras are by release date**: vintage to June 2003, mid-era to January 2017,
   modern after. An index's basket is fixed by the FIRST date's prices; picking
   it by today's would choose the winners and report that they won.
