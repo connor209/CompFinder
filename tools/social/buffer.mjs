@@ -16,11 +16,11 @@ const NOT_US = "Independent. Not affiliated with Nintendo, The Pokémon Company 
 const REFUSED = new Set(["UNAUTHENTICATED", "UNAUTHORIZED", "FORBIDDEN", "NOT_FOUND", "BAD_USER_INPUT", "GRAPHQL_VALIDATION_FAILED", "RATE_LIMIT_EXCEEDED"]);
 const no = (why) => Object.assign(new Error(why), { said: true });
 
-/** The caption's first sentence, which is what the video is. YouTube refuses angle brackets. */
-export const titleOf = (caption) => { const t = caption.replace(/[<>]/g, "").split(/[.?!](?:\s|$)/)[0].trim(); return t.length <= 100 ? t : `${t.slice(0, 99).replace(/\s+\S*$/, "")}…`; };
+/** The caption's first sentence, which is what people would search for. YouTube refuses angle brackets. */
+export const titleOf = (caption) => { const t = caption.replace(/[<>]/g, "").split(/[.?!](?:\s|$)|\n/)[0].trim(); return t.length <= 100 ? t : `${t.slice(0, 99).replace(/\s+\S*$/, "")}…`; };
 export const wordsFor = {
-  // No address either: TikTok refuses links and promotional words from apps.
-  tiktok: (caption) => ({ text: caption.split(/(?<=[.?!])\s+/).filter((s) => !/lastcomp\.co\.uk/i.test(s)).join(" "), metadata: { tiktok: { isBrandOrganic: true } } }), // TikTok's rule for posting about your own site
+  // No address either: TikTok refuses links and promotional words from apps. The hashtags have a line of their own and stay.
+  tiktok: (caption) => ({ text: caption.split("\n\n").map((p) => p.split(/(?<=[.?!])\s+/).filter((s) => !/lastcomp\.co\.uk/i.test(s)).join(" ")).filter(Boolean).join("\n\n"), metadata: { tiktok: { isBrandOrganic: true } } }), // TikTok's rule for posting about your own site
   youtube: (caption) => ({ text: `${caption.replace(/[<>]/g, "")}\n\n${NOT_US}`, metadata: { youtube: { title: titleOf(caption), categoryId: "24", type: "short", privacy: "public", madeForKids: false } } })
 };
 

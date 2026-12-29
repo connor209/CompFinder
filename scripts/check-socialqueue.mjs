@@ -1,4 +1,5 @@
 /** Approving and posting the daily posts: nothing without a press, never twice, and no key let out. */
+import { CAPTIONS } from "../tools/social/words.mjs";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { ACTIONS, NAMES, buttons, hookSecret, press, readPress, refusal } from "../apps/public/lib/social/queue.js";
@@ -57,6 +58,16 @@ await assert.rejects(fake({ "me/accounts": { data: [] } }).meta.who(), /hasn't b
 r = await go("comp", ["a"], { "I/media_publish": { error: { message: "too many" } } });
 assert.equal(r.results.instagram, undefined); assert.ok(r.results.facebook.id); assert.match(r.wrong[0], /Instagram: too many/);
 r = await go("comp", ["a"], {}, { facebook: { id: "1" } }); assert.deepEqual(r.m.paths(), ["I/media", "I/media_publish"], "Facebook already has it");
+// What each picture shows goes with it on Instagram, on its own picture, and never costs a post.
+{ const sent = async (slot, files, alts, over) => { const m = fake(over), r = await sendPost(m.meta.to, await m.meta.who(), { slot, files, caption: "words", alts }, async () => {}); return { r, media: m.calls.filter((c) => c.path === "I/media").map((c) => c.body) }; };
+  let s = await sent("top", ["a", "b"], ["A", "B"]); assert.deepEqual(s.media.map((b) => b.alt_text), ["A", "B", undefined]);
+  s = await sent("comp", ["a"], ["A"]); assert.equal(s.media[0].alt_text, "A"); s = await sent("comp", ["a"], null); assert.ok(!("alt_text" in s.media[0]));
+  for (const [slot, f] of [["quiz", "a"], ["guess", "https://x.test/v.mp4"]]) { s = await sent(slot, [f], ["A"]); assert.ok(!("alt_text" in s.media[0]), "Instagram takes none on a Reel or a Story"); }
+  let n = 0; const picky = makeMeta("S", { sleep: async () => {}, fetch: async (url, init) => (/alt_text/.test(init.body || "") ? (n++, Response.json({ error: { message: "no alt_text" } }, { status: 400 })) : Response.json(url.includes("status_code") ? { status_code: "FINISHED" } : { id: "1" })) });
+  r = await sendPost({ instagram: picky.to.instagram }, { ig: "I" }, { slot: "comp", files: ["a"], caption: "w", alts: ["A"] }, async () => {}); assert.deepEqual([r.wrong, n, r.results.instagram.id], [[], 1, "1"], "turned down, the picture still goes"); }
+// The posting job runs every ten minutes with nothing installed, and so do these, so nothing they load may need a package.
+{ const seen = new Set(), walk = (u) => { if (seen.has(u.href)) return; seen.add(u.href); for (const [, x] of readFileSync(u, "utf8").matchAll(/^\s*(?:import|export)\b[^;]*?from\s+["']([^"']+)["']/gm)) { assert.ok(/^(\.|node:)/.test(x), `${u.pathname} needs ${x}`); if (x[0] === ".") walk(new URL(x, u)); } };
+  for (const f of ["publish-social", "watch-lookups", "morning", "tell-social"]) walk(new URL(`./${f}.mjs`, import.meta.url)); assert.ok([...seen].some((u) => u.endsWith("/species.js"))); }
 // Never answered: it may be up, so it isn't sent again.
 r = await go("comp", ["a"], { "P/feed": "drop" });
 assert.deepEqual(r.results.facebook, { unsure: true }); assert.match(r.wrong[0], /may have gone up/);
@@ -67,7 +78,7 @@ r = await go("comp", ["a"], { "status_code": { status_code: "ERROR", status: "ba
 // Buffer, faked: TikTok and YouTube Shorts.
 {
   const chan = (service, o = {}) => ({ id: `ch-${service}`, name: "lastcomp", service, isDisconnected: false, isLocked: false, isQueuePaused: false, ...o }), both = [chan("tiktok"), chan("youtube"), chan("instagram")];
-  const words = "Top 5 in Evolving Skies, by eBay UK sold median, last 30 days. Which one surprises you? Every sale behind them: lastcomp.co.uk/links";
+  const words = CAPTIONS.top({ set: "Evolving Skies" });
   const run = async ({ channels = both, create = (n) => ({ post: { id: `b${n}` } }), status = () => ({ status: "sent", externalLink: "https://v.test/1" }), upload = { id: "A", status: "ready" }, results = {}, last, files = ["https://x.test/v.mp4", "https://x.test/clean.mp4"] } = {}) => {
     const slept = [], T = Date.parse("2026-12-29T16:00:00Z"), calls = [], kept = []; let n = 0;
     const f = async (url, init) => {
@@ -87,8 +98,8 @@ r = await go("comp", ["a"], { "status_code": { status_code: "ERROR", status: "ba
   assert.deepEqual(v.wrong, []); assert.deepEqual(Object.keys(v.results), ["tiktok", "youtube"]); assert.deepEqual(v.made.map((m) => m.channelId), ["ch-tiktok", "ch-youtube"], "never the Instagram in Buffer, which has had it");
   assert.ok(v.made.every((m) => m.schedulingType === "automatic" && m.mode === "shareNow" && m.assets[0].video.id === "A")); assert.deepEqual(v.calls.filter((c) => c.q === "upload").map((c) => c.b.url), ["https://x.test/clean.mp4", "https://x.test/v.mp4"], "TikTok gets the copy without our name on it");
   assert.ok(v.calls.every((c) => c.auth === "Bearer BKEY" && !c.url.includes("BKEY")));
-  assert.equal(v.made[1].metadata.youtube.title, "Top 5 in Evolving Skies, by eBay UK sold median, last 30 days"); assert.equal(v.made[1].metadata.youtube.privacy, "public"); assert.match(v.made[1].text, /Not affiliated/);
-  assert.equal(v.made[0].text, "Top 5 in Evolving Skies, by eBay UK sold median, last 30 days. Which one surprises you?", "the approved words, less the address");
+  assert.equal(v.made[1].metadata.youtube.title, "Top 5 most expensive Pokémon cards in Evolving Skies (UK prices)", "what somebody would type"); assert.equal(v.made[1].metadata.youtube.privacy, "public"); assert.match(v.made[1].text, /Not affiliated/);
+  assert.equal(v.made[0].text, "Top 5 most expensive Pokémon cards in Evolving Skies (UK prices). By eBay UK sold median, last 30 days. Which one surprises you?\n\n#PokemonTCG #PokemonCards #PokemonCardsUK #EvolvingSkies", "the approved words, less the address");
   v = await run({ files: ["https://x.test/v.mp4"] }); assert.match(v.wrong[0], /TikTok: there is no copy/); assert.deepEqual(Object.keys(v.results), ["youtube"]);
   assert.ok(titleOf(`${"long ".repeat(40)}.`).length <= 100 && !/[<>]/.test(titleOf("a <b> c."))); assert.ok(wordsFor.tiktok(words).metadata.tiktok.isBrandOrganic);
   v = await run({ upload: { id: "A", status: "processing" } }); assert.deepEqual(v.wrong, []);

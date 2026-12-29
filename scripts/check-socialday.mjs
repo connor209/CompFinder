@@ -3,6 +3,10 @@
  *
  *   node scripts/check-socialday.mjs      (or: npm run check)
  */
+import { EXPLAINERS } from "../tools/social/explainers.mjs";
+import { daySet } from "../tools/social/templates.mjs";
+import { altsFor } from "../tools/social/meta.mjs";
+import { ALTS, CAPTIONS, pokemonTags, setTag, tagLine } from "../tools/social/words.mjs";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { CONFIG } from "../tools/social/config.mjs";
@@ -136,6 +140,34 @@ assert.deepEqual(Object.keys(pickDay({ day: DAY, items: [], looks: [], sales: []
   const c = g(lot); for (const [i, o] of c.options.entries()) assert.ok(i === c.right || o < c.loPence || o > c.hiPence, "a wrong answer is a price nobody paid");
   const said = only(lot).captions.guess; for (const o of c.options) assert.ok(said.includes((o / 100).toFixed(2))); assert.ok(!/median|undefined|—/.test(said));
   assert.deepEqual(only(lot).quiz?.id === c.id, false);
+}
+
+/* -- the words: searchable, and tagged --------------------------------------------- */
+{
+  const c = (name, set, number = "1/100", o = {}) => ({ name, set, number, lastPence: 1000, medianPence: 1100, nowPence: 1200, sales: 9, pct: 0.216, options: [500, 1100, 2200], ...o }), tags = (s) => s.match(/#\w+/g) || [];
+  const drag = c("Mega Dragonite ex", "Ascended Heroes"), top = { set: "Delta Reign", cards: ["Mega Rayquaza ex", "Raikou ex", "Mew", "N", "Pikachu"].map((n, i) => c(n, "Delta Reign", `${i + 1}`)) };
+  const moves = { up: [c("Mew VMAX", "Fusion Strike"), c("Gengar", "Fossil"), c("N", "Jungle")], down: [c("N", "Noble Victories", "101/101", { pct: -0.168 }), c("Pikachu", "Jungle", "1", { pct: -0.1 }), c("Salamence ex", "Dragon", "2", { pct: -0.1 })] };
+  const all = { comp: CAPTIONS.comp(drag), guess: CAPTIONS.guess(drag), top: CAPTIONS.top(top), movers: CAPTIONS.movers(moves) };
+  for (const [k, s] of Object.entries(all)) {
+    const first = s.split(/[.?!](?:\s|$)/)[0]; assert.match(first, /Pokémon card/, k); assert.match(first, /UK/, k);
+    assert.ok(tags(s).length <= 5 && new Set(tags(s)).size === tags(s).length, k); assert.match(s, /\n\n#PokemonTCG #PokemonCards #PokemonCardsUK( #\w+)*$/, "the hashtags are last, on their own line"); assert.ok(!/undefined|NaN|—|#fyp|#viral/i.test(s), s);
+  }
+  assert.deepEqual(tags(all.guess).slice(3), ["#Dragonite", "#AscendedHeroes"]);
+  assert.match(all.movers, /Mew VMAX \(Fusion Strike 1\/100\) is up 22% and N \(Noble Victories 101\/101\) is down 17%/, "rounded as the picture rounds it");
+  assert.deepEqual(tags(all.movers).slice(3), ["#Mew", "#NobleVictories"], "a trainer has no Pokémon, so its set stands in");
+  assert.ok(!/Rayquaza/i.test(all.top + ALTS.top(top)[0]), "number 1 is kept for the last picture");
+  // A digits-only hashtag isn't one, and "Jungle" is about jungles.
+  assert.deepEqual(["151", "Jungle", "Scarlet & Violet", "Pokémon GO", "Champion's Path", ""].map(setTag), ["Pokemon151", "PokemonJungle", "ScarletViolet", "PokemonGO", "ChampionsPath", null]);
+  assert.deepEqual(["Nidoran [F]", "Mr. Mime", "Flabébé", "Gengar & Mimikyu GX", "Iris's Fighting Spirit"].map((name) => pokemonTags({ name }).join()), ["Nidoran", "MrMime", "Flabebe", "Gengar,Mimikyu", ""]);
+  assert.equal(tagLine("a", "b", "c", "pokemontcg"), "#PokemonTCG #PokemonCards #PokemonCardsUK #a #b");
+  for (const e of EXPLAINERS) { assert.match(e.caption.split("\n")[0], /Pokémon/, e.id); assert.equal(tags(e.caption).length, 3); }
+  // One description a picture, in the order they are swiped.
+  const drawn = daySet({ top, comp: null, moves: null, guess: null, quiz: null, answer: null }).map(([n]) => n).filter((n) => n.startsWith("2-")).sort(), a = ALTS.top(top);
+  assert.equal(a.length, drawn.length); drawn.slice(1).forEach((n, i) => assert.ok(a[i + 1].startsWith(`Number ${n.at(-1)}: `), n));
+  for (const x of [...a, ...ALTS.comp(drag), ...ALTS.movers(moves), ...EXPLAINERS.flatMap(ALTS.explainer)]) assert.ok(x.length <= 1000 && !/undefined|NaN|—|[[\]]/.test(x), x);
+  const row = { slot: "top", caption: all.top, files: a }, day = { alts: { top: a }, captions: { top: all.top } };
+  assert.equal(altsFor(row, day), a);
+  for (const [r, d] of [[row, {}], [{ ...row, files: ["x"] }, day], [{ ...row, caption: "another day" }, day], [{ ...row, slot: "video" }, day]]) assert.equal(altsFor(r, d), null, "never a description of another card");
 }
 
 /* -- the jobs ------------------------------------------------------------------- */

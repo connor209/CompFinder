@@ -27,6 +27,23 @@ The logos are the design system's own SVGs: don't redraw them.
 countdown and the 13 second Guess the price, and reads each back before letting
 it go out. It adds no words of its own.
 
+## Words, hashtags and picture descriptions
+
+`words.mjs` writes them all. `check-socialday.mjs` pins the rules.
+
+- **The first line says Pokémon cards and the UK**, because search reads it and it is
+  the YouTube title. One sentence, under 100 characters for the Top 5.
+- **Five hashtags at most**, on the last line: `STEADY`, then the Pokémon and the set.
+  Instagram stops at five (read 29 Dec 2026). They help search, not reach.
+  A set that is one word or a number gets "Pokemon" in front (#Pokemon151).
+- **The Top 5 names no Pokémon in its tags or its cover's description**: number 1 is
+  kept for the last picture.
+- **Higher or Lower and its answer have none.** They go out as Stories, which carry
+  no words.
+- **Feed pictures say what they show** (Instagram's `alt_text`; it takes none on
+  Reels or Stories). They ride in `social_days`, and `altsFor()` drops them unless
+  they are that post's own. Telegram doesn't show them; they are in `day.json`.
+
 ## Explainers
 
 `explainers.mjs` holds seven posts with no price in them. One a day comes to

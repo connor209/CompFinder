@@ -15,10 +15,11 @@ import { appendFileSync, existsSync, mkdirSync, readdirSync, rmSync, writeFileSy
 import { basename, join } from "node:path";
 import { allowedPicture } from "../apps/public/lib/studio/pictures.js";
 import { CONFIG } from "../tools/social/config.mjs";
-import { CAPTIONS, addDays, chase, facts, londonDay, pickDay, redraw, rotation, topFive } from "../tools/social/pick.mjs";
+import { addDays, chase, facts, londonDay, pickDay, redraw, rotation, topFive } from "../tools/social/pick.mjs";
 import { CLEAN_VIDEO, GUESS_VIDEO, makeVideo } from "../tools/social/video.mjs";
 import { daySet } from "../tools/social/templates.mjs";
 import { explainerSet, nextExplainer } from "../tools/social/explainers.mjs";
+import { ALTS, CAPTIONS } from "../tools/social/words.mjs";
 import { setSize } from "./lib/image-sources.mjs";
 import { chunks, makeRest, pool } from "./lib/rest.mjs";
 
@@ -115,12 +116,14 @@ const each = async (d, f) => {
 };
 if (!picked.top && !only) picked.held.video = "there is no Top 5 today to make it from";
 picked = await each(picked, withTotal);
-if (!only) for (const k of ["comp", "guess"]) if (picked[k]) picked.captions[k] = CAPTIONS[k](picked[k]);
+if (!only) for (const [k, v] of [["comp", picked.comp], ["guess", picked.guess], ["movers", picked.moves]]) if (v) picked.captions[k] = CAPTIONS[k](v);
+// Saved with the day, for the job that posts. One drawn again is the same card and figures, so its old ones still fit.
+if (!only) picked.alts = Object.fromEntries([["comp", picked.comp], ["top", picked.top], ["movers", picked.moves]].filter(([, v]) => v).map(([k, v]) => [k, ALTS[k](v)]));
 
 if (!only) {
   const e = nextExplainer({ day, history, rows: await call(`social_posts?select=day,status,results&slot=eq.explainer&day=lt.${day}`).catch((err) => { if (!err.missing) throw err; return []; }) });
   // By id, so the day it went out on says which one it was.
-  if (e) { picked.explainer = e.id; picked.captions.explainer = e.caption; }
+  if (e) { picked.explainer = e.id; picked.captions.explainer = e.caption; picked.alts.explainer = ALTS.explainer(e); }
 }
 
 const pic = await each(picked, async (c) => ({ ...c, image: pictures.get(c.image) }));

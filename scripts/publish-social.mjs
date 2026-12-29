@@ -10,7 +10,7 @@
 import { autoStops, chatMark, daysBack, isOn, wrongWith } from "../apps/public/lib/social/auto.js";
 import { HOOK_URL, NAMES, buttons, clock, hookSecret } from "../apps/public/lib/social/queue.js";
 import { BUFFER_SLOT, makeBuffer } from "../tools/social/buffer.mjs";
-import { LABEL, makeMeta, sendPost } from "../tools/social/meta.mjs";
+import { LABEL, altsFor, makeMeta, sendPost } from "../tools/social/meta.mjs";
 import { londonDay, londonTime } from "../tools/social/pick.mjs";
 import { makeTelegram } from "../tools/social/telegram.mjs";
 import { makeRest } from "./lib/rest.mjs";
@@ -114,7 +114,9 @@ if (waiting.length && tg?.ready && Date.now() >= londonTime(day, "07:00")) {
 
 const soon = rows.filter((r) => ["approved", "pending"].includes(r.status) && Date.parse(r.due_at) <= Date.now() + WAIT);
 if (!meta) { if (rows.some((r) => r.status === "approved")) console.log("::notice::Posts are approved, but META_PAGE_TOKEN isn't saved yet."); process.exit(0); }
-let who, bad = 0;
+let who, saved, bad = 0;
+// Never a reason not to post: without them the pictures go out as they always did.
+const alts = async (row) => { saved ??= await call(`social_days?select=payload&day=eq.${day}`).then(([d]) => d?.payload || {}).catch(() => ({})); return altsFor(row, saved); };
 for (const r of soon) {
   // GitHub starts jobs late, so one that is early waits and the post lands on time.
   const wait = Date.parse(r.due_at) - Date.now();
@@ -126,7 +128,7 @@ for (const r of soon) {
   if (!mine) continue;
   try {
     who ||= await meta.who();
-    const { results, wrong } = await sendPost({ ...meta.to, ...(buffer && mine.slot === BUFFER_SLOT && buffer.to) }, who, mine, (results) => patch(at(mine), { results }));
+    const { results, wrong } = await sendPost({ ...meta.to, ...(buffer && mine.slot === BUFFER_SLOT && buffer.to) }, who, { ...mine, alts: await alts(mine) }, (results) => patch(at(mine), { results }));
     if (wrong.length) { bad++; await failed({ ...mine, results }, wrong.join("\n")); }
     else { await patch(at(mine), { status: "posted", posted_at: new Date().toISOString(), why: null }); await say(`${alone ? "Auto mode posted" : "Posted"}: ${NAMES[mine.slot]}, on ${list(Object.keys(results))}.${alone ? " You hadn't approved or rejected it." : ""}`); }
   } catch (err) { bad++; await failed(mine, err.message); }

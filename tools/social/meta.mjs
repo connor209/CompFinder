@@ -49,16 +49,18 @@ export function makeMeta(given, { fetch: get = fetch, sleep = (ms) => new Promis
   }
 
   const to = {
-    async instagram({ ig }, slot, files, caption, sending) {
+    async instagram({ ig }, slot, files, caption, sending, alts) {
       if (!ig) throw no("no Instagram account is linked to the Page");
       const make = async (body) => ready((await post(`${ig}/media`, body)).id);
+      // What the picture shows, for people who can't see it. If Instagram won't have it, the picture still goes.
+      const picture = (n, body) => (alts?.[n] ? make({ ...body, alt_text: alts[n] }).catch((err) => { if (err.said) return make(body); throw err; }) : make(body));
       let id;
       if (KIND[slot] === "reel") id = await make({ media_type: "REELS", video_url: files[0], caption, share_to_feed: true });
       else if (KIND[slot] === "story") id = await make({ media_type: "STORIES", image_url: files[0] });
-      else if (files.length === 1) id = await make({ image_url: files[0], caption });
+      else if (files.length === 1) id = await picture(0, { image_url: files[0], caption });
       else {
         const children = [];
-        for (const f of files) children.push(await make({ image_url: f, is_carousel_item: true }));
+        for (const [n, f] of files.entries()) children.push(await picture(n, { image_url: f, is_carousel_item: true }));
         id = await make({ media_type: "CAROUSEL", children: children.join(","), caption });
       }
       await sending();
@@ -85,6 +87,16 @@ export function makeMeta(given, { fetch: get = fetch, sleep = (ms) => new Promis
 }
 
 /**
+ * The descriptions for a post about to go out, or none. Only if the day's saved
+ * words are still this post's and there is one for every picture: a description
+ * of another card is worse than none.
+ */
+export function altsFor(row, payload) {
+  const a = payload?.alts?.[row.slot];
+  return Array.isArray(a) && a.length === row.files.length && a.every((x) => typeof x === "string" && x) && payload.captions?.[row.slot] === row.caption ? a : null;
+}
+
+/**
  * One post to every platform in `to` that hasn't had it. `keep(results)` saves progress
  * and is awaited, so a run that dies leaves a true record. Returns { results, wrong }.
  */
@@ -94,7 +106,7 @@ export async function sendPost(to, who, row, keep) {
     if (results[name]) continue;
     let sent = false;
     try {
-      const id = await send(who, row.slot, row.files, row.caption, async () => { results[name] = { unsure: true }; await keep(results); sent = true; });
+      const id = await send(who, row.slot, row.files, row.caption, async () => { results[name] = { unsure: true }; await keep(results); sent = true; }, row.alts);
       results[name] = { id: String(id), at: new Date().toISOString() };
     } catch (err) {
       const label = LABEL[name];

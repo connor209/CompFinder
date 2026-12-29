@@ -6,6 +6,7 @@
  * a reason against it is never quietly dropped from a Top 5 it might belong in.
  */
 import { CONFIG } from "./config.mjs";
+import { CAPTIONS } from "./words.mjs";
 
 const DAY = 86400000;
 export const addDays = (day, n) => new Date(Date.parse(`${day}T00:00:00Z`) + n * DAY).toISOString().slice(0, 10);
@@ -127,17 +128,6 @@ export function choices(pence, seed, C = CONFIG) {
   const right = seed % 3, step = C.guessSteps[Math.floor(seed / 3) % C.guessSteps.length];
   return { right, options: [0, 1, 2].map((i) => (i === right ? pence : Math.floor((pence * step ** (i - right)) / 100) * 100 + (pence % 100))) };
 }
-
-const gbp = (p) => `£${(p / 100).toLocaleString("en-GB", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
-const SITE = "lastcomp.co.uk";
-export const CAPTIONS = {
-  comp: (c) => `Comp of the Day. ${c.name} (${c.set} ${c.number}). Last comp ${gbp(c.lastPence)}. ${c.sales} eBay UK sales in 30 days, junk left out. Full comps at ${SITE}`,
-  top: (t) => `Top 5 in ${t.set}, by eBay UK sold median, last 30 days. Which one surprises you? Every sale behind them: ${SITE}/links`,
-  movers: () => "Movers. Biggest ▲ and ▼ this week on eBay UK sold. Every sale behind them: lastcomp.co.uk/links",
-  quiz: (c) => `Higher or lower? ${c.name} last sold for above or below ${gbp(c.linePence)}? Answer tomorrow.`,
-  guess: (c) => `Guess the price. ${c.name} (${c.set} ${c.number}): ${gbp(c.options[0])}, ${gbp(c.options[1])} or ${gbp(c.options[2])}? The answer is at the end. Every sale behind it: ${SITE}/links`,
-  answer: (c) => `Yesterday's answer: ${c.lastPence > c.linePence ? "higher" : "lower"}. ${c.name} last sold for ${gbp(c.lastPence)}, against ${gbp(c.linePence)}. eBay UK sold.`
-};
 
 /**
  * The day. `items`, `looks` and `sales` are post_items, sold_cards and
