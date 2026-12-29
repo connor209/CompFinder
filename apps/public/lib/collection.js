@@ -86,18 +86,30 @@ export function summarise(holdings, live) {
   return t;
 }
 
-/** What the cards held now were worth each week, on guide prices only. Those are for the ordinary copy, so no other version is in it. */
-export function worthOverTime(holdings, weekly) {
-  const rows = holdings.filter((h) => h.condition !== "Graded" && (h.printing || "plain") === "plain" && weekly.series[h.id]?.some((v) => v));
-  if (!rows.length) return { points: [], cards: 0 };
-  // A gap is carried from the price before it (or after, at the start), so a
-  // quiet week for one card doesn't look like the collection losing it.
-  const filled = rows.map((h) => {
-    const s = weekly.series[h.id];
-    let last = s.find((v) => v);
-    return s.map((v) => (last = v || last) * h.qty);
-  });
-  return { cards: rows.length, points: weekly.dates.map((date, i) => ({ date, value: filled.reduce((a, f) => a + f[i], 0) })) };
+/**
+ * What the cards held now were worth each week.
+ *
+ * Every card that is in the total is in the line, at the same price at the end,
+ * so the two always agree. How it got there is that card and version's own eBay UK
+ * sales, else the guide's (ordinary copies only). A rough guide or your own figure
+ * has no history, so it is held level rather than left out.
+ */
+export function worthOverTime(holdings, weekly, live) {
+  const t = { points: [], cards: 0, sales: 0, guide: 0, level: 0 }, lines = [];
+  for (const h of holdings) {
+    const v = unitValue(h, live.get(h.id));
+    if (v.pence == null) continue;
+    const printing = h.printing || "plain", sold = v.from === "sold" ? weekly.sold?.[h.id]?.[printing] : null;
+    const past = sold || (printing === "plain" && ["sold", "guide"].includes(v.from) ? weekly.series[h.id] : null), end = past && [...past].reverse().find((x) => x);
+    t.cards += h.qty;
+    t[!end ? "level" : sold ? "sales" : "guide"] += h.qty;
+    // A quiet week keeps the price before it (or after, at the start), so it
+    // doesn't look like the collection losing a card.
+    let at = past?.find((x) => x);
+    lines.push(weekly.dates.map((_, i) => { at = past?.[i] || at; return (end && i < weekly.dates.length - 1 ? v.pence * at / end : v.pence) * h.qty; }));
+  }
+  if (t.sales + t.guide) t.points = weekly.dates.map((date, i) => ({ date, value: Math.round(lines.reduce((a, l) => a + l[i], 0)) }));
+  return t;
 }
 
 /* ---- files ------------------------------------------------------------- */

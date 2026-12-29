@@ -5,7 +5,8 @@
  * a day, so "no snapshot yet" is an ordinary answer and never an error page.
  * None of this can reach SoldComps.
  */
-import { loadVersionsFor } from "../printings-store.js";
+import { weeksToDraw } from "../sold-weekly.js";
+import { loadSoldWeekly, loadVersionsFor } from "../printings-store.js";
 import { createPublicClient, createServiceClient } from "../supabase.js";
 import { cardFromRow, queryForCard } from "../card-query.js";
 import { selectCatalog } from "../catalog-select.js";
@@ -143,20 +144,24 @@ export async function loadHoldingsData(ids) {
   });
 }
 
-/** Weekly guide prices for a list of cards: { dates, series: { id: [pence|null] } }. */
-export async function loadWeekly(ids, weeks = 16) {
+/**
+ * Weekly prices for a list of cards: { dates, series: { id: [pence|null] } } is the
+ * guide, and `sold` is { id: { plain, reverse, ... } } off eBay UK sales.
+ */
+export async function loadWeekly(ids, weeks = weeksToDraw()) {
   const db = createPublicClient();
   const { data: newest } = await db.from("cm_price_latest").select("as_of").in("cardmarket_id", ids).order("as_of", { ascending: false }).limit(1).maybeSingle();
-  if (!newest) return { dates: [], series: {} };
   const rate = await loadRate(db);
-  const dates = Array.from({ length: weeks }, (_, i) => new Date(Date.parse(newest.as_of) - (weeks - 1 - i) * 7 * DAY).toISOString().slice(0, 10));
+  const dates = Array.from({ length: weeks }, (_, i) => new Date(Date.parse(newest?.as_of || new Date().toISOString().slice(0, 10)) - (weeks - 1 - i) * 7 * DAY).toISOString().slice(0, 10));
   const series = Object.fromEntries(ids.map((id) => [id, dates.map(() => null)]));
   for (let i = 0; i < ids.length; i += 50) {
     const { data, error } = await db.from("cm_price_history").select("cardmarket_id,as_of,avg7").in("cardmarket_id", ids.slice(i, i + 50)).in("as_of", dates);
     if (error) throw new Error(error.message);
     for (const r of data || []) series[r.cardmarket_id][dates.indexOf(r.as_of)] = toPence(r.avg7, rate);
   }
-  return { dates, series };
+  let sold = {};
+  try { sold = await loadSoldWeekly(ids, dates); } catch (err) { console.error("weekly sales:", err?.message); }
+  return { dates, series, sold };
 }
 
 /** "1,2,3" → up to `max` whole ids. */

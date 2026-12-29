@@ -39,7 +39,7 @@ export default function Collection() {
     const all = idKey.split(",");
     const parts = Array.from({ length: Math.ceil(all.length / 60) }, (_, i) => all.slice(i * 60, i * 60 + 60));
     Promise.all(parts.map((p) => fetch(`/api/worth?ids=${p.join(",")}`).then((r) => r.json())))
-      .then((rs) => { if (alive && rs.every((r) => r.ok)) setWeekly({ dates: rs[0].weekly.dates, series: Object.assign({}, ...rs.map((r) => r.weekly.series)) }); })
+      .then((rs) => { if (alive && rs.every((r) => r.ok)) setWeekly({ dates: rs[0].weekly.dates, series: Object.assign({}, ...rs.map((r) => r.weekly.series)), sold: Object.assign({}, ...rs.map((r) => r.weekly.sold)) }); })
       .catch(() => {});
     return () => { alive = false; };
   }, [idKey]);
@@ -57,7 +57,7 @@ export default function Collection() {
   }, [list, live, state]);
 
   const t = summarise(holdings, live);
-  const worth = weekly ? worthOverTime(holdings, weekly) : { points: [], cards: 0 };
+  const worth = weekly && state === "ready" ? worthOverTime(holdings, weekly, live) : { points: [], cards: 0 };
   const value = (h) => (unitValue(h, live.get(h.id)).pence ?? -1) * h.qty;
   const rows = [...holdings].sort((a, b) => sort === "value" ? value(b) - value(a) : sort === "move" ? (live.get(b.id)?.month ?? -9) - (live.get(a.id)?.month ?? -9) : 0);
   // A real sale is per card: each one loses the fixed fee and its postage.
@@ -67,7 +67,7 @@ export default function Collection() {
   }, 0);
 
   // Only when the line and the cost cover the same cards, or it compares two different piles.
-  const paidLine = t.costed && holdings.every((h) => h.costPence != null) && worth.cards === holdings.length ? { value: t.costPence, label: "You paid" } : undefined;
+  const paidLine = t.costed && holdings.every((h) => h.costPence != null) && worth.cards === t.cards ? { value: t.costPence, label: "You paid" } : undefined;
 
   function download() {
     const url = URL.createObjectURL(new Blob(["\uFEFF" + toCsv(holdings, live)], { type: "text/csv" }));
@@ -127,7 +127,7 @@ export default function Collection() {
             <div>
               <LineChart height={270} label="Value of the cards you hold now, week by week" series={[{ label: "Value", color: "#14161A", points: worth.points }]}
                 base={paidLine} />
-              <p className="micro">Today&rsquo;s cards at each week&rsquo;s European guide price{worth.cards < holdings.length && `, ${worth.cards} of ${holdings.length} rows`}. It can differ from the total, which uses UK sold prices where we have them.</p>
+              <p className="micro">The cards you have now, each at today&rsquo;s price and moved back the way its own sales went. {[worth.sales && `${worth.sales} ${worth.sales === 1 ? "follows" : "follow"} eBay UK sales of that version`, worth.guide && `${worth.guide} ${worth.guide === 1 ? "follows" : "follow"} the European guide price`, worth.level && `${worth.level} ${worth.level === 1 ? "has" : "have"} no history, so we hold ${worth.level === 1 ? "it" : "them"} level`].filter(Boolean).join("; ")}. A week with no sales keeps the price beside it.</p>
             </div>
           )}
         </div>

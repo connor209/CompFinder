@@ -4,6 +4,7 @@
  */
 import { cardFromRow, queryForCard } from "./card-query.js";
 import { versionsOf } from "./printings.js";
+import { weeklyFrom } from "./sold-weekly.js";
 import { createServiceClient } from "./supabase.js";
 
 const COLUMNS = "cardmarket_id,name,collector_number,rarity,expansion,expansion_code,game,image_small";
@@ -24,6 +25,23 @@ const pricesFor = async (db, ids) => {
   const parts = await Promise.all(Array.from({ length: Math.ceil(ids.length / 150) }, (_, i) => db.from("swept_prices").select("card_id,printing,pence,used,looked_at").in("card_id", ids.slice(i * 150, i * 150 + 150))));
   return parts.flatMap(rows);
 };
+/** Every row of a read, a thousand at a time. `ask` must put them in one fixed order. */
+async function all(ask) {
+  const out = [];
+  for (let from = 0; ; from += 1000) {
+    const got = rows(await ask().range(from, from + 999));
+    out.push(...got);
+    if (got.length < 1000) return out;
+  }
+}
+/** Each card with the product the sweep files its prices under. A stamped or jumbo copy under another name has none. */
+async function sweptAs(db, cards) {
+  if (!cards.length) return [];
+  const found = Map.groupBy(await all(() => db.from("card_catalog").select(COLUMNS).eq("game", "pokemon").in("expansion", [...new Set(cards.map((c) => c.set))])
+    .in("collector_number", [...new Set(cards.map((c) => c.number))]).order("cardmarket_id")), (r) => r.expansion);
+  const firsts = new Map([...found].map(([set, list]) => [set, ordinary(list)]));
+  return cards.map((c) => [c, firsts.get(c.set)?.get(Number(c.number))]).filter(([c, r]) => r && cardFromRow(r).name === c.name);
+}
 const byPrinting = (list) => Object.fromEntries(list.map((r) => [r.printing, { pence: r.pence, used: r.used }]));
 
 /** Every card of a set with its versions, in number order, or null when the set hasn't been swept. Throws when it can't be read. */
@@ -54,15 +72,37 @@ export async function loadVersionsFor(cards) {
   const db = createServiceClient(), sets = [...new Set(mine.map((c) => c.set))];
   const gauges = Map.groupBy(rows(await db.from("swept_gauges").select("set_name,printing,low_pence,high_pence,lists").in("set_name", sets)), (g) => g.set_name);
   const swept = mine.filter((c) => gauges.has(c.set));
-  if (!swept.length) return out;
-  const found = Map.groupBy(rows(await db.from("card_catalog").select("cardmarket_id,name,collector_number,rarity,expansion").eq("game", "pokemon")
-    .in("expansion", [...gauges.keys()]).in("collector_number", [...new Set(swept.map((c) => c.number))]).order("cardmarket_id").limit(1000)), (r) => r.expansion);
-  const firsts = new Map([...found].map(([set, list]) => [set, ordinary(list)]));
-  const pairs = swept.map((c) => [c, firsts.get(c.set)?.get(Number(c.number))]).filter(([, r]) => r);
+  const pairs = await sweptAs(db, swept);
   const prices = Map.groupBy(await pricesFor(db, [...new Set(pairs.map(([, r]) => r.cardmarket_id))]), (r) => Number(r.card_id));
   for (const [c, r] of pairs) {
     out.set(c.id, versionsOf({ set: c.set, row: { number: c.number, rarity: r.rarity }, found: byPrinting(prices.get(Number(r.cardmarket_id)) || []), guide: c.guidePence ?? null,
       gauges: gauges.get(c.set).map((g) => ({ printing: g.printing, low: g.low_pence, high: g.high_pence, lists: g.lists })), known: c.soldPence ? { pence: c.soldPence, used: c.soldUsed } : null }));
+  }
+  return out;
+}
+
+/**
+ * Each card's eBay UK sales by week, by version: card id to { plain, reverse, ... }
+ * against `dates`. The ordinary copy is the tracker's sales and the sweep's together.
+ */
+export async function loadSoldWeekly(ids, dates) {
+  const db = createServiceClient(), since = new Date(Date.parse(dates[0]) - 45 * 86400000).toISOString().slice(0, 10), out = {};
+  const cards = rows(await db.from("card_catalog").select(COLUMNS).eq("game", "pokemon").in("cardmarket_id", ids)).map(cardFromRow);
+  const pairs = await sweptAs(db, cards.filter((c) => c.set && plainNumber(c.number)));
+  const filed = new Map(pairs.map(([c, r]) => [Number(c.id), Number(r.cardmarket_id)])), wanted = [...new Set(filed.values())];
+  const [own, swept] = await Promise.all([
+    all(() => db.from("sold_sales").select("card_id,item_id,sold_on,pence,uk").in("card_id", ids).gte("sold_on", since).order("card_id").order("item_id").order("sold_on")),
+    wanted.length ? all(() => db.from("swept_sales").select("card_id,printing,item_id,sold_on,pence").in("card_id", wanted).gte("sold_on", since).order("card_id").order("printing").order("item_id").order("sold_on")) : []
+  ]);
+  const sale = (r) => ({ id: r.item_id, on: r.sold_on, pence: r.pence });
+  const ownBy = Map.groupBy(own, (r) => Number(r.card_id)), sweptBy = Map.groupBy(swept, (r) => Number(r.card_id));
+  for (const id of ids) {
+    const mine = Map.groupBy(sweptBy.get(filed.get(id)) || [], (r) => r.printing), tracked = ownBy.get(id) || [];
+    const uk = [...tracked.filter((r) => r.uk), ...(mine.get("plain") || [])];
+    const by = { plain: weeklyFrom((uk.length >= 5 ? uk : [...tracked, ...(mine.get("plain") || [])]).map(sale), dates) };
+    for (const [printing, list] of mine) if (printing !== "plain") by[printing] = weeklyFrom(list.map(sale), dates);
+    const kept = Object.entries(by).filter(([, v]) => v);
+    if (kept.length) out[id] = Object.fromEntries(kept);
   }
   return out;
 }

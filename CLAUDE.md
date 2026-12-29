@@ -2020,6 +2020,10 @@ wide, and two thirds of what came back was from abroad, whose postage makes a 99
   their device. Another version is never valued at the ordinary copy's price: its own, or
   "rough guide" (the middle of the range), or nothing. `loadHoldingsData()` hands the versions
   over by card id; changing the version never counts as a move.
+- **The collection's value line is each card's own sales** (`worthOverTime()`, `lib/sold-weekly.js`):
+  the movement comes from dated UK sales of that version, else the guide, and is set to
+  today's price so it ends on the total. Never join sales onto today's price: that price sits 16%
+  above a card's latest sales on average, so every collection would jump in its last week.
 - **Shop-stamped, sealed and "5 of" sales are nobody's** (`anotherThing()`): Lechonk 155/198's
   Pokemon Center promo made its reverse holo £9.71. A sale or price a later sweep refuses is
   taken out. After changing a rule run it with `again`: the searches are held for a day.

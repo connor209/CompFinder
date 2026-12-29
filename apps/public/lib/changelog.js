@@ -28,6 +28,7 @@ export const CHANGELOG = [
     date: "2026-12-29",
     changes: [
       "Your collection can now say which version of a card you own. Pick reverse holo, Poke Ball or Master Ball on a Scarlet & Violet card and it's counted at what that version sells for on eBay UK, not the ordinary copy's price. More ordinary cards from those sets have a UK sold price there too.",
+      "The value line on your collection now follows each card's own eBay UK sales, version by version, and ends on the same figure as your total. It used European average prices before, so the two could disagree.",
       "New: prices for each version of a card, starting with the Scarlet & Violet sets. A set's page now lists every card in it, with the ordinary copy, the reverse holo and any Poke Ball or Master Ball pattern priced apart from eBay UK sales. Card pages show the same. The ordinary Umbreon from Prismatic Evolutions is about £2.28 and the Master Ball one about £65.",
       "Commons hardly ever sell one at a time, so where we have too few sales we show a guide instead, in grey: what \"pick your card\" listings usually charge for that kind of card. It's never mixed in with a real price.",
       "\"In your pocket\" was too high, because it counted postage twice: a £3 card said £2.12 when a business keeps about 89p. It now shows what you'd keep selling your own cards, with the business figure beside it.",

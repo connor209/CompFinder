@@ -16,6 +16,7 @@ import { judgeMove, wholeDays, indexSeries, fourWeeks, trimmedMean, pickDate, WH
 import { buildMarket, indexDates, isBoardCard, isSleeper, guideEur, plainCards } from "../apps/public/lib/market/build.js";
 import { laneForDate } from "../apps/public/lib/market/facts.js";
 import { WEEK, buildPost, postsFor, slotTime } from "../apps/public/lib/market/posts.js";
+import { weeklyFrom, weeksToDraw } from "../apps/public/lib/sold-weekly.js";
 import { cleanHoldings, cleanWatch, parseCsv, readCollectionCsv, readCondition, summarise, toCsv, unitValue, worthOverTime } from "../apps/public/lib/collection.js";
 import { cleanVisits, compareVisits, dayWords, localDay, rollVisits, snapshot } from "../apps/public/lib/since.js";
 import { middleLine, mostPaid, soldMove, splitOdd } from "../apps/public/lib/sold-stats.js";
@@ -154,7 +155,7 @@ eq("a slab is never given a raw price", unitValue(slab, live.get(2)), { pence: n
 const t = summarise([h, slab, noCost], live);
 eq("totals", [t.valuePence, t.gainPence, t.gainPct, t.unvalued], [3700, 1000, 0.5, 1]);
 eq("nothing costed is no percentage", summarise([noCost], live).gainPct, null);
-eq("a missing week isn't a loss", worthOverTime([h], { dates: ["a", "b", "c"], series: { 1: [null, 100, null] } }).points.map((p) => p.value), [200, 200, 200]);
+eq("a missing week isn't a loss", worthOverTime([h], { dates: ["a", "b", "c"], series: { 1: [null, 100, null] } }, live).points.map((p) => p.value), [3000, 3000, 3000]);
 const file = toCsv(cleanHoldings([{ id: 7, name: 'Mr. "Mime", the\nfirst', number: "4/99", set: "=cmd()", qty: 3, condition: "LP", costPence: 1234, ownPence: 99 }]), new Map());
 const [back] = readCollectionCsv(file).rows;
 eq("a saved file loads back", [back.id, back.name, back.number, back.set, back.qty, back.condition, back.costPence, back.ownPence], [7, 'Mr. "Mime", the\nfirst', "4/99", "=cmd()", 3, "LP", 1234, 99]);
@@ -169,7 +170,21 @@ eq("a saved file loads back", [back.id, back.name, back.number, back.set, back.q
   eq("a graded Master Ball is still a slab", v(of("masterball", { condition: "Graded" })), { pence: null, from: "graded" });
   eq("a row from before versions is the ordinary copy", [of(undefined).printing, of("gold").printing], ["plain", "plain"]);
   eq("the totals add every kind", [summarise([of("plain"), of("reverse"), of("masterball")], c).valuePence, summarise([of("reverse")], c).rangePence], [6871, 123]);
-  eq("the weekly line leaves other versions out", worthOverTime([of("reverse")], { dates: ["a"], series: { 1: [60] } }).cards, 0);
+  {
+    const wk = { dates: ["a", "b", "c"], series: { 1: [30, 60, 60] }, sold: { 1: { plain: [100, null, 200], masterball: [5000, 6000, 5000] } } };
+    const line = (hs, w = wk) => { const r = worthOverTime(hs, w, c); return [r.points.map((p) => p.value), r.sales, r.guide, r.level]; };
+    eq("the line follows that version's own sales", [line([of("plain")]), line([of("masterball")])], [[[114, 114, 228], 1, 0, 0], [[6520, 7824, 6520], 1, 0, 0]]);
+    eq("without sales, the guide's movement at today's price", line([of("plain")], { ...wk, sold: {} }), [[114, 228, 228], 0, 1, 0]);
+    eq("another version never follows the ordinary guide", line([of("masterball"), of("plain")], { ...wk, sold: {} }), [[6634, 6748, 6748], 0, 1, 1]);
+    const mix = [of("plain", { qty: 3 }), of("reverse"), of("masterball"), of("plain", { ownPence: 999 }), of("pokeball")];
+    eq("the line ends on the total", line(mix)[0].at(-1), summarise(mix, c).valuePence);
+    eq("nothing with a history is no line", line([of("reverse")])[0], []);
+    const S = (...xs) => xs.map(([on, pence], i) => ({ id: i, on, pence })), days = ["2026-12-01", "2026-12-08", "2026-12-15", "2026-12-22"];
+    eq("a week is the middle of recent sales, and nothing under three", weeklyFrom(S(["2026-11-20", 100], ["2026-12-02", 120], ["2026-12-03", 110], ["2026-12-14", 200], ["2026-12-20", 200]), days), [null, 110, 120, 160]);
+    eq("two sales are no line, nor is one sale seen three times", [weeklyFrom(S(["2026-11-20", 100], ["2026-11-21", 100]), days), weeklyFrom([1, 1, 1].map((id) => ({ id, on: "2026-11-20", pence: 100 })), days)], [null, null]);
+    eq("a week miles off the newest is dropped", weeklyFrom(S(["2026-11-01", 900], ["2026-11-02", 900], ["2026-11-03", 900], ["2026-12-04", 100], ["2026-12-05", 100], ["2026-12-06", 100]), days), [null, 100, 100, 100]);
+    eq("13 weeks to start, longer each week, never past the guide's", ["2026-12-29", "2027-01-06", "2027-06-01"].map((d) => weeksToDraw(Date.parse(d))), [13, 14, 17]);
+  }
   eq("the version is in the file and comes back", readCollectionCsv(toCsv([of("masterball")], c)).rows[0].printing, "masterball");
   eq("another app's words for it", ["Reverse Holofoil", "Normal", "Holofoil", "Poké Ball Pattern", "Master Ball Reverse Holo", ""].map((x) => readCollectionCsv(`Name,Printing\nA,${x}`).rows[0].printing), ["reverse", "plain", "plain", "pokeball", "masterball", "plain"]);
   const then = { date: "2026-12-22", rows: snapshot([of("plain")], c) };
@@ -270,7 +285,7 @@ eq("a move is the middle of each side", soldMove(sold([110, 1], [110, 2], [110, 
 /* -- 6. what these pages must never do ------------------------------------ */
 const walk = (d) => readdirSync(join(ROOT, d)).flatMap((n) => { const p = join(d, n); return statSync(join(ROOT, p)).isDirectory() ? walk(p) : p.endsWith(".js") ? [p] : []; });
 const PUBLIC = "apps/public/";
-const files = [...["app/market", "app/artist", "app/post", "app/wishlist", "app/collection", "app/posts.xml", "app/api/cards", "app/api/history", "app/api/worth", "lib/market"].flatMap((d) => walk(PUBLIC + d)), PUBLIC + "app/page.js", PUBLIC + "app/CardChart.js", PUBLIC + "app/Pct.js", PUBLIC + "app/KeepButtons.js", PUBLIC + "app/AddCard.js", PUBLIC + "lib/use-live.js", PUBLIC + "lib/collection.js", PUBLIC + "lib/since.js"];
+const files = [...["app/market", "app/artist", "app/post", "app/wishlist", "app/collection", "app/posts.xml", "app/api/cards", "app/api/history", "app/api/worth", "lib/market"].flatMap((d) => walk(PUBLIC + d)), PUBLIC + "app/page.js", PUBLIC + "app/CardChart.js", PUBLIC + "app/Pct.js", PUBLIC + "app/KeepButtons.js", PUBLIC + "app/AddCard.js", PUBLIC + "lib/use-live.js", PUBLIC + "lib/collection.js", PUBLIC + "lib/sold-weekly.js", PUBLIC + "lib/since.js"];
 for (const f of files) {
   const src = read(f);
   ok(`${f} can't spend a SoldComps request`, !/api\/price|fetchSoldComps|soldcomps\.js|SOLDCOMPS_API/.test(src));
