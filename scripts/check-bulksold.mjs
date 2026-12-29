@@ -13,11 +13,12 @@ const row = (n, over = {}) => ({ cardmarket_id: 1000 + Number(n), collector_numb
 {
   const rows = Array.from({ length: 295 }, (_, i) => row(i + 1));
   const s = searchesFor("Ascended Heroes", rows);
-  eq("twenty-five searches cover 295 cards", s.length, 25);
-  eq("each card is in exactly one", s.flatMap((x) => x.cards.map((c) => c.cardmarket_id)), rows.map((r) => r.cardmarket_id));
+  eq("twenty-six searches cover 295 cards", s.length, 26);
+  eq("the card numbered as the total is searched by name, or it takes the whole search", [s.at(-1).cards.length, s.at(-1).query], [1, "ascended heroes card 217 217 -choose -pick -select -singles -sealed"]);
+  eq("each card is in exactly one", s.flatMap((x) => x.cards.map((c) => c.cardmarket_id)).sort((a, b) => a - b), rows.map((r) => r.cardmarket_id));
   eq("none is longer than the site takes", s.every((x) => x.query.length <= LONGEST), true);
-  eq("it reads as any of these numbers, with no pick-your-card lists", searchesFor("Ascended Heroes", rows.slice(0, 2))[0].query, "ascended heroes (001,002) -choose -pick");
-  eq("past the set's total, slabs are kept out so they don't fill the page", / -psa -cgc$/.test(s.at(-1).query), true);
+  eq("it reads as any of these numbers, with no pick-your-card lists", searchesFor("Ascended Heroes", rows.slice(0, 2))[0].query, "ascended heroes (001,002) -choose -pick -select -singles -sealed");
+  eq("past the set's total, slabs are kept out so they don't fill the page", / -psa -cgc$/.test(s.at(-2).query), true);
   eq("a long set name gets smaller groups, not a cut search", searchesFor("Play! Pokémon Prize Pack Series Three and a long name", rows).every((x) => x.query.length <= LONGEST), true);
   eq("one row a number, never a promo or a code card, in number order", cardsOf([row(3), row(1), row(1, { cardmarket_id: 5000 }), row(2, { rarity: "Promo" }), row(4, { rarity: "Online Code Card" }), row(5, { collector_number: "TG05" })]).map((r) => r.cardmarket_id), [1001, 1003]);
 }

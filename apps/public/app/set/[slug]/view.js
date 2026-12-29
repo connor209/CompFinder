@@ -11,7 +11,9 @@ import { findUpcoming } from "@/lib/upcoming";
  * for or the ones we hold for the set, which claim no order. Costs no SoldComps requests either way.
  */
 const TEN_MINUTES = { revalidate: 600, tags: ["soldcomps-cache"] };
-const board = unstable_cache((slug) => loadSetBoard(slug), ["set-board"], TEN_MINUTES);
+// Kept across deploys, so a change to what loadSetBoard returns needs a new name here, or the
+// first visitor to each set is served the old shape. That was an error page on 2026-12-29.
+const board = unstable_cache((slug) => loadSetBoard(slug), ["set-board-2"], TEN_MINUTES);
 const published = unstable_cache((slug) => loadSetCards(slug), ["set-cards"], TEN_MINUTES);
 
 /** null is "no such set". A read that failed on a set only the ranking knows throws, so it is never a 404. */

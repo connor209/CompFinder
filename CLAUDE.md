@@ -1990,7 +1990,11 @@ wide, and two thirds of what came back was from abroad, whose postage makes a 99
 
 - **Actions → Test shared searches for a set** is a test: it saves no price. Whether
   this fills whole sets hangs on what it says.
-- **Expensive cards keep a search each**: shared ones ran 21% over the kept price.
+- **First run, 25 searches: 23 answered, all 5,367 sales from UK sellers.** Of 271 cards,
+  166 had 3 or more sales and 123 had 5. Almost every ex, ultra rare and special
+  illustration rare priced, 22 of 24 within 10% of the price we keep. Commons and
+  reverse holos mostly didn't: a dozen cards in four printings share one page.
+- **The card numbered as the set's total is searched alone** (217/217 matches every title).
 
 ## Is it worth grading? (Last Comp, 2026-12-27)
 

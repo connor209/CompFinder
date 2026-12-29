@@ -8,7 +8,8 @@ import { setTotal } from "../../apps/public/lib/set-totals.js";
 
 /** What one search holds, and the longest search /api/price takes. */
 export const PER_SEARCH = 12, LONGEST = 120;
-const NOT_THESE = " -choose -pick", NOR_SLABS = " -psa -cgc";
+// "Select your card" lists and sealed boxes were a quarter of the first test's results.
+const NOT_THESE = " -choose -pick -select -singles -sealed", NOR_SLABS = " -psa -cgc";
 const plainNumber = (n) => /^\d{1,3}$/.test(String(n || "").trim());
 
 /** One row a number, the ordinary printing, in number order. Rows whose number isn't a plain one are left out. */
@@ -25,12 +26,16 @@ export function cardsOf(rows) {
 export function searchesFor(set, cards, per = PER_SEARCH) {
   const total = setTotal(set), words = String(set).toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim(), out = [];
   let group = [];
+  // The card numbered as the set's total: "217" is in every "/217" title, so it took the whole search.
+  const swallows = (c) => Number(c.collector_number) === total;
   const text = (g) => `${words} (${g.map((c) => c.collector_number).join(",")})${NOT_THESE}${g.some((c) => Number(c.collector_number) > total) ? NOR_SLABS : ""}`;
-  for (const c of cards) {
+  for (const c of cards.filter((x) => !swallows(x))) {
     if (group.length && (group.length >= per || text([...group, c]).length > LONGEST)) { out.push({ cards: group, query: text(group) }); group = []; }
     group.push(c);
   }
   if (group.length) out.push({ cards: group, query: text(group) });
+  // By its own name instead, on its own.
+  for (const c of cards.filter(swallows)) out.push({ cards: [c], query: `${words} ${String(c.name).toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim()} ${c.collector_number}${NOT_THESE}`.slice(0, LONGEST) });
   return out;
 }
 
