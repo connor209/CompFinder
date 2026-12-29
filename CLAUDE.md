@@ -46,6 +46,7 @@ Start Stream…    double-click launchers for the relay, at the root because the
 supabase/        migrations, shared by both
 scripts/build-market.mjs   Last Comp's market pages, built daily by Actions
 docs/            research reports; GROWTH_PLAN.md is the current growth plan
+                 LAST_COMP_REVIEW.md is the December 2026 review of the public page
                  HOW_PRICING_WORKS.md is the app's pricing in plain English
                  PRICING_RESEARCH.md is where to strengthen it next
 ```
