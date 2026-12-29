@@ -1988,9 +1988,28 @@ wide, and two thirds of what came back was from abroad, whose postage makes a 99
 £8. So `/api/price` takes `ukOnly: true` from our own jobs (`lib/uk-only.js`, SoldComps'
 `sellerCountry`), and each sale is checked again because eBay may send others.
 
-- **Actions → Test shared searches for a set** is a test: it saves no price. Whether
+- **Actions → Sweep a set with shared searches** (`sweep-set.mjs`) searches by kind of card:
+  valuable, ordinary, reverse holo, ball patterns, then one at a time. `save` keeps prices per
+  printing (migration 067). No page reads them yet. Whether
   this fills whole sets hangs on what it says.
-- **Expensive cards keep a search each**: shared ones ran 21% over the kept price.
+- **First run, 25 searches: 23 answered, all 5,367 sales from UK sellers.** Of 271 cards,
+  166 had 3 or more sales and 123 had 5. Almost every ex, ultra rare and special
+  illustration rare priced, 22 of 24 within 10% of the price we keep. Commons and
+  reverse holos mostly didn't: a dozen cards in four printings share one page.
+- **The card numbered as the set's total is searched alone** (217/217 matches every title).
+- **First sweep by kind of card: Prismatic Evolutions, 46 lookups.** On 5 or more UK sales:
+  78 of 80 valuable cards, 66 of 67 Master Ball patterns, 62 of 100 Poke Ball ones, 29 of
+  100 reverse holos, 16 of 88 ordinary copies. 23 of 27 were within 10% of the price we keep.
+- **Cheap commons are short of sales, not of searches**: only 2 of those 8 pages were full, so
+  there was nothing more to find. They sell off "pick your card" lists, which can't be read.
+- **Every morning before the tracker** (`--due`): whole passes across `ERA`, out of half the
+  day's lookups. Valuable cards weekly, the rest monthly. `sweep_runs` says what is due, and
+  the tracker takes what the sweep used off its own share.
+- **`lib/price-gauge.js` is a guide, never a price**: the middle half of what "pick your card"
+  lists charge for commons, reverse holos or Poke Ball patterns in a set, one vote a listing, eight
+  at least. eBay doesn't say which card went, and the price is likely the list's lowest. Only
+  for a cheap card with under three sales, never in a history or a ranking.
+- **"Scarlet & Violet" searches by 019/198** and no set name, which works (12 of 12 cards).
 
 ## Is it worth grading? (Last Comp, 2026-12-27)
 
