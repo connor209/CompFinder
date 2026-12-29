@@ -1745,7 +1745,11 @@ losing a price. Core has the same two gaps. The app has its own copy: next secti
 - **A slab goes as `graded`**, for Pokémon only. It stands down when ours is a
   slab, and bare "ACE" stands down when any sale calls the card an ACE SPEC.
   "PSA/ACE ready", "ACE worthy" and "Ace Cards" stay raw here; Last Comp drops them.
-- **Not measured on real batches yet.** Actions → **Probe: other sets and unread
+- **eBay's own Graded condition counts too, for every game** (`isDeclaredSlab()`,
+  2026-12-30). Measured first with `scripts/probe-app-graded.mjs`, same Action: of 3,267 priced
+  cards 161 had counted such a sale, 30 prices moved, 16 by 10% or more, none lost. The app
+  prices off p40, so a dear slab hardly moves it. It has no far-off-the-rest rule.
+- **The title rules are not measured on real batches yet.** Actions → **Probe: other sets and unread
   slabs** (`scripts/probe-sale-guards.mjs`, read-only) says which cards move,
   which way, and which would lose a price.
 
@@ -2021,7 +2025,7 @@ wide, and two thirds of what came back was from abroad, whose postage makes a 99
   0.1% of 114,000 of the second did. So `priceCard()` drops it from a raw price whatever the
   title says, then anything over 2.5x (4x on old sets) or (recent sets only) under 0.4x the middle of five or
   more, unless that is over a quarter of them. The price is an average, not a median: one £3,078
-  slab had Umbreon ex at £942. Core and the app don't do either yet.
+  slab had Umbreon ex at £942. Core does neither; the app's house pricing does the first (`sale-guards.js`).
 - **A collection row has a `printing`** (`lib/collection.js`), picked by the owner and kept on
   their device. Another version is never valued at the ordinary copy's price: its own, or
   "rough guide" (the middle of the range), or nothing. `loadHoldingsData()` hands the versions

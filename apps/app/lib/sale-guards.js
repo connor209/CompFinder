@@ -78,6 +78,14 @@ export function isUnreadSlab(title, guard, { aceSpec = false } = {}) {
   return missedSlab(t, { name: guard.name });
 }
 
+/**
+ * eBay makes a card's seller say Graded or Ungraded, and Graded reaches us as
+ * the condition "New (other)". Of 30,820 such sales the app had seen by 29
+ * December 2026, 94% said so in the title and none said raw. It is eBay's own
+ * field, so unlike the wording above it is believed for every game.
+ */
+export const isDeclaredSlab = (c) => /^new \(other\)$/i.test(String(c?.condition || "").trim()) && !/\b(?:un|non[\s-]?|not\s+)graded\b/i.test(c?.title || "");
+
 // "10/10" is praise, "4/12" is a date and "4/1999" is a year. No set here has
 // a total under 34 or over 264.
 const NOT_A_TOTAL = /\b\d{1,4}\s*\/\s*(?:[0-2]?\d|\d{4}|[3-9]\d\d)\b/g;
@@ -87,11 +95,14 @@ export function guardSales(plan, comps) {
   const out = new Map();
   const list = comps || [];
   const guard = plan?.guard;
+  // `slab` is read off grading words, and outside Pokemon "Ace" is a One Piece character.
+  const ours = plan?.settings?.subjectGrade || (guard?.pokemon && guard.slab);
+  if (!ours) for (const c of list) if (isDeclaredSlab(c)) out.set(c, { exclusionReason: "graded", exclusionDetail: "eBay's condition says graded" });
   if (!guard?.pokemon) return out;
-  if (!plan.settings?.subjectGrade && !guard.slab) {
+  if (!ours) {
     const name = String(guard.name || "").toLowerCase();
     const aceSpec = list.some((c) => ACE_SPEC.test(c.title || "") && String(c.title).toLowerCase().includes(name));
-    for (const c of list) if (isUnreadSlab(c.title, guard, { aceSpec })) out.set(c, { exclusionReason: "graded", exclusionDetail: "names a grading company" });
+    for (const c of list) if (!out.has(c) && isUnreadSlab(c.title, guard, { aceSpec })) out.set(c, { exclusionReason: "graded", exclusionDetail: "names a grading company" });
   }
   if (guard.set) {
     const read = new Map(list.map((c) => [{ title: String(c.title || "").replace(NOT_A_TOTAL, " ") }, c]));

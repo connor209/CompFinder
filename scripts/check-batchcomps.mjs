@@ -534,6 +534,20 @@ ok("One Piece's Ace is a person", !isUnreadSlab("Portgas D. Ace OP02-013 Gem Min
   ok("Quick Search describes the card the same way", /plan\.guard = guardFor\(/.test(src("apps/app/app/panel/QuickSearch.js")));
 }
 
+{ // eBay's own Graded condition, which a title needn't mention.
+  const as = (condition, c) => ({ ...c, condition }), T = "Umbreon ex 161/131 Prismatic Evolutions Holo";
+  const run = (card, comps) => evaluateCard(planCard(normaliseCard(card)), comps);
+  const card = { name: "Umbreon ex", number: "161/131", set: "Prismatic Evolutions" };
+  const raw = Array.from({ length: 5 }, () => as("Pre-owned", comp(T, 700)));
+  const r = run(card, [...raw, as("New (other)", comp(T, 3078)), as("New (Other)", comp(T, 1800)), as("New (other)", comp(`${T} ungraded`, 700))]);
+  eq("a sale eBay marks graded is left out as a slab, unless the title says ungraded", [r.n_comps, r.excluded.map((e) => e.reason)], [6, ["graded", "graded"]]);
+  eq("Brand new, Unknown and no condition at all are not slabs", run(card, ["Brand new", "Unknown", undefined].map((c) => as(c, comp(T, 700)))).n_comps, 3);
+  const psa = run({ ...card, name: "Umbreon ex PSA 10", title: `${T} PSA 10` }, Array.from({ length: 4 }, () => as("New (other)", comp(`${T} PSA 10`, 2000))));
+  ok("pricing a slab, no sale goes for eBay's mark", !psa.excluded.some((e) => /eBay's condition/.test(e.detail || "")));
+  const op = run({ name: "Portgas.D.Ace", number: "OP02-013", set: "Paramount War", game: "One Piece" }, [as("New (other)", comp("Portgas D. Ace OP02-013 Paramount War", 90)), as("Pre-owned", comp("Portgas D. Ace OP02-013 Paramount War", 9))]);
+  ok("it holds for every game", op.excluded.some((e) => /eBay's condition/.test(e.detail || "")));
+}
+
 // --- 5. output ---------------------------------------------------------------
 
 eq("check mode: within £1 and 30% is not a difference", priceDiffers({ suggested_price: 10.49, current_price: 9.99 }).differs, false);
