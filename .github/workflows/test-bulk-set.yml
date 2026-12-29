@@ -20,6 +20,10 @@ on:
         description: "Then this many cards still short of a price, one lookup each"
         type: string
         default: '0'
+      room:
+        description: "Every Scarlet & Violet set still due instead of one set, up to this many lookups (700 at most)"
+        type: string
+        default: '0'
       save:
         description: "Keep the prices (needs migration 067)"
         type: boolean
@@ -35,7 +39,7 @@ permissions:
 jobs:
   sweep:
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-node@v5
@@ -53,11 +57,13 @@ jobs:
           SET: ${{ inputs.set }}
           LIMIT: ${{ inputs.limit }}
           GAPS: ${{ inputs.gaps }}
+          ROOM: ${{ inputs.room }}
           SAVE: ${{ inputs.save }}
           DRY_RUN: ${{ inputs.dry_run }}
         run: |
           set -o pipefail
           args=(--set "$SET" --limit "$LIMIT" --gaps "$GAPS")
+          [ "$ROOM" != "0" ] && args=(--due --room "$ROOM")
           [ "$SAVE" = "true" ] && args+=(--save)
           [ "$DRY_RUN" = "true" ] && args+=(--dry-run)
           node scripts/sweep-set.mjs "${args[@]}" | tee run.log

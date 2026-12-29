@@ -11,6 +11,9 @@
  * charge (scripts/lib/bulk-sold.mjs has the reasons). It prints how many came out
  * with a price and how they compare with the ones we keep.
  *
+ * --room 600 goes past that half, for a catch-up somebody asked for by hand. The
+ * days left in the month still keep their visitors' lookups (KEEP_FREE besides).
+ *
  * --due does whole passes until HALF of the day's lookups are used, before the
  * tracker, which takes what is left. Valuable cards weekly, the rest monthly.
  *
@@ -23,18 +26,19 @@ import { setTotal } from "../apps/public/lib/set-totals.js";
 import { DEFAULT_SOLD_WINDOW } from "../apps/public/lib/windows.js";
 import { auditHeaders } from "./lib/audit-headers.mjs";
 import { gaugesFrom, listKind } from "../apps/public/lib/price-gauge.js";
-import { ours } from "../apps/public/lib/budget.js";
+import { HELD_A_DAY, daysLeft, ours } from "../apps/public/lib/budget.js";
 import { DAILY_LIMIT, leftToday } from "./lib/track-sold.mjs";
 import { ERA, VALUABLE, cardsOf, dueSweeps, fromKept, gapsIn, gaugeSearches, isLow, passesFor, salesOf } from "./lib/bulk-sold.mjs";
 import { chunks, makeRest, pool } from "./lib/rest.mjs";
 import { lookups } from "./lib/usage.mjs";
 
 const args = process.argv.slice(2), argOf = (n) => { const i = args.indexOf(n); return i >= 0 ? args[i + 1] : null; };
-const limit = Number(argOf("--limit") || 60), gaps = Number(argOf("--gaps") || 0), dry = args.includes("--dry-run"), save = args.includes("--save"), auto = args.includes("--due"), KEEP_FREE = 500;
+const limit = Number(argOf("--limit") || 60), gaps = Number(argOf("--gaps") || 0), dry = args.includes("--dry-run"), save = args.includes("--save"), auto = args.includes("--due"), room = Number(argOf("--room") || 0), KEEP_FREE = 500;
 const stop = (why) => { console.error(`::error::${why}`); process.exit(1); };
 const pounds = (p) => `£${(p / 100).toFixed(2)}`, wait = (ms) => new Promise((r) => setTimeout(r, ms));
 if (!Number.isInteger(limit) || limit < 1 || limit > 120) stop("--limit wants a whole number up to 120.");
 if (!Number.isInteger(gaps) || gaps < 0 || gaps > 60) stop("--gaps wants a whole number up to 60.");
+if (!Number.isInteger(room) || room < 0 || room > 700 || (room && !auto)) stop("--room wants a whole number up to 700, with --due.");
 if (auto && !save && !dry) stop("--due keeps what it finds, so it goes with --save.");
 const url = process.env.NEXT_PUBLIC_SUPABASE_URL, key = process.env.SUPABASE_SERVICE_ROLE_KEY;
 if (!url || !key) stop("NEXT_PUBLIC_SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY are required.");
@@ -185,7 +189,11 @@ if (!auto) {
   const usage = (await lookups(BASE))?.usage || null, allowed = ours(usage, DAILY_LIMIT);
   // And never past the day's, when the tracker or the daily posts went first.
   const looked = new Map((await call(`sold_cards?select=id,looked_at,tried_at&or=(looked_at.gte.${today},tried_at.gte.${today})&limit=1000`)).map((r) => [r.id, r]));
-  const budget = Math.max(0, Math.min(Math.floor(allowed / 2), leftToday(looked, allowed)) - used);
+  let budget = Math.max(0, Math.min(Math.floor(allowed / 2), leftToday(looked, allowed)) - used);
+  if (room) {
+    if (!Number.isFinite(usage?.left)) stop("Can't read how many lookups are left, so it can't go past the day's.");
+    budget = Math.max(budget, Math.min(room, usage.left - HELD_A_DAY * daysLeft(usage) - KEEP_FREE));
+  }
   const todo = plans.flatMap((p) => p.passes.map((x) => ({ set: p.set, pass: x.name, searches: x.searches.length })));
   const { picked, due } = dueSweeps(todo, runs, budget);
   console.log(`${todo.length} passes over ${plans.length} sets, ${todo.reduce((n, t) => n + t.searches, 0)} searches in all · ${due} due · room for ${budget} lookups today · doing ${picked.length}, ${picked.reduce((n, t) => n + t.searches, 0)} searches`);
