@@ -94,7 +94,8 @@ const MIGRATIONS = [
   ["061", "the morning message in Telegram", [["table", "job_reports"]]],
   ["062", "eBay messages in Telegram", [["table", "message_links"], ["table", "ebay_messages"], ["table", "message_replies"], ["column", "ebay_accounts", "message_scope"]]],
   ["065", "how many Last Comp pages were opened", [["table", "page_counts"]]],
-  ["066", "auto mode for the daily posts", [["table", "social_auto"], ["column", "social_posts", "shown_rev"], ["column", "social_posts", "shown_at"], ["column", "social_posts", "trouble"]]]
+  ["066", "auto mode for the daily posts", [["table", "social_auto"], ["column", "social_posts", "shown_rev"], ["column", "social_posts", "shown_at"], ["column", "social_posts", "trouble"]]],
+  ["067", "eBay UK prices for every printing of a card", [["table", "swept_prices"], ["table", "swept_sales"]]]
 ];
 
 /**

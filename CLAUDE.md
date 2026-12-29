@@ -1988,7 +1988,9 @@ wide, and two thirds of what came back was from abroad, whose postage makes a 99
 £8. So `/api/price` takes `ukOnly: true` from our own jobs (`lib/uk-only.js`, SoldComps'
 `sellerCountry`), and each sale is checked again because eBay may send others.
 
-- **Actions → Test shared searches for a set** is a test: it saves no price. Whether
+- **Actions → Sweep a set with shared searches** (`sweep-set.mjs`) searches by kind of card:
+  valuable, ordinary, reverse holo, ball patterns, then one at a time. `save` keeps prices per
+  printing (migration 067). No page reads them yet. Whether
   this fills whole sets hangs on what it says.
 - **First run, 25 searches: 23 answered, all 5,367 sales from UK sellers.** Of 271 cards,
   166 had 3 or more sales and 123 had 5. Almost every ex, ultra rare and special

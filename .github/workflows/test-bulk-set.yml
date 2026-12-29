@@ -1,8 +1,9 @@
-# Can a set be priced with a few shared searches of UK sellers? scripts/test-bulk-set.mjs.
+# Every card in a set on eBay UK sold prices, a dozen cards a search: scripts/sweep-set.mjs.
 #
-# A test: keeps no price and changes no page. Each search is one SoldComps
-# request. By hand only, and a dry run unless somebody unticks it.
-name: Test shared searches for a set
+# Each search is one SoldComps request. By hand only, and a dry run unless
+# somebody unticks it. Keeps its prices only with `save`, which needs migration
+# 067. The file keeps its first name, because GitHub runs it by that.
+name: Sweep a set with shared searches
 
 on:
   workflow_dispatch:
@@ -10,11 +11,19 @@ on:
       set:
         description: "The set, as Cardmarket spells it"
         type: string
-        default: Ascended Heroes
+        default: Prismatic Evolutions
       limit:
-        description: "Searches at most (each costs one SoldComps request, 60 is the ceiling)"
+        description: "Searches at most (each costs one SoldComps request, 120 is the ceiling)"
         type: string
-        default: '25'
+        default: '60'
+      gaps:
+        description: "Then this many cards still short of a price, one lookup each"
+        type: string
+        default: '0'
+      save:
+        description: "Keep the prices (needs migration 067)"
+        type: boolean
+        default: false
       dry_run:
         description: "Show the searches, look nothing up"
         type: boolean
@@ -24,9 +33,9 @@ permissions:
   contents: read
 
 jobs:
-  test:
+  sweep:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-node@v5
@@ -43,12 +52,15 @@ jobs:
           PUBLIC_SITE_URL: ${{ vars.PUBLIC_SITE_URL }}
           SET: ${{ inputs.set }}
           LIMIT: ${{ inputs.limit }}
+          GAPS: ${{ inputs.gaps }}
+          SAVE: ${{ inputs.save }}
           DRY_RUN: ${{ inputs.dry_run }}
         run: |
           set -o pipefail
-          args=(--set "$SET" --limit "$LIMIT" --out bulk-set.json)
+          args=(--set "$SET" --limit "$LIMIT" --gaps "$GAPS")
+          [ "$SAVE" = "true" ] && args+=(--save)
           [ "$DRY_RUN" = "true" ] && args+=(--dry-run)
-          node scripts/test-bulk-set.mjs "${args[@]}" | tee run.log
+          node scripts/sweep-set.mjs "${args[@]}" | tee run.log
       - name: Summary
         if: always()
         run: |
