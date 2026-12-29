@@ -64,6 +64,9 @@ eq("five UK sales is the bar", MIN_UK_SALES, 5);
   eq("nor is a dear one a stray until it is four times the rest", [strays([100, 100, 100, 100, 100, 350], "Skyridge").high.size, strays([100, 100, 100, 100, 100, 450], "Skyridge").high.size, strays([100, 100, 100, 100, 100, 350], "151").high.size], [0, 1, 1]);
   const five = priceCard(u, [...many(4, T, 100), comp(T, 400), ...many(9, T, 200, "from United States")]);
   eq("taking out a stray doesn't hand the price to overseas sellers", [five.ukLeads, five.pence, five.used], [true, 10000, 4]);
+  const birch = { name: "Professor Birch", number: "82", set: "EX Emerald", rarity: "Promo", language: "English", q: "Professor Birch 82 EX Emerald" }, B = "Professor Birch 82/106 EX Emerald";
+  const again = priceCard(birch, [8.6, 9.57, 23.19, 69.49, 95.53, 451.44].map((p) => comp(B, p)));
+  eq("leaving one stray out never lets back a sale already refused", [again.used, again.hi, why(again).sort()], [4, 6949, ["priceOutlier", "priceOutlier"]]);
   eq("a quarter of the sales or more is two cards, not strays", [strays([100, 100, 100, 100, 100, 300, 300], "151").high.size, strays([100, 100, 100, 300], "151").high.size], [0, 0]);
 }
 

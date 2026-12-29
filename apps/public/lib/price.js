@@ -76,8 +76,11 @@ export function priceCard(card, comps = [], { market = UK } = {}) {
     const r = uncopied(list), odd = strays(r.included.map(totalOf), card.set);
     if (!odd.high.size && !odd.low.size) return r;
     const why = new Map(r.included.map((c, i) => [c._source, odd.high.has(i) ? "priceOutlier" : odd.low.has(i) ? "priceOutlierLow" : null]).filter(([, w]) => w));
-    const again = uncopied(list.filter((c) => !why.has(c._source)));
-    return { ...again, strayed: why.size, excluded: [...again.excluded, ...list.filter((c) => why.has(c._source)).map((c) => ({ ...c, totalPence: totalOf(c), exclusionReason: why.get(c._source) }))] };
+    // Only the sales that counted go round again: with fewer of them, some of the
+    // rules stand down, and a £451 sealed pack already refused would come back.
+    const counted = new Set(r.included.map((c) => c._source));
+    const again = plain(list.filter((c) => counted.has(c._source) && !why.has(c._source)));
+    return { ...again, strayed: why.size, excluded: [...r.excluded, ...again.excluded, ...list.filter((c) => why.has(c._source)).map((c) => ({ ...c, totalPence: totalOf(c), exclusionReason: why.get(c._source) }))] };
   };
   let rec = all.length ? price(all) : null;
 
