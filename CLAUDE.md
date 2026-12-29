@@ -2002,6 +2002,13 @@ wide, and two thirds of what came back was from abroad, whose postage makes a 99
   100 reverse holos, 16 of 88 ordinary copies. 23 of 27 were within 10% of the price we keep.
 - **Cheap commons are short of sales, not of searches**: only 2 of those 8 pages were full, so
   there was nothing more to find. They sell off "pick your card" lists, which can't be read.
+- **Every morning before the tracker** (`--due`): whole passes across `ERA`, out of half the
+  day's lookups. Valuable cards weekly, the rest monthly. `sweep_runs` says what is due, and
+  the tracker takes what the sweep used off its own share.
+- **`lib/price-gauge.js` is a guide, never a price**: the middle half of what "pick your card"
+  lists charge for commons, reverse holos or ball patterns in a set, one vote a listing, eight
+  at least. eBay doesn't say which card went, and the price is likely the list's lowest. Only
+  for a cheap card with under three sales, never in a history or a ranking.
 - **"Scarlet & Violet" searches by 019/198** and no set name, which works (12 of 12 cards).
 
 ## Is it worth grading? (Last Comp, 2026-12-27)

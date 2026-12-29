@@ -91,6 +91,46 @@ export function passesFor(set, cards, { held = new Map(), now = Date.now() } = {
   };
 }
 
+/**
+ * The "pick your card" lists, one search a kind (apps/public/lib/price-gauge.js).
+ * Everything the other passes leave out, on purpose.
+ */
+export function gaugeSearches(set) {
+  const plain = String(set).toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim(), words = plain === "scarlet violet" ? "scarlet violet base" : SAYS[plain] ?? plain, lists = "(choose,pick,select,singles)";
+  const kinds = [["plain", " (common,uncommon) -reverse -ball"], ["reverse", " reverse -ball"], ...(PATTERNS[String(set).toLowerCase()] ? [["pokeball", `${POKE.ask}${POKE.without}`], ["masterball", MASTER.ask]] : [])];
+  return kinds.map(([kind, rest]) => ({ kind: "list", of: kind, cards: [], query: `${words} ${lists}${rest}` }));
+}
+
+/** The Scarlet & Violet era, oldest first. */
+export const ERA = ["Scarlet & Violet", "Paldea Evolved", "Obsidian Flames", "151", "Paradox Rift", "Paldean Fates", "Temporal Forces", "Twilight Masquerade", "Shrouded Fable", "Stellar Crown", "Surging Sparks", "Prismatic Evolutions", "Journey Together", "Destined Rivals", "Black Bolt", "White Flare"];
+export const VALUABLE = "valuable cards";
+const DAY = 86400000;
+
+/**
+ * What to look up today, whole passes only: `todo` is [{ set, pass, searches }] in
+ * the order the sets came out, `runs` the newest sweep_runs row of each. Never
+ * looked up comes first, then whatever is most overdue. Valuable cards are due
+ * weekly and the rest monthly; a pass with a search that failed is due in a week.
+ */
+export function dueSweeps(todo, runs, budget, now = Date.now()) {
+  const last = new Map();
+  for (const r of runs) { const k = `${r.set_name}|${r.pass}`; if (!last.has(k) || last.get(k).done_at < r.done_at) last.set(k, r); }
+  const due = todo.map((t, i) => {
+    const l = last.get(`${t.set}|${t.pass}`), days = t.pass === VALUABLE || l?.failed ? 6.7 : 29.7;
+    return { ...t, i, over: l ? (now - Date.parse(l.done_at)) / DAY / days : Infinity };
+  }).filter((t) => t.over >= 1 && t.searches > 0).sort((a, b) => (a.over === b.over ? a.i - b.i : b.over - a.over));
+  const picked = [];
+  let room = budget;
+  for (const t of due) if (t.searches <= room) { picked.push(t); room -= t.searches; }
+  return { picked, due: due.length };
+}
+
+/** A slow seller's price off every sale kept for it, when there are more of those than this look found. */
+export function fromKept(pences) {
+  const xs = [...pences].sort((a, b) => a - b), m = xs.length >> 1;
+  return xs.length ? { pence: xs.length % 2 ? xs[m] : Math.round((xs[m - 1] + xs[m]) / 2), used: xs.length } : null;
+}
+
 /** Still short of a price and worth one: searched for one at a time, most valuable first. */
 export function gapsIn(cards, { used, guide, tracked = [], min = 100, least = 5 }) {
   const skip = new Set(tracked.map((c) => c.cardmarket_id));
@@ -133,4 +173,4 @@ export function salesOf(card, total, sales) {
   return out;
 }
 
-export default { PER_SEARCH, LONGEST, FAST_A_WEEK, cardsOf, isLow, searchesFor, passesFor, gapsIn, printingOf, salesOf };
+export default { PER_SEARCH, LONGEST, FAST_A_WEEK, cardsOf, isLow, searchesFor, passesFor, gaugeSearches, ERA, VALUABLE, dueSweeps, fromKept, gapsIn, printingOf, salesOf };

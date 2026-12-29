@@ -76,7 +76,10 @@ const forPosts = social && tonight(items, history, state, londonDay(Date.now()),
 if (social) console.log(`for today's posts: ${forPosts.sets.map((s) => s.name).join(", then ") || "no set to do"}`);
 // Visitors come first, so the day's 260 shrinks when the month is running short.
 const left = (await lookups(BASE))?.usage || null, wantedExtra = extra;
-const allowed = extra ? DAILY_LIMIT : social ? atMost(left, DAILY_LIMIT) : ours(left, DAILY_LIMIT);
+// What the sweep (scripts/sweep-set.mjs) already used of today comes off first, so the two never pass the 260 together.
+const sweptToday = extra ? 0 : (await call(`sweep_runs?select=lookups&done_at=gte.${new Date().toISOString().slice(0, 10)}`).catch((err) => { if (!err.missing) throw err; return []; })).reduce((n, r) => n + r.lookups, 0);
+if (sweptToday) console.log(`the sweep has used ${sweptToday} of today's lookups`);
+const allowed = extra ? DAILY_LIMIT : Math.max(0, (social ? atMost(left, DAILY_LIMIT) : ours(left, DAILY_LIMIT)) - sweptToday);
 if (extra) extra = atMost(left, extra);
 if (left) console.log(`${left.left} of ${left.limit} lookups left until ${left.resetAt.slice(0, 10)}${wantedExtra ? (extra < wantedExtra ? ` · only ${extra} of the ${wantedExtra} asked for would fit` : "") : allowed < DAILY_LIMIT ? ` · today is cut to ${allowed} to leave room for visitors` : ""}`);
 if (wantedExtra && !extra) { console.log("::warning::No lookups to spare for this."); process.exit(0); }

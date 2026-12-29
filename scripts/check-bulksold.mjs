@@ -3,7 +3,9 @@ import { readFileSync } from "node:fs";
 import { cacheKeyFor } from "../apps/public/lib/cache-key.js";
 import { priceCard } from "../apps/public/lib/price.js";
 import { fromUk, ukSales } from "../apps/public/lib/uk-only.js";
-import { LONGEST, cardsOf, gapsIn, isLow, passesFor, printingOf, salesOf, searchesFor } from "./lib/bulk-sold.mjs";
+import { gaugeFor, gaugesFrom, listKind } from "../apps/public/lib/price-gauge.js";
+import { setTotal } from "../apps/public/lib/set-totals.js";
+import { ERA, LONGEST, VALUABLE, dueSweeps, fromKept, gaugeSearches, cardsOf, gapsIn, isLow, passesFor, printingOf, salesOf, searchesFor } from "./lib/bulk-sold.mjs";
 
 let ran = 0, failures = 0;
 const eq = (what, got, want) => { ran++; if (JSON.stringify(got) !== JSON.stringify(want)) { failures++; console.error(`✗ ${what}\n    got  ${JSON.stringify(got)}\n    want ${JSON.stringify(want)}`); } };
@@ -66,6 +68,52 @@ for (const [title, name, kind] of [
 ]) eq(`${kind}: ${title}`, printingOf(title, name).kind, kind);
 eq("the printing's words are taken out and the name put back", printingOf("Prism Energy (Energy Symbol Pattern) 216/217 Ascended Heroes", "Prism Energy").title, "Prism Energy 216/217 Ascended Heroes");
 
+/* -- "pick your card" lists, as a rough guide ---------------------------------- */
+for (const [title, kind] of [
+  ["ASCENDED HEROES  - COMMON / UNCOMMON - SELECT YOUR OWN", "plain"],
+  ["Ascended Heroes | Non Holo Singles | Common | Uncommon | Pokémon TCG", "plain"],
+  ["Pokemon Ascended Heroes Reverse Holo (ENERGY SYMBOL)   Select Your Card", "reverse"],
+  ["Pokemon - Ascended Heroes [Poke Ball] Reverse Holo - Singles", "pokeball"],
+  ["Prismatic Evolutions Master Ball Reverse Holo Choose Your Card", "masterball"],
+  // A mix is nobody's price.
+  ["Pokémon - Ascended Heroes -Reverse Holo / Holo Cards - Singles", null],
+  ["Pokémon Ascended Heroes | Holos & Reverse Holos Singles | NM+", null],
+  ["Prismatic Evolutions Common Uncommon Reverse Holo Pick Your Card", null],
+  ["Prismatic Evolutions Pokeball / Masterball Pick Your Card", null],
+  // More than one card, a dear kind of card, or a card that says its own number.
+  ["Ascended Heroes - Trainer - Playsets - x4 of Chosen Card Select Common", null],
+  ["Ascended Heroes || All ex Singles || Pokemon TCG || FREE P&P", null],
+  ["Prismatic Evolutions Common Singles BUY 5 GET 10 FREE", null],
+  ["Prismatic Evolutions Japanese Reverse Holo Choose Your Card", null],
+  ["Budew 004/131 Common Prismatic Evolutions Select Condition", null],
+  ["Budew Common Prismatic Evolutions", null]
+]) eq(`${kind || "no kind"}: ${title}`, listKind(title), kind);
+{
+  const list = (id, pence, post = 0) => ({ title: "Prismatic Evolutions Common / Uncommon - Choose Your Card", itemPricePence: pence, postagePence: post, _source: { itemId: String(id) } });
+  const eight = [100, 100, 120, 140, 160, 180, 200, 900].map((p, i) => list(i + 1, p));
+  eq("the middle half, so one dear list can't stretch it", gaugesFrom(eight), [{ printing: "plain", low: 115, high: 185, lists: 8 }]);
+  eq("a busy list has one vote", gaugesFrom([...eight.slice(0, 7), ...Array.from({ length: 20 }, () => list(1, 100))]), []);
+  eq("with its postage", gaugesFrom(Array.from({ length: 8 }, (_, i) => list(i, 99, 91)))[0].low, 190);
+  const g = [{ printing: "plain", low: 100, high: 200, lists: 9 }, { printing: "reverse", low: 120, high: 250, lists: 9 }], card = { rarity: "Common", printing: "plain", used: 2, guide: 40 };
+  eq("shown for a cheap card with under three sales", gaugeFor(card, g), g[0]);
+  eq("never for one with its own price", gaugeFor({ ...card, used: 3 }, g), null);
+  eq("nor one Cardmarket puts well above it", gaugeFor({ ...card, guide: 600 }, g), null);
+  eq("nor a valuable card, nor a rare on what commons go for", [gaugeFor({ ...card, rarity: "Double Rare" }, g), gaugeFor({ ...card, rarity: "Rare" }, g), gaugeFor({ ...card, rarity: "Rare", printing: "reverse" }, g)], [null, null, g[1]]);
+}
+
+/* -- what is due today --------------------------------------------------------- */
+{
+  const now = Date.parse("2026-12-30T07:00:00Z"), ago = (d) => new Date(now - d * 86400000).toISOString(), t = (set, pass, searches) => ({ set, pass, searches });
+  const todo = [t("A", VALUABLE, 10), t("A", "reverse holos", 20), t("B", VALUABLE, 10), t("B", "reverse holos", 20)], names = (r) => r.picked.map((x) => `${x.set} ${x.pass}`);
+  eq("never looked up: in order, whole passes only, as many as fit", names(dueSweeps(todo, [], 35, now)), ["A valuable cards", "A reverse holos"]);
+  eq("valuable cards weekly, the rest monthly", names(dueSweeps(todo, [["A", VALUABLE, 7], ["A", "reverse holos", 7], ["B", VALUABLE, 5], ["B", "reverse holos", 30]].map(([set_name, pass, d]) => ({ set_name, pass, done_at: ago(d), failed: 0 })), 99, now)), ["A valuable cards", "B reverse holos"]);
+  eq("a pass with a search that failed is due in a week", names(dueSweeps([todo[1]], [{ set_name: "A", pass: "reverse holos", done_at: ago(7), failed: 1 }], 99, now)), ["A reverse holos"]);
+  eq("nothing left today, nothing done", names(dueSweeps(todo, [], 0, now)), []);
+  eq("we know how many cards are in every set of the era", ERA.filter((s) => !setTotal(s)), []);
+  eq("no list search is too long", ERA.flatMap(gaugeSearches).filter((s) => s.query.length > LONGEST), []);
+  eq("a slow seller's kept sales make a price", [fromKept([300, 100, 200]), fromKept([100, 200]), fromKept([])], [{ pence: 200, used: 3 }, { pence: 150, used: 2 }, null]);
+}
+
 /* -- whose sale it is -------------------------------------------------------- */
 {
   const card = { name: "Wurmple", number: "011", set: "Ascended Heroes", q: "Wurmple 011 Ascended Heroes" };
@@ -95,7 +143,13 @@ eq("no country is unsaid", fromUk({}), null);
   eq("only our own jobs can ask for it", /const seller = trusted && sold && body\.ukOnly === true \? UK_SELLERS : "";/.test(route), true);
   eq("a visitor's search is sent exactly as before", /\$\{seller && `&sellerCountry=\$\{seller\}`\}/.test(route), true);
   const job = readFileSync(new URL("./sweep-set.mjs", import.meta.url), "utf8");
-  eq("a price is kept only when asked, in tables no page reads", [job.match(/upsert\("\w+"/g), job.indexOf("if (save) {") > 0 && job.indexOf("if (save) {") < job.indexOf('upsert("')], [['upsert("swept_sales"', 'upsert("swept_prices"'], true]);
+const kept = job.slice(job.indexOf("async function keep("), job.indexOf("const showPlan"));
+  eq("prices are kept in one place, in tables no page reads", [[...job.matchAll(/upsert\("(\w+)"/g)].map((m) => m[1]), [...kept.matchAll(/upsert\("(\w+)"/g)].length], [["swept_sales", "swept_prices", "swept_gauges"], 3]);
+  eq("and only when asked", /if \(save\) await keep\(/.test(job) && job.match(/await keep\(/g).length === 1, true);
+  eq("a price is only kept for a card that was searched for", /answered\.has\(`\$\{printing\}\|\$\{id\}`\)/.test(kept), true);
+  eq("half a set is never written down as done", /if \(whole\) await call\("sweep_runs"/.test(kept), true);
+  const track = readFileSync(new URL("./track-sold.mjs", import.meta.url), "utf8"), flow = readFileSync(new URL("../.github/workflows/track-sold.yml", import.meta.url), "utf8");
+  eq("the sweep takes half the day and the tracker what is left", [/ours\(usage, DAILY_LIMIT\) \/ 2\) - used/.test(job), /ours\(left, DAILY_LIMIT\)\) - sweptToday\)/.test(track), flow.indexOf("sweep-set.mjs --due") > 0 && flow.indexOf("sweep-set.mjs --due") < flow.indexOf("node scripts/track-sold.mjs")], [true, true, true]);
   eq("and it checks it can keep them before a lookup is spent", job.indexOf("067_swept_prices.sql") < job.indexOf("await lookups(BASE)"), true);
   eq("it reads what is left by the name the site gives it", /left\?\.usage\?\.left/.test(job) && /left: remaining/.test(readFileSync(new URL("../apps/public/lib/budget.js", import.meta.url), "utf8")), true);
   eq("and stops at once if the site doesn't know the option", job.indexOf("json.ukOnly !== true") > 0 && job.indexOf("json.ukOnly !== true") < job.indexOf("pot.push"), true);
