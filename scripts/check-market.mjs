@@ -13,7 +13,7 @@ import { readFileSync, readdirSync, statSync } from "node:fs";
 import { join, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
 import { judgeMove, indexSeries, fourWeeks, trimmedMean, pickDate, WHY } from "../apps/public/lib/market/signals.js";
-import { buildMarket, indexDates, isBoardCard, isSleeper, guideEur } from "../apps/public/lib/market/build.js";
+import { buildMarket, indexDates, isBoardCard, isSleeper, guideEur, plainCards } from "../apps/public/lib/market/build.js";
 import { laneForDate } from "../apps/public/lib/market/facts.js";
 import { WEEK, buildPost, postsFor, slotTime } from "../apps/public/lib/market/posts.js";
 import { cleanHoldings, cleanWatch, parseCsv, readCollectionCsv, readCondition, summarise, toCsv, unitValue, worthOverTime } from "../apps/public/lib/collection.js";
@@ -94,6 +94,22 @@ ok("two printings of a name at most", up.filter((r) => r.name === "Pikachu").len
 ok("nothing under the floor", !up.some((r) => r.id === 12));
 eq("pounds, at the day's rate", up[0].pence, Math.round(155 * 0.85 * 100));
 eq("an era's board is its own", built.snapshot.boards.modern.week.up, []);
+// Real rows: five Charmanders share one page, and it prices the 10c common.
+const twin = (id, name, number, rarity, expansion) => card(id, name, { collector_number: number, rarity, expansion });
+const TWINS = [
+  twin(720366, "Charmander", "004", "Promo", "151"), twin(733599, "Charmander", "004", "Common", "151"), twin(794909, "Charmander", "004", "Promo", "151"),
+  twin(733763, "Charmander", "168", "Illustration Rare", "151"),
+  twin(720951, "Mew ex", "205", "Fixed", "151"), twin(733800, "Mew ex", "205", "Secret Rare", "151"), twin(814545, "Mew ex", "205", "Oversized", "151"),
+  twin(660224, "Charizard", "4", "Holo Rare", "Base Set"), twin(273699, "Charizard", "4", "Holo Rare", "Base Set"),
+  twin(799710, "Magneton", "159", "Promo", "SV Black Star Promos"), twin(796935, "Magneton", "159", "Promo", "SV Black Star Promos")
+];
+eq("one product a page, and it is the ordinary card", [...plainCards(TWINS)].sort((a, b) => a - b), [273699, 733599, 733763, 733800, 796935]);
+const worth = TWINS.filter((r) => r.cardmarket_id !== 733599); // under €1, so never in the priced rows
+const then = new Map(worth.map((r) => [r.cardmarket_id, day(100)])), one = buildMarket({ rows: worth, catalogue: TWINS, latest: new Map(worth.map((r) => [r.cardmarket_id, day(130)])), past: { week: then, month: then, quarter: null }, series: new Map(), dates, windows: {}, asOf: "2026-12-26", rate: 0.85, factsFor: () => ({ artist: null, released: null, lane: null }) });
+eq("a promo isn't on a board under the common's page", one.snapshot.boards.all.week.up.map((r) => r.id).sort((a, b) => a - b), [273699, 733763, 733800, 796935]);
+eq("nor in the list of cards", one.cards.map((c) => c.cardmarket_id).sort((a, b) => a - b), [273699, 733763, 733800, 796935]);
+eq("and how many were left out is kept", one.snapshot.counts.copies, 6);
+ok("the build hands over the whole catalogue", /buildMarket\(\{ rows, catalogue,/.test(read("scripts/build-market.mjs")));
 const steady = { eur: 26, now: { low: 20 }, then: { quarter: { avg7: 20, low: 15 }, month: { avg7: 23 }, week: { avg7: 25 } }, moves: { quarter: { ok: true }, month: { ok: true } } };
 ok("steady climbing is a sleeper", isSleeper(steady));
 ok("one big jump isn't", !isSleeper({ ...steady, then: { ...steady.then, month: { avg7: 20 }, week: { avg7: 20 } }, eur: 40 }));

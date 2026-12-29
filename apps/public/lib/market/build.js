@@ -5,7 +5,7 @@
  * what goes on which board. Nothing a page needs is worked out on the page, so
  * a visit is one small read however many cards are behind it.
  */
-import { cardFromRow, queryForCard } from "../card-query.js";
+import { cardFromRow, normaliseQuery, queryForCard } from "../card-query.js";
 import { slugify } from "../slug.js";
 import { LANES } from "./facts.js";
 import { WHY, judgeMove, indexSeries, pickDate } from "./signals.js";
@@ -38,6 +38,31 @@ export function isBoardCard(row) {
   if ((row.game || "pokemon") !== "pokemon") return false;
   if (NOT_A_SINGLE.test(row.name || "") || NOT_A_SET.test(row.expansion || "")) return false;
   return !!row.collector_number && cardFromRow(row).language === "English";
+}
+
+/**
+ * The one Cardmarket product each card page is about, by the page's query.
+ *
+ * Cardmarket files a stamped promo, a metal copy, a jumbo and Base Set's
+ * shadowless print beside the ordinary card, under the same name, number and
+ * set. We have nothing to tell them apart by, so they all lead to one page, and
+ * that page prices the ordinary card. On 29 Dec 2026 the front page had a
+ * Charmander 004 from 151 at £75.79 (a promo) that opened on £2.37.
+ *
+ * The ordinary one is whichever isn't marked as something else, then the one
+ * Cardmarket listed first. `catalogue` has to be every card, not only the ones
+ * worth €1: that Charmander is a 10c common.
+ */
+const EXTRA = /^(promo|oversized|fixed)$/i;
+export function plainCards(catalogue) {
+  const best = new Map();
+  const before = (a, b) => EXTRA.test(a.rarity || "") - EXTRA.test(b.rarity || "") || a.cardmarket_id - b.cardmarket_id;
+  for (const row of catalogue) {
+    if (!isBoardCard(row)) continue;
+    const q = normaliseQuery(queryForCard(cardFromRow(row))), held = best.get(q);
+    if (!held || before(row, held) < 0) best.set(q, row);
+  }
+  return new Set([...best.values()].map((r) => r.cardmarket_id));
 }
 
 /** The dates a build compares: today, a week back, a month back, three months. */
@@ -140,11 +165,13 @@ function summarise(name, list) {
  * rows      card_catalog rows
  * latest    Map(id -> cm_price_latest row)
  * past      { week|month|quarter: Map(id -> cm_price_history row) | null }
+ * catalogue every Pokémon row, priced or not, to tell a card from its promo copies
  * series    Map(id -> Map(date -> { avg7, low })), for `dates`, oldest first
  */
-export function buildMarket({ rows, latest, past, series, dates, windows, asOf, rate, factsFor }) {
+export function buildMarket({ rows, catalogue = rows, latest, past, series, dates, windows, asOf, rate, factsFor }) {
   const toPence = (eur) => (eur == null ? null : Math.round(eur * rate * 100));
-  const cards = [];
+  const plain = plainCards(catalogue);
+  const all = [], cards = [];
   const refused = [];
   for (const row of rows) {
     if (!isBoardCard(row)) continue;
@@ -163,6 +190,9 @@ export function buildMarket({ rows, latest, past, series, dates, windows, asOf, 
       c.was[win] = toPence(num(old.avg7));
       c.moves[win] = judgeMove(now, old);
     }
+    all.push(c);
+    // Counted in its era's line, but shown nowhere: its page is another card's.
+    if (!plain.has(c.id)) continue;
     cards.push(c);
     const w = c.moves.week;
     if (w && !w.ok && w.pct != null && Math.abs(w.pct) >= 0.25 &&
@@ -178,7 +208,7 @@ export function buildMarket({ rows, latest, past, series, dates, windows, asOf, 
 
   const index = {};
   for (const lane of Object.keys(LANES)) {
-    const ids = new Set(cards.filter((c) => c.lane === lane).map((c) => c.id));
+    const ids = new Set(all.filter((c) => c.lane === lane).map((c) => c.id));
     index[lane] = indexSeries(new Map([...series].filter(([id]) => ids.has(id))), dates);
   }
 
@@ -197,7 +227,7 @@ export function buildMarket({ rows, latest, past, series, dates, windows, asOf, 
   return {
     snapshot: {
       asOf, rate, windows, floorPence: toPence(BOARD_FLOOR),
-      counts: { cards: cards.length, judged: cards.filter((c) => c.moves.week?.ok).length, refused: refused.length, why },
+      counts: { cards: cards.length, copies: all.length - cards.length, judged: cards.filter((c) => c.moves.week?.ok).length, refused: refused.length, why },
       boards, index, sleepers, artists, sets,
       refused: refused.sort((a, b) => Math.abs(b.moves.week.pct) - Math.abs(a.moves.week.pct)).slice(0, 12)
         .map((c) => ({ ...entry(c, c.moves.week.pct, c.was.week), why: WHY[c.moves.week.why] }))
@@ -215,4 +245,4 @@ export function buildMarket({ rows, latest, past, series, dates, windows, asOf, 
   };
 }
 
-export default { buildMarket, windowDates, indexDates, isBoardCard, isSleeper, guideEur, BOARD_FLOOR };
+export default { buildMarket, windowDates, indexDates, isBoardCard, plainCards, isSleeper, guideEur, BOARD_FLOOR };

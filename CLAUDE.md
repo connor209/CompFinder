@@ -1621,6 +1621,13 @@ or with no snapshot, each says the figures aren't ready; none errors.
   condition sold. The refused ones are published with their reasons: that is
   the feature nobody else has. Tuned on one real file and a simulated past, so
   **look at the first real boards before posting from them.**
+- **One Cardmarket product a page** (`plainCards()` in `build.js`, 2026-12-29).
+  Stamped promos, metal and jumbo copies and shadowless Base Set share the
+  ordinary card's name, number and set, so they share its page: a £75.79
+  Charmander opened on £2.37. Only the ordinary one goes on a board or in
+  `market_cards` (about 1,670 left out), so the Studio and tracker follow. It is
+  picked from the whole catalogue, because it is often under €1. The era lines
+  still count the others.
 - **A rise over 150% is never counted** (`huge`): the first real run led with a
   Bayleef "up 302%" to £160 that sells for £45 at most.
 - **Eras are by release date**: vintage to June 2003, mid-era to January 2017,

@@ -27,6 +27,7 @@ export const CHANGELOG = [
   {
     date: "2026-12-29",
     changes: [
+      "The front page had a Charmander from 151 at £75.79 that opened on a page saying £2.37. The £75.79 was a promo with the same name and number, and the page is about the ordinary card. The front page and Market now only show the card you'll actually land on.",
       "Set what you'd pay for a card on your wishlist, and the front page now tells you when it sells for that on eBay UK. It used to count a European average as reaching your price, which it isn't.",
       "Some cards said we were highly sure of a price and to treat it as a ballpark, both at once. If the sales are a long way apart, it now says medium.",
       "We now count how many times each kind of page is opened. It's one number a day with nothing about you in it, and the privacy page says exactly what's kept.",

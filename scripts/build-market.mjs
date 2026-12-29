@@ -42,6 +42,8 @@ const rows = (await pool(chunks([...latest.keys()], 150), 6, (ids) =>
   call(`card_catalog?select=cardmarket_id,name,collector_number,rarity,expansion,expansion_code,game,image_small&cardmarket_id=in.(${ids})`)
 )).flat().filter(isBoardCard);
 console.log(`${rows.length} of them English singles`);
+// Cards under €1 too: the ordinary copy of a £75 promo is usually a 10c common.
+const catalogue = await keyset("card_catalog", "cardmarket_id,name,collector_number,rarity,expansion,expansion_code,game", "game=eq.pokemon&collector_number=not.is.null");
 
 // The guide is daily, so an always-traded card's history (Umbreon VMAX 215,
 // Evolving Skies) is the list of days we hold.
@@ -65,7 +67,7 @@ for (const r of rows) {
 const rate = await euroRate({ call, upsert }, { dry });
 const facts = JSON.parse(readFileSync(new URL("../apps/public/data/tcg-facts.json", import.meta.url), "utf8"));
 const past = Object.fromEntries(Object.entries(windows).map(([w, d]) => [w, d ? byDate.get(d) : null]));
-const { snapshot, cards } = buildMarket({ rows, latest, past, series, dates, windows, asOf, rate, factsFor: makeFacts(facts) });
+const { snapshot, cards } = buildMarket({ rows, catalogue, latest, past, series, dates, windows, asOf, rate, factsFor: makeFacts(facts) });
 
 const p = (v) => (v == null ? "    —" : `${v > 0 ? "+" : ""}${(v * 100).toFixed(0)}%`.padStart(5));
 const line = (r) => `    ${p(r.pct)}  £${(r.wasPence / 100).toFixed(2)} → £${(r.pence / 100).toFixed(2)}  ${r.name} ${r.number} · ${r.set}${r.why ? `  [${r.why}]` : ""}`;
