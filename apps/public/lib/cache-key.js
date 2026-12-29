@@ -10,9 +10,10 @@
 import { createHash } from "node:crypto";
 import { EBAY_SITE, normaliseQuery } from "./card-query.js";
 
-export function cacheKeyFor(query, sold, soldAfterDays) {
+/** `seller` is only for our own UK-only searches: it must never share a card page's entry. */
+export function cacheKeyFor(query, sold, soldAfterDays, seller = "") {
   return createHash("sha256")
-    .update(`${normaliseQuery(query)}|${EBAY_SITE}|${sold ? "sold" : "active"}|${soldAfterDays}`)
+    .update(`${normaliseQuery(query)}|${EBAY_SITE}|${sold ? "sold" : "active"}|${soldAfterDays}${seller && `|${seller}`}`)
     .digest("hex");
 }
 

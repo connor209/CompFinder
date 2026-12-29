@@ -1,0 +1,55 @@
+# Can a set be priced with a few shared searches of UK sellers? scripts/test-bulk-set.mjs.
+#
+# A test: keeps no price and changes no page. Each search is one SoldComps
+# request. By hand only, and a dry run unless somebody unticks it.
+name: Test shared searches for a set
+
+on:
+  workflow_dispatch:
+    inputs:
+      set:
+        description: "The set, as Cardmarket spells it"
+        type: string
+        default: Ascended Heroes
+      limit:
+        description: "Searches at most (each costs one SoldComps request, 60 is the ceiling)"
+        type: string
+        default: '25'
+      dry_run:
+        description: "Show the searches, look nothing up"
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: '22'
+          cache: npm
+      - name: Install
+        run: npm ci --no-audit --no-fund
+      - name: Search
+        env:
+          NEXT_PUBLIC_SUPABASE_URL: ${{ secrets.NEXT_PUBLIC_SUPABASE_URL }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+          AUDIT_TOKEN: ${{ secrets.AUDIT_TOKEN }}
+          PUBLIC_SITE_URL: ${{ vars.PUBLIC_SITE_URL }}
+          SET: ${{ inputs.set }}
+          LIMIT: ${{ inputs.limit }}
+          DRY_RUN: ${{ inputs.dry_run }}
+        run: |
+          set -o pipefail
+          args=(--set "$SET" --limit "$LIMIT" --out bulk-set.json)
+          [ "$DRY_RUN" = "true" ] && args+=(--dry-run)
+          node scripts/test-bulk-set.mjs "${args[@]}" | tee run.log
+      - name: Summary
+        if: always()
+        run: |
+          { echo '```'; cat run.log 2>/dev/null || echo "(no output)"; echo '```'; } >> "$GITHUB_STEP_SUMMARY"

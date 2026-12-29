@@ -573,6 +573,11 @@ stream` (the relay, only while streaming).
   at is counted or left out once, half a read is never shown as a total, and it
   spends no lookup.
 
+- `scripts/check-bulksold.mjs` — one search shared by a dozen cards of a set
+  (`scripts/lib/bulk-sold.mjs`): every card in exactly one search, a sale only ever
+  filed under the number it prints, which printing it is off real titles, that UK-only
+  searches are ours alone and kept where no page reads them, and that the test saves nothing.
+
 Every case in the first two is a real expansion code or a real sold-listing title. The
 false-positive cases matter more than the true ones: each is something a draft
 rule wrongly excluded, kept so a later "obvious" widening of a pattern fails
@@ -1974,6 +1979,18 @@ history yet.
   doesn't see stays. Raw sales only in `sold_sales`; the PSA 10 median is on
   the card's row.
 - Five failures in a row stops the run, since a spent month fails every card.
+
+## Shared searches: a dozen cards at once (Last Comp, being tested, 2026-12-29)
+
+eBay reads `ascended heroes (001,002,003)` as any of those numbers, so one lookup can
+serve a dozen cards. Twenty by hand on Ascended Heroes: groups of 12 worked, 23 were too
+wide, and two thirds of what came back was from abroad, whose postage makes a 99p common
+£8. So `/api/price` takes `ukOnly: true` from our own jobs (`lib/uk-only.js`, SoldComps'
+`sellerCountry`), and each sale is checked again because eBay may send others.
+
+- **Actions → Test shared searches for a set** is a test: it saves no price. Whether
+  this fills whole sets hangs on what it says.
+- **Expensive cards keep a search each**: shared ones ran 21% over the kept price.
 
 ## Is it worth grading? (Last Comp, 2026-12-27)
 

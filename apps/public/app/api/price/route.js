@@ -12,6 +12,7 @@ import { normaliseQuery } from "@/lib/card-query";
 import { KEPT_DAYS, VISITORS, dayStart, visitorMode } from "@/lib/budget";
 import { soldCompsUsage } from "@/lib/soldcomps-usage";
 import { isTrustedCaller } from "@/lib/trusted";
+import { UK_SELLERS, ukSales } from "@/lib/uk-only";
 import { SOLD_WINDOWS, DEFAULT_SOLD_WINDOW } from "@/lib/windows";
 
 /**
@@ -94,10 +95,12 @@ export async function POST(request) {
   // Active listings ignore the sold window entirely — attemptSoldComps sends 0
   // for them — so keying on it stored the SAME listings twice, once under 30
   // and once under 90, and made a window toggle refetch them for nothing.
-  const key = cacheKeyFor(query, sold, sold ? soldAfterDays : 0);
+  const trusted = isTrustedCaller(request);
+  // UK sellers alone (lib/uk-only.js). Our own jobs only: a visitor can't ask.
+  const seller = trusted && sold && body.ukOnly === true ? UK_SELLERS : "";
+  const key = cacheKeyFor(query, sold, sold ? soldAfterDays : 0, seller);
   // The daily tracker runs at much the same minute every day, so a full day's
   // TTL would hand it yesterday's sales. Ours only: a visitor can't ask.
-  const trusted = isTrustedCaller(request);
   const ttl = trusted && sold && body.daily === true ? TTL_SECONDS.sold / 2 : sold ? (trusted ? TTL_SECONDS.sold : TTL_SECONDS.visitor) : TTL_SECONDS.active;
 
   // --- cache first, before the rate limit is even consulted -----------------
@@ -121,6 +124,7 @@ export async function POST(request) {
       // a fast-moving card look slow.
       hasNextPage: hit.payload.hasNextPage ?? null,
       rawItemCount: hit.payload.rawItemCount ?? (hit.payload.comps || []).length,
+      ...(seller ? { ukOnly: true } : {}),
       cached: true,
       fetchedAt: hit.fetched_at
     });
@@ -184,7 +188,7 @@ export async function POST(request) {
 
   let parsed;
   try {
-    parsed = await fetchFromSoldComps(supabase, apiKey, query, sold, soldAfterDays);
+    parsed = await fetchFromSoldComps(supabase, apiKey, query, sold, soldAfterDays, seller);
   } catch (err) {
     // A price from last week beats an error. Not for our own runs, which would file it as today's.
     if (held && sold && !trusted) {
@@ -213,7 +217,7 @@ export async function POST(request) {
   const { error: writeError } = await supabase.from("soldcomps_cache").upsert(
     {
       cache_key: key,
-      query: normaliseQuery(query),
+      query: seller ? `uk sellers only: ${normaliseQuery(query)}` : normaliseQuery(query),
       ebay_site: QUERY_OPTIONS.ebaySite,
       sold,
       payload: { comps: parsed.comps, hasNextPage: parsed.hasNextPage, rawItemCount: parsed.rawItemCount },
@@ -229,6 +233,7 @@ export async function POST(request) {
     comps: parsed.comps,
     hasNextPage: parsed.hasNextPage ?? null,
     rawItemCount: parsed.rawItemCount,
+    ...(seller ? { ukOnly: true, sellers: parsed.sellers } : {}),
     cached: false,
     fetchedAt: new Date().toISOString()
   });
@@ -250,7 +255,7 @@ const ATTEMPT_TIMEOUT_MS = 10000;
 
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
-async function fetchFromSoldComps(supabase, apiKey, query, sold, soldAfterDays) {
+async function fetchFromSoldComps(supabase, apiKey, query, sold, soldAfterDays, seller) {
   let lastError;
   for (let attempt = 0; attempt <= RETRY_DELAYS_MS.length; attempt++) {
     // Every attempt claims a slot, not just the first. A retry is a request to
@@ -267,7 +272,7 @@ async function fetchFromSoldComps(supabase, apiKey, query, sold, soldAfterDays) 
       throw busy;
     }
     try {
-      return await attemptSoldComps(apiKey, query, sold, soldAfterDays);
+      return await attemptSoldComps(apiKey, query, sold, soldAfterDays, seller);
     } catch (err) {
       lastError = err;
       const retryable = err.httpStatus && RETRY_STATUSES.has(err.httpStatus);
@@ -291,7 +296,7 @@ function markAuctions(comps, items) {
   }
 }
 
-async function attemptSoldComps(apiKey, query, sold, soldAfterDays) {
+async function attemptSoldComps(apiKey, query, sold, soldAfterDays, seller) {
   const url = SoldCompsApi.buildRequestUrl({
     keyword: query,
     count: 240,
@@ -302,7 +307,7 @@ async function attemptSoldComps(apiKey, query, sold, soldAfterDays) {
     soldAfterDays: sold ? soldAfterDays : 0,
     itemCondition: "any"
   });
-  const fullUrl = sold ? url : `${url}&sold=false`;
+  const fullUrl = `${url}${sold ? "" : "&sold=false"}${seller && `&sellerCountry=${seller}`}`;
 
   let response;
   try {
@@ -333,6 +338,11 @@ async function attemptSoldComps(apiKey, query, sold, soldAfterDays) {
   // 40" — without it a saturated result set reads as a complete one, and any
   // volume figure built on it silently understates a fast-moving card.
   if (!sold) markAuctions(parsed.comps, json.items);
+  if (seller) {
+    const uk = ukSales(parsed.comps, json.items);
+    parsed.comps = uk.comps;
+    parsed.sellers = uk.tally;
+  }
   parsed.rawItemCount = Array.isArray(json.items) ? json.items.length : 0;
   return parsed;
 }
