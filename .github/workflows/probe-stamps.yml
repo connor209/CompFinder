@@ -1,32 +1,43 @@
-# TEMPORARY, on this branch only: bulk searches for one set, for a coverage test.
-# The probe this file normally holds comes back in the next commit.
+# Would a stamp rule for every plain card be safe? scripts/probe-stamps.mjs.
+#
+# READ-ONLY: reads lab_batches, price_batch_items and app_comp_cache, writes
+# nothing, spends no SoldComps request. The answer is in the run's summary and
+# in stamps.json.
+#
+# Manual, plus a pull_request trigger on THIS probe's own two files only, so
+# a change to the probe measures itself before it merges (workflow_dispatch
+# only exists once a workflow is on main). Same-repo PRs only: a fork never
+# gets the service-role key.
 name: "Probe: stamped sales on plain cards"
+
 on:
   workflow_dispatch:
-    inputs:
-      queries:
-        description: "Searches, one per ; (each costs one SoldComps request)"
-        type: string
-        required: true
+  pull_request:
+    paths:
+      - scripts/probe-stamps.mjs
+      - .github/workflows/probe-stamps.yml
+
 permissions:
   contents: read
+
 jobs:
   probe:
+    if: github.event_name == 'workflow_dispatch' || github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
-      - name: Look up
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: '22'
+      - name: Measure
         env:
-          AUDIT_TOKEN: ${{ secrets.AUDIT_TOKEN }}
-          SITE: ${{ vars.PUBLIC_SITE_URL || 'https://www.lastcomp.co.uk' }}
-          QUERIES: ${{ inputs.queries }}
-        run: |
-          node --input-type=module -e '
-          const qs = process.env.QUERIES.split(";").map((q) => q.trim()).filter(Boolean);
-          if (qs.length > 20 || qs.some((q) => q.length > 120)) throw new Error("too many or too long");
-          for (const query of qs) {
-            const r = await fetch(new URL("/api/price", process.env.SITE), { method: "POST", headers: { "content-type": "application/json", "x-compfinder-audit": process.env.AUDIT_TOKEN }, body: JSON.stringify({ query, sold: true }) });
-            const j = await r.json().catch(() => ({}));
-            console.log(r.status, "|", query, "|", j.ok ? `${j.comps.length} results, more: ${j.hasNextPage}, cached: ${j.cached}` : j.error);
-            await new Promise((d) => setTimeout(d, 1500));
-          }'
+          NEXT_PUBLIC_SUPABASE_URL: ${{ secrets.NEXT_PUBLIC_SUPABASE_URL }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+        run: node scripts/probe-stamps.mjs --out stamps.json
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: stamps
+          path: stamps.json
+          if-no-files-found: ignore
