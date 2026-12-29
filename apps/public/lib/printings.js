@@ -14,6 +14,8 @@ import { gaugeFor } from "./price-gauge.js";
 export const MIN_SALES = 3;
 /** On fewer sales than SURE, a price this many times off what that kind of card costs is more likely the wrong card. */
 const SURE = 5, FAR = 3;
+/** Where a set has too few lists to say, a cheap card's ordinary copy costs about this. */
+const USUAL = 150;
 
 export const PRINTINGS = [["plain", "Ordinary"], ["reverse", "Reverse holo"], ["pokeball", "Poke Ball"], ["masterball", "Master Ball"]];
 
@@ -39,7 +41,7 @@ export function versionsOf({ set, row, found = {}, gauges = [], guide = null, kn
   return printingsOf(set, row).map((printing) => {
     const base = { printing, label: PRINTINGS.find(([k]) => k === printing)[1] };
     if (printing === "plain" && known?.pence > 0) return { ...base, pence: known.pence, used: known.used };
-    const p = found[printing], usual = gauges.find((g) => g.printing === printing)?.high || (printing === "plain" && guide >= 500 ? guide : null);
+    const p = found[printing], usual = gauges.find((g) => g.printing === printing)?.high || (printing !== "plain" ? null : guide >= 500 ? guide : USUAL);
     const odd = p && p.used < SURE && usual && isLow(row) && (p.pence > usual * FAR);
     if (p && p.used >= MIN_SALES && !odd) return { ...base, pence: p.pence, used: p.used };
     const g = gaugeFor({ rarity: row.rarity, printing, used: 0, guide }, gauges);

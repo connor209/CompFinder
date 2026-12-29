@@ -20,6 +20,7 @@ eq("Exeggcute, off the real sweep", say(common, { plain: { pence: 99, used: 1 },
 eq("two sales are never a price", [MIN_SALES, say(common, { masterball: { pence: 491, used: 2 } })[3]], [3, "masterball"]);
 // Okidogi 057, an ordinary rare at £11.62 on three sales: another version's sales with nothing in the title to say so.
 eq("a price far over the going rate on three sales isn't shown", say({ number: "057", rarity: "Rare" }, { plain: { pence: 1162, used: 3 } })[0], "plain");
+eq("nor where the set has no lists to go by", versionsOf({ set: "Shrouded Fable", row: { number: "019", rarity: "Common" }, found: { plain: { pence: 1345, used: 3 } } })[0].pence, undefined);
 eq("on five it is", say({ number: "057", rarity: "Rare" }, { plain: { pence: 1162, used: 5 } })[0], "plain 1162/5");
 eq("nor is it swapped for a guide on a rare", say({ number: "057", rarity: "Rare" }, {})[0], "plain");
 eq("a dear common gets no guide", say(common, {}, { guide: 900 }), ["plain", "reverse", "pokeball", "masterball"]);

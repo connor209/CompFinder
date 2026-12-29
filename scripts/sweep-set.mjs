@@ -74,7 +74,7 @@ async function planFor(set) {
 let spent = 0;
 // 40 searches a minute at most, so visitors and the app still get theirs of the 60.
 let nextStart = 0, inARow = 0;
-const turn = () => { const at = Math.max(Date.now(), nextStart); nextStart = at + 1500; return wait(at - Date.now()); };
+const turn = () => { const at = Math.max(Date.now(), nextStart); nextStart = at + (again ? 400 : 1500); return wait(at - Date.now()); };
 async function look(s) {
   if (inARow >= 5) return null;
   await turn();

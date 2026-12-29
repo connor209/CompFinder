@@ -140,7 +140,7 @@ export function gapsIn(cards, { used, guide, tracked = [], min = 100, least = 5 
 
 const esc = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 const PATTERN = /\((?:[^)]*\b(?:ball|energy|rocket|symbol|pattern)\b[^)]*)\)|\b(?:pok[eé]|love|friend|quick|dusk|great|ultra|master)\s*-?\s*ball\b|\benergy\s+(?:symbol|pattern|reverse)\b|\brocket\s+(?:symbol|pattern|reverse)\b/giu;
-const REVERSE = /\brev(?:erse)?\b(?:[\s-]*(?:holo(?:foil)?|foil))?/giu, COSMOS = /\bcosmos\b(?:\s*holo)?/giu;
+const REVERSE = /\brev(?:erse)?\b(?:[\s-]*(?:holo(?:foil)?|foil))?/giu, COSMOS = /\bcosmos?\b(?:\s*holo)?/giu;
 
 /**
  * Which printing a title is of: plain, reverse, energy, cosmos, pokeball,
@@ -157,7 +157,7 @@ export function printingOf(title, name) {
   return { kind, title: kind === "plain" ? String(title) : rest.replace(PATTERN, " ").replace(COSMOS, " ").replace(REVERSE, " ").replace("\u0001", own).replace(/\s+/g, " ").trim() };
 }
 
-const SHOP = /\b(?:stamp(?:ed)?|staff|pre[\s-]?release|promo(?:tional)?s?|sealed|exclusive|gamestop|eb games|best buy|pok[eé]mon cent(?:er|re)|jumbo|oversized|miscut|misprint)\b/iu;
+const SHOP = /\b(?:stamp(?:ed)?|staff|pre[\s-]?release|promo(?:tional)?s?|sealed|exclusive|gamestop|eb games|best buy|pok[eé]mon cent(?:er|re)|jumbo|oversized|miscuts?|misprints?|error|inverted|play\s?sets?|professor program|play! pok[eé]mon|play pok[eé]mon)\b/iu;
 /**
  * A shop's stamped copy, still in its wrapper, prints the same number and isn't any
  * printing we price: Lechonk 155/198 from the Pokemon Center read £9.71 as a
@@ -180,6 +180,8 @@ export function salesOf(card, total, sales) {
     if (seen.has(id)) continue;
     seen.add(id);
     const p = printingOf(s.title, card.name);
+    // An ordinary common has no foil, so a "holo" one is a shop's own: Honedge 131/182, £13 against 99p.
+    if (p.kind === "plain" && /^(?:common|uncommon)$/i.test(card.rarity || "") && /(?<!non[\s-]?)\b(?:holo|foil)/i.test(s.title)) continue;
     (out[p.kind] ||= []).push({ ...s, title: p.title });
   }
   return out;
