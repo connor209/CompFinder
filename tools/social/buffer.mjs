@@ -14,6 +14,8 @@ export const keyWarning = (day) => Date.parse(KEY_ENDS) - Date.parse(day) > 30 *
 const NOT_US = "Independent. Not affiliated with Nintendo, The Pokémon Company or eBay.";
 /** Buffer turned these down before doing anything. Any other error might not have. */
 const REFUSED = new Set(["UNAUTHENTICATED", "UNAUTHORIZED", "FORBIDDEN", "NOT_FOUND", "BAD_USER_INPUT", "GRAPHQL_VALIDATION_FAILED", "RATE_LIMIT_EXCEEDED"]);
+/** Buffer switches automatic Shorts off for its free plan when Google's daily cap runs out (29 Dec 2026), and offers a reminder instead. */
+const ONLY_REMINDERS = /not available on the free plan|notification scheduling|notify me/i, LEAD = 2 * 60000;
 const no = (why) => Object.assign(new Error(why), { said: true });
 
 /** The caption's first sentence, which is what people would search for. YouTube refuses angle brackets. */
@@ -43,7 +45,7 @@ export function makeBuffer(key, { fetch: get = fetch, sleep = (ms) => new Promis
     if (found) return found;
     const mine = [];
     for (const org of (await gql("{ account { organizations { id } } }")).account.organizations)
-      for (const c of (await gql("query($org: OrganizationId!) { channels(input: { organizationId: $org }) { id name service isDisconnected isLocked isQueuePaused } }", { org: org.id })).channels) mine.push({ ...c, org: org.id });
+      for (const c of (await gql("query($org: OrganizationId!) { channels(input: { organizationId: $org }) { id name service isDisconnected isLocked isQueuePaused hasActiveMemberDevice } }", { org: org.id })).channels) mine.push({ ...c, org: org.id });
     const one = (service) => {
       const all = mine.filter((c) => c.service === service);
       // More than one and we'd be choosing whose account to post on.
@@ -68,13 +70,17 @@ export function makeBuffer(key, { fetch: get = fetch, sleep = (ms) => new Promis
 
   /** When this channel may next have a Short. Nearly there is waited for; further off is a refusal. */
   async function shortsGap(c) {
-    const { edges } = (await gql("query($org: OrganizationId!, $id: ChannelId!) { posts(first: 5, input: { organizationId: $org, filter: { status: [sent], channelIds: [$id] }, sort: [{ field: dueAt, direction: desc }] }) { edges { node { sentAt } } } }", { org: c.org, id: c.id })).posts;
-    const last = Math.max(0, ...edges.map((e) => Date.parse(e.node.sentAt) || 0)), wait = last + DAY + 30000 - now();
+    const { edges } = (await gql("query($org: OrganizationId!, $id: ChannelId!) { posts(first: 5, input: { organizationId: $org, filter: { status: [sent], channelIds: [$id] }, sort: [{ field: dueAt, direction: desc }] }) { edges { node { sentAt schedulingType } } } }", { org: c.org, id: c.id })).posts;
+    const last = Math.max(0, ...edges.map((e) => (e.node.schedulingType !== "notification" && Date.parse(e.node.sentAt)) || 0)), wait = last + DAY + 30000 - now();
     if (wait > 15 * 60000) throw no("Buffer's free plan sends one Short every 24 hours, and the last was too recent");
     if (wait > 0) await sleep(wait);
   }
   /** What would be sent for a caption, without sending it. */
   const payload = (name, c, id, caption) => ({ channelId: c.id, schedulingType: "automatic", mode: "shareNow", assets: [{ video: { id } }], ...wordsFor[name](caption) });
+
+  /** The same post as a reminder: Buffer's phone app says it's time, and a person publishes it. */
+  const reminder = (input) => ({ ...input, schedulingType: "notification", mode: "customScheduled", dueAt: new Date(now() + LEAD).toISOString() });
+  const create = async (input) => (await gql("mutation($input: CreatePostInput!) { createPost(input: $input) { __typename ... on PostActionSuccess { post { id } } ... on MutationError { message } } }", { input })).createPost;
 
   const send = (name) => async (_, slot, [shown, clean], caption, sending) => {
     const url = name === "tiktok" ? clean : shown;
@@ -86,17 +92,22 @@ export function makeBuffer(key, { fetch: get = fetch, sleep = (ms) => new Promis
     const input = payload(name, c, await asset(c.org, url), caption);
     if (name === "youtube") await shortsGap(c);
     await sending();
-    const { createPost: made } = await gql("mutation($input: CreatePostInput!) { createPost(input: $input) { __typename ... on PostActionSuccess { post { id } } ... on MutationError { message } } }", { input });
+    let made = await create(input), remind = false;
+    // Always asked to post it first, so this stops by itself when Buffer allows it again.
+    if (name === "youtube" && !made?.post && ONLY_REMINDERS.test(made?.message || "")) {
+      if (!c.hasActiveMemberDevice) throw no("Buffer isn't posting Shorts by itself on the free plan right now, and it has no phone to remind. Install the Buffer app, sign in, allow notifications, then press Try again");
+      remind = true; made = await create(reminder(input));
+    }
     if (["UnexpectedError", "RestProxyError"].includes(made?.__typename)) throw new Error(made.message);
     if (!made?.post) throw no(made?.message || "Buffer wouldn't take it");
     // Buffer says yes before the platform has. Few looks: a free account's month is 2,000 requests.
     for (const wait of [20, 20, 30, 30, 60, 60, 90, 90]) {
       await sleep(wait * 1000);
       const { post } = await gql("query($id: PostId!) { post(input: { id: $id }) { status externalLink error { message } } }", { id: made.post.id }).catch((err) => { if (err.said) throw new Error(err.message); return {}; });
-      if (post?.status === "sent") return post.externalLink || made.post.id;
+      if (post?.status === "sent") return remind ? { id: made.post.id, reminder: true } : post.externalLink || made.post.id;
       if (post?.status === "error") throw no(`${(post.error?.message || "it was refused, and Buffer didn't say why").replace(/[.!\s]+$/, "")}. Look there before pressing Try again`);
     }
     throw new Error("Buffer was still sending it after six minutes");
   };
-  return { who, gql, payload, to: { tiktok: send("tiktok"), youtube: send("youtube") } };
+  return { who, gql, payload, reminder, to: { tiktok: send("tiktok"), youtube: send("youtube") } };
 }

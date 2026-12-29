@@ -107,7 +107,7 @@ export async function sendPost(to, who, row, keep) {
     let sent = false;
     try {
       const id = await send(who, row.slot, row.files, row.caption, async () => { results[name] = { unsure: true }; await keep(results); sent = true; }, row.alts);
-      results[name] = { id: String(id), at: new Date().toISOString() };
+      results[name] = { ...(id?.reminder ? { id: String(id.id), reminder: true } : { id: String(id) }), at: new Date().toISOString() };
     } catch (err) {
       const label = LABEL[name];
       if (sent && !err.said) wrong.push(`${label}: ${err.message}. It may have gone up, so look before posting it by hand. I won't try it there again.`);

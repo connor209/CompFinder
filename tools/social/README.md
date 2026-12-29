@@ -75,6 +75,11 @@ minutes, **Post what's approved**) posts rows that say approved and are due.
   counted to the second, so a little early is waited for and two a day can't work.
   Buffer's whole YouTube allowance also runs out some days until 08:00 UTC
   (status.buffer.com, 27 Dec 2026). Telegram says so, and TikTok still goes.
+- **When Buffer won't post Shorts for the free plan, it reminds us instead** (its rule
+  since 29 Dec 2026, "temporary", no end date). It is asked to post first every day, so
+  this ends by itself. The reminder needs the Buffer app on a phone with notifications
+  on, and somebody has to publish it. It counts as sent (`reminder: true` in
+  `results`), not as a failure, so auto mode carries on. No phone is a failure.
 - **The key runs out on 28 December 2027.** Telegram says so every morning for the
   last 30 days. The date is `KEY_ENDS` in `buffer.mjs`.
 - `check` in the workflow only reads: what's connected and what would be sent.

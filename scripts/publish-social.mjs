@@ -21,6 +21,8 @@ const list = (names) => names.map((n) => LABEL[n]).join(", ").replace(/, ([^,]*)
 // A message that won't send must never stop a post being recorded.
 const say = async (text, markup) => { console.log(text); if (tg?.ready) await tg.say(text, markup).catch((e) => console.log(`::warning::${e.message}`)); };
 
+const waitingFor = (results) => { const mine = Object.keys(results).filter((n) => results[n].reminder); return mine.length ? `\n${list(mine)} is waiting for you: Buffer has sent a reminder to your phone. Open it and publish the video there.` : ""; };
+
 // The log is public, so no address of a post that isn't out.
 if (process.argv.includes("--check")) {
   if (!buffer) { console.log("::error::BUFFER_API_KEY isn't saved."); process.exit(1); }
@@ -36,6 +38,13 @@ if (process.argv.includes("--check")) {
     if (!w[n] || !row) continue;
     const p = buffer.payload(n, w[n], "<the uploaded video>", row.caption); console.log(JSON.stringify(p, null, 2));
     await sure("CreatePostInput", p); await sure(n === "tiktok" ? "TikTokPostMetadataInput" : "YoutubePostMetadataInput", p.metadata[n]);
+  }
+  if (w.youtube) {
+    await sure("CreatePostInput", buffer.reminder({}));
+    for (const t of ["SchedulingType", "ShareMode"]) console.log(`${t}: ${(await buffer.gql("query($n: String!) { __type(name: $n) { enumValues { name } } }", { n: t })).__type?.enumValues?.map((v) => v.name).join(", ") || "not described"}`);
+    const { edges } = (await buffer.gql("query($org: OrganizationId!, $id: ChannelId!) { posts(first: 5, input: { organizationId: $org, filter: { status: [sent], channelIds: [$id] }, sort: [{ field: dueAt, direction: desc }] }) { edges { node { sentAt schedulingType } } } }", { org: w.youtube.org, id: w.youtube.id })).posts;
+    console.log(`Shorts sent: ${JSON.stringify(edges.map((e) => e.node))}`);
+    console.log(w.youtube.hasActiveMemberDevice ? "Buffer has a phone to send reminders to." : "Buffer has NO phone to send reminders to.");
   }
   process.exit(0);
 }
@@ -130,7 +139,7 @@ for (const r of soon) {
     who ||= await meta.who();
     const { results, wrong } = await sendPost({ ...meta.to, ...(buffer && mine.slot === BUFFER_SLOT && buffer.to) }, who, { ...mine, alts: await alts(mine) }, (results) => patch(at(mine), { results }));
     if (wrong.length) { bad++; await failed({ ...mine, results }, wrong.join("\n")); }
-    else { await patch(at(mine), { status: "posted", posted_at: new Date().toISOString(), why: null }); await say(`${alone ? "Auto mode posted" : "Posted"}: ${NAMES[mine.slot]}, on ${list(Object.keys(results))}.${alone ? " You hadn't approved or rejected it." : ""}`); }
+    else { await patch(at(mine), { status: "posted", posted_at: new Date().toISOString(), why: null }); await say(`${alone ? "Auto mode posted" : "Posted"}: ${NAMES[mine.slot]}, on ${list(Object.keys(results).filter((n) => !results[n].reminder))}.${waitingFor(results)}${alone ? `${waitingFor(results) ? "\n" : " "}You hadn't approved or rejected it.` : ""}`); }
   } catch (err) { bad++; await failed(mine, err.message); }
 }
 console.log(`${soon.length} looked at, ${bad} with something wrong`);

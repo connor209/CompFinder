@@ -77,9 +77,9 @@ r = await go("comp", ["a"], { "status_code": { status_code: "ERROR", status: "ba
 
 // Buffer, faked: TikTok and YouTube Shorts.
 {
-  const chan = (service, o = {}) => ({ id: `ch-${service}`, name: "lastcomp", service, isDisconnected: false, isLocked: false, isQueuePaused: false, ...o }), both = [chan("tiktok"), chan("youtube"), chan("instagram")];
+  const chan = (service, o = {}) => ({ id: `ch-${service}`, name: "lastcomp", service, isDisconnected: false, isLocked: false, isQueuePaused: false, hasActiveMemberDevice: true, ...o }), both = [chan("tiktok"), chan("youtube"), chan("instagram")];
   const words = CAPTIONS.top({ set: "Evolving Skies" });
-  const run = async ({ channels = both, create = (n) => ({ post: { id: `b${n}` } }), status = () => ({ status: "sent", externalLink: "https://v.test/1" }), upload = { id: "A", status: "ready" }, results = {}, last, files = ["https://x.test/v.mp4", "https://x.test/clean.mp4"] } = {}) => {
+  const run = async ({ channels = both, create = (n) => ({ post: { id: `b${n}` } }), status = () => ({ status: "sent", externalLink: "https://v.test/1" }), upload = { id: "A", status: "ready" }, results = {}, last, lastType = "automatic", files = ["https://x.test/v.mp4", "https://x.test/clean.mp4"] } = {}) => {
     const slept = [], T = Date.parse("2026-12-29T16:00:00Z"), calls = [], kept = []; let n = 0;
     const f = async (url, init) => {
       const b = JSON.parse(init.body), q = b.query || "upload"; calls.push({ url, b, q, auth: init.headers.Authorization });
@@ -88,7 +88,7 @@ r = await go("comp", ["a"], { "status_code": { status_code: "ERROR", status: "ba
       if (q.includes("organizations")) return Response.json({ data: { account: { organizations: [{ id: "O" }] } } });
       if (q.includes("channels(")) return Response.json({ data: { channels } });
       if (q.includes("assets(")) return Response.json({ data: { assets: { edges: [{ node: { id: "A", status: "ready" } }] } } });
-      if (q.includes("posts(")) return Response.json({ data: { posts: { edges: last ? [{ node: { sentAt: last } }] : [] } } });
+      if (q.includes("posts(")) return Response.json({ data: { posts: { edges: last ? [{ node: { sentAt: last, schedulingType: lastType } }] : [] } } });
       return Response.json({ data: { post: status(b.variables.id) } });
     };
     const r = await sendPost(makeBuffer("BKEY", { fetch: f, now: () => T, sleep: async (ms) => slept.push(ms) }).to, null, { slot: "video", files, caption: words, results }, async (x) => kept.push(structuredClone(x)));
@@ -116,6 +116,15 @@ r = await go("comp", ["a"], { "status_code": { status_code: "ERROR", status: "ba
   // One Short in 24 hours, to the second. TikTok goes either way.
   v = await run({ last: "2026-12-28T16:02:00Z" }); assert.deepEqual(v.wrong, []); assert.ok(v.slept.includes(150000));
   v = await run({ last: "2026-12-28T20:00:00Z" }); assert.match(v.wrong[0], /YouTube Shorts: .*24 hours/); assert.deepEqual(Object.keys(v.results), ["tiktok"]);
+  // Buffer not posting Shorts for the free plan: a reminder on our phone, which is not a failure.
+  const off = (n, i) => (i.schedulingType === "automatic" && i.channelId === "ch-youtube" ? { __typename: "InvalidInputError", message: "Automatic publishing to YouTube is not available on the Free plan right now. Use notification scheduling (Notify Me) instead, or upgrade your plan." } : { post: { id: `b${n}` } });
+  v = await run({ create: off }); assert.deepEqual(v.wrong, []); assert.equal(v.made.length, 3, "asked to post it first, every time");
+  assert.equal(v.results.youtube.reminder, true); assert.equal(v.results.youtube.id, "b3"); assert.equal(v.results.tiktok.reminder, undefined);
+  assert.equal(v.made[2].schedulingType, "notification"); assert.equal(v.made[2].dueAt, "2026-12-29T16:02:00.000Z"); assert.equal(v.made[2].text, v.made[1].text);
+  assert.deepEqual((await run({ create: off, results: v.results })).made, [], "one reminder, never two");
+  v = await run({ create: off, channels: [chan("tiktok"), chan("youtube", { hasActiveMemberDevice: false })] }); assert.match(v.wrong[0], /no phone to remind/); assert.deepEqual(Object.keys(v.results), ["tiktok"]);
+  v = await run({ create: off, status: (id) => (id === "b3" ? { status: "error", error: { message: "no device" } } : { status: "sent" }) }); assert.match(v.wrong[0], /no device/); assert.equal(v.results.youtube, undefined);
+  v = await run({ last: "2026-12-29T10:00:00Z", lastType: "notification" }); assert.deepEqual(v.wrong, [], "a reminder isn't a Short Buffer posted");
   assert.equal(BUFFER_SLOT, "video"); assert.equal(keyWarning("2027-11-27"), null); assert.match(keyWarning("2027-11-28"), /2027-12-28/); assert.match(keyWarning("2028-01-01"), /BUFFER_API_KEY/);
   // Not connected, dropped off, or two of them: nothing is made there.
   v = await run({ channels: [chan("youtube"), chan("tiktok", { isDisconnected: true })] }); assert.match(v.wrong[0], /TikTok: it has lost its connection/); assert.deepEqual(v.made.map((m) => m.channelId), ["ch-youtube"]);
