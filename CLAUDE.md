@@ -3838,13 +3838,14 @@ two Production builds and every push to a branch triggers two Previews. On
 Hobby plan's 100-deployment cap by early afternoon, and the last two fixes sat
 unbuilt for hours — with the live site quietly serving the commit before them.
 
-**Each project skips what it does not need** (`ignoreCommand` in each app's
-`vercel.json`, set 2026-10-10). Neither builds a Preview: branch pushes are
-skipped outright. `compfinder-public` builds Production only when `apps/public`,
-`packages/core` or the root package files changed since its last deploy
-(`VERCEL_GIT_PREVIOUS_SHA`), so an app-only merge never touches the public
-page. A Preview you do want is a **Redeploy** from the dashboard, or delete the
-line. **An ignoreCommand may only exit 0 (skip) or 1 (build); any other code
+**Only `main` makes a deployment** (`git.deploymentEnabled` in each app's
+`vercel.json`, 2026-12-29). A build the `ignoreCommand` cancels STILL counts
+towards the 100 a day, so every branch push was spending two on nothing: 28
+December came to about 90, two thirds of it branches. A branch made before this
+keeps spending until it merges main. On main each project builds only when its own
+folder, `packages/core` or the root package files changed since its last deploy
+(`VERCEL_GIT_PREVIOUS_SHA`); a skipped one still counts, so push to main in
+batches. **An ignoreCommand may only exit 0 (skip) or 1 (build); any other code
 FAILS the deployment.** This file used to say a missing previous SHA "errors,
 which counts as build" — it does not: `git diff` exits 128, and that failed
 every Last Comp deploy from 2026-10-10 to 2026-11-26, because the last good
