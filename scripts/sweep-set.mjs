@@ -24,7 +24,7 @@ import { DEFAULT_SOLD_WINDOW } from "../apps/public/lib/windows.js";
 import { auditHeaders } from "./lib/audit-headers.mjs";
 import { gaugesFrom, listKind } from "../apps/public/lib/price-gauge.js";
 import { ours } from "../apps/public/lib/budget.js";
-import { DAILY_LIMIT } from "./lib/track-sold.mjs";
+import { DAILY_LIMIT, leftToday } from "./lib/track-sold.mjs";
 import { ERA, VALUABLE, cardsOf, dueSweeps, fromKept, gapsIn, gaugeSearches, isLow, passesFor, salesOf } from "./lib/bulk-sold.mjs";
 import { chunks, makeRest, pool } from "./lib/rest.mjs";
 import { lookups } from "./lib/usage.mjs";
@@ -182,7 +182,10 @@ if (!auto) {
   const runs = await call("sweep_runs?select=set_name,pass,lookups,failed,done_at&order=done_at.desc&limit=1000").catch((err) => { if (err.missing && dry) return []; throw err; });
   const today = new Date().toISOString().slice(0, 10), used = runs.filter((r) => r.done_at.slice(0, 10) === today).reduce((n, r) => n + r.lookups, 0);
   // Half the day's, however small the month has made it, less what an earlier run today used.
-  const usage = (await lookups(BASE))?.usage || null, budget = Math.max(0, Math.floor(ours(usage, DAILY_LIMIT) / 2) - used);
+  const usage = (await lookups(BASE))?.usage || null, allowed = ours(usage, DAILY_LIMIT);
+  // And never past the day's, when the tracker or the daily posts went first.
+  const looked = new Map((await call(`sold_cards?select=id,looked_at,tried_at&or=(looked_at.gte.${today},tried_at.gte.${today})&limit=1000`)).map((r) => [r.id, r]));
+  const budget = Math.max(0, Math.min(Math.floor(allowed / 2), leftToday(looked, allowed)) - used);
   const todo = plans.flatMap((p) => p.passes.map((x) => ({ set: p.set, pass: x.name, searches: x.searches.length })));
   const { picked, due } = dueSweeps(todo, runs, budget);
   console.log(`${todo.length} passes over ${plans.length} sets, ${todo.reduce((n, t) => n + t.searches, 0)} searches in all · ${due} due · room for ${budget} lookups today · doing ${picked.length}, ${picked.reduce((n, t) => n + t.searches, 0)} searches`);

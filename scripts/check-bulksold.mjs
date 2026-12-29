@@ -149,7 +149,7 @@ const kept = job.slice(job.indexOf("async function keep("), job.indexOf("const s
   eq("a price is only kept for a card that was searched for", /answered\.has\(`\$\{printing\}\|\$\{id\}`\)/.test(kept), true);
   eq("half a set is never written down as done", /if \(whole\) await call\("sweep_runs"/.test(kept), true);
   const track = readFileSync(new URL("./track-sold.mjs", import.meta.url), "utf8"), flow = readFileSync(new URL("../.github/workflows/track-sold.yml", import.meta.url), "utf8");
-  eq("the sweep takes half the day and the tracker what is left", [/ours\(usage, DAILY_LIMIT\) \/ 2\) - used/.test(job), /ours\(left, DAILY_LIMIT\)\) - sweptToday\)/.test(track), flow.indexOf("sweep-set.mjs --due") > 0 && flow.indexOf("sweep-set.mjs --due") < flow.indexOf("node scripts/track-sold.mjs")], [true, true, true]);
+  eq("the sweep takes half the day and the tracker what is left", [/Math\.min\(Math\.floor\(allowed \/ 2\), leftToday\(looked, allowed\)\) - used\)/.test(job), /ours\(left, DAILY_LIMIT\)\) - sweptToday\)/.test(track), flow.indexOf("sweep-set.mjs --due") > 0 && flow.indexOf("sweep-set.mjs --due") < flow.indexOf("node scripts/track-sold.mjs")], [true, true, true]);
   eq("and it checks it can keep them before a lookup is spent", job.indexOf("067_swept_prices.sql") < job.indexOf("await lookups(BASE)"), true);
   eq("it reads what is left by the name the site gives it", /left\?\.usage\?\.left/.test(job) && /left: remaining/.test(readFileSync(new URL("../apps/public/lib/budget.js", import.meta.url), "utf8")), true);
   eq("and stops at once if the site doesn't know the option", job.indexOf("json.ukOnly !== true") > 0 && job.indexOf("json.ukOnly !== true") < job.indexOf("pot.push"), true);
