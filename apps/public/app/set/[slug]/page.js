@@ -1,3 +1,5 @@
+import { articlesAbout } from "@/lib/articles";
+import { ReadAbout } from "../../articles/parts";
 import { notFound } from "next/navigation";
 import { everyCard, setView } from "./view";
 import SetCards from "./SetCards";
@@ -95,6 +97,7 @@ export default async function SetPage({ params }) {
       </PageHead>
       <div className="sheet"><div className="screen">
         <SetCards cards={cards} />
+        <ReadAbout articles={articlesAbout({ set: set.name })} />
         <AdNote style={{ marginTop: 34 }} />
         <p><a className="link" href={ebaySearchUrl(`Pokemon ${set.name}`, { sold: false, customId: cardCustomId("set-browse", { set: set.name }) })}
               target="_blank" rel={relFor("https://www.ebay.co.uk/", "noopener noreferrer")}>See {set.name} cards for sale on eBay</a></p>

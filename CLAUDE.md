@@ -573,6 +573,14 @@ stream` (the relay, only while streaming).
   at is counted or left out once, half a read is never shown as a total, and it
   spends no lookup.
 
+- `scripts/check-articles.mjs` — Last Comp's articles: none goes up without a writer's
+  name, somebody's approval and its day arriving, a draft needs the Studio's password,
+  and no eBay link in one.
+
+- `scripts/check-undeclared.mjs` — every name used in Last Comp's code is declared. A build
+  passes without one and the page breaks when it draws: the article links nearly took down
+  every priced card page that way on 2026-12-30.
+
 - `scripts/check-printings.mjs` — each version of a card on set and card pages: which prices
   show, when a guide stands in, and that it spends no lookup.
 
@@ -1966,6 +1974,19 @@ the site holds the key, so jobs ask `/api/usage` (AUDIT_TOKEN only).
 - **Not looked up is never "None for sale"** (`listingsKnown`).
 - `watch-lookups.mjs` tells Telegram, beside the ten-minute posting job.
 - If `/usage` can't be read, our jobs carry on as before and visitors get 300.
+
+## Articles (Last Comp, 2026-12-30)
+
+`/articles/<slug>`, one file each in `apps/public/lib/articles/` and a line in `ALL`. The plan
+is one on a Tuesday (`docs/LAST_COMP_REVIEW.md`, section 5).
+
+- **An article goes live by itself on its date, if `by` and `approved` are both filled in.**
+  They are people's names, and the page prints them. Never fill either in without being told who.
+- **Until then it is a draft**: a 404 for everybody but a device signed in to the Studio.
+- **Figures are written in the file with the day they were read** (`pricesFrom`), so the words
+  can't come to disagree with them. Read sales with `priceCard()`, and check a left-out sale's
+  seller through `marketOf()`: `itemLocation` is blanked once sales are sorted, so empty isn't UK.
+- The front page, matching card and set pages and the sitemap link to live ones by themselves.
 
 ## Five things that were wrong on Last Comp (2026-12-29)
 

@@ -531,6 +531,29 @@ button.pl-card:hover .art { transform:rotate(0) scale(1.02); }
 .prose ul { padding-left:22px; }
 .prose li, .changelist li { margin:0 0 11px; }
 .prose > p + p, .prose h2 + p { margin-top:12px; }
+.article { margin-top:0; font-size:17px; line-height:1.6; }
+.article p, .article ul { margin:0 0 16px; max-width:40em; }
+.article h2 { margin:38px 0 12px; font-size:24px; }
+.article ul { padding-left:22px; }
+.article li { margin:0 0 10px; }
+.article table { width:100%; margin:6px 0 24px; border-collapse:collapse; font-size:16px; line-height:1.4; }
+.article th, .article td { padding:11px 14px 11px 0; border-bottom:1px solid var(--rule); text-align:left; vertical-align:top; font-weight:500; }
+.article th:last-child, .article td:last-child { padding-right:0; }
+.article thead th { border-bottom:2px solid var(--ink); font-weight:700; }
+.article tbody th { font-weight:700; }
+.article footer { margin-top:44px; padding-top:4px; border-top:1px solid var(--rule); font-size:15px; line-height:1.55; color:var(--soft); }
+.article footer h2 { margin-top:20px; font-size:18px; color:var(--ink); }
+.article footer p { margin-bottom:12px; }
+.says + .article { margin-top:22px; }
+.looks { display:flex; gap:18px; margin:4px 0 24px; }
+.looks figure { flex:0 1 230px; min-width:0; margin:0; }
+.looks span { display:block; aspect-ratio:1; background-color:var(--side); background-repeat:no-repeat; }
+.looks figcaption { margin-top:8px; font-size:14.5px; line-height:1.4; color:var(--soft); }
+.artrow { padding:20px 0; border-bottom:1px solid var(--rule); }
+.artrow:first-child { padding-top:0; }
+.artrow h2 a { text-decoration:none; }
+.artrow h2 a:hover { text-decoration:underline; }
+.artrow p { margin:6px 0 0; color:var(--soft); }
 .changes { margin-top:0; padding:16px 0; border-bottom:1px solid var(--rule); }
 .changes summary { cursor:pointer; }
 .changes summary h2 { display:inline; }

@@ -38,7 +38,7 @@ function when(iso) {
     : d.toLocaleDateString("en-GB", { day: "numeric", month: "short" });
 }
 
-export default function CardScreen({ query, initial = null, set = null, siblings = [], pokemon = [] }) {
+export default function CardScreen({ query, initial = null, set = null, siblings = [], pokemon = [], articles = [] }) {
   // The window comes from the URL, and the workings link has to carry it or it
   // would explain a different number. Changing it narrows the sales already
   // here (use-card.js), so the address is changed in place without asking the
@@ -112,7 +112,7 @@ export default function CardScreen({ query, initial = null, set = null, siblings
   }
 
   return (
-    <Answer query={query} card={state.card} d={state.derived} set={set} siblings={siblings} pokemon={pokemon} pending={state.listingsPending} lookedUp={state.fromCache}
+    <Answer query={query} card={state.card} d={state.derived} set={set} siblings={siblings} pokemon={pokemon} articles={articles} pending={state.listingsPending} lookedUp={state.fromCache}
             days={days} setDays={setDays} />
   );
 }
@@ -168,7 +168,7 @@ function WhichOne({ query, candidates, fuzzy }) {
 /* -------------------------------------------------------------------------
    Screen 3 — the answer
 ------------------------------------------------------------------------- */
-function Answer({ query, card, d, set = null, siblings = [], pokemon = [], pending, lookedUp, days, setDays }) {
+function Answer({ query, card, d, set = null, siblings = [], pokemon = [], articles = [], pending, lookedUp, days, setDays }) {
   const [ask, setAsk] = useState("");
 
   const askPence = useMemo(() => {
@@ -444,6 +444,7 @@ function Answer({ query, card, d, set = null, siblings = [], pokemon = [], pendi
           {pokemon.length > 0 && (
             <p className="body">{pokemon.map((s) => <a className="link next" key={s.slug} href={`/pokemon/${s.slug}`}>Every {s.name} card</a>)}</p>
           )}
+          {articles.length > 0 && <p className="body">{articles.slice(0, 2).map((a) => <a className="link next" key={a.slug} href={a.path}>Read: {a.title}</a>)}</p>}
         </div>
       </div>
     </div></main>

@@ -1,6 +1,7 @@
 import { pricedCards, publishedSets } from "@/lib/card-page";
 import { rankedCards } from "@/lib/ranked-store";
 import { loadSetIndex } from "@/lib/set-board-store";
+import { articlePath, listArticles } from "@/lib/articles";
 import { siteUrl } from "@/lib/indexing";
 import { withUpcoming } from "@/lib/upcoming";
 import { loadSnapshot } from "@/lib/market/read";
@@ -37,6 +38,11 @@ export default async function sitemap() {
     { url: `${base}/privacy`, lastModified: now, changeFrequency: "yearly", priority: 0.3 },
     { url: `${base}/changelog`, lastModified: now, changeFrequency: "monthly", priority: 0.3 }
   ];
+
+  // Drafts, and ones whose day hasn't come, aren't in this list.
+  const articles = listArticles();
+  if (articles.length) staticPages.push({ url: `${base}/articles`, lastModified: new Date(articles[0].date), changeFrequency: "weekly", priority: 0.6 });
+  for (const a of articles) staticPages.push({ url: `${base}${articlePath(a)}`, lastModified: new Date(a.corrections.at(-1)?.date || a.date), changeFrequency: "monthly", priority: 0.7 });
 
   // Only once there is a snapshot: before that they say "not ready yet".
   const market = await loadSnapshot();

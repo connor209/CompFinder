@@ -3,6 +3,7 @@ import CardScreen from "./CardScreen";
 import { windowFromParam } from "@/lib/windows";
 import { pokemonLinks } from "../../pokemon/cached";
 import { pokemonInQuery, pokemonOn } from "@/lib/market/pokemon";
+import { articlePath, articlesAbout } from "@/lib/articles";
 import { rankedCards } from "@/lib/ranked-store";
 import { serverCard, findPublished, siblingsOf, cardPageDirectives } from "@/lib/card-page";
 
@@ -112,5 +113,6 @@ export default async function CardPage({ params, searchParams }) {
   // and the strip simply doesn't render.
   const { set, siblings } = siblingsOf(query, 6, ranked);
 
-  return <CardScreen query={query} initial={initial} set={set} siblings={siblings} pokemon={pokemon} />;
+  return <CardScreen query={query} initial={initial} set={set} siblings={siblings} pokemon={pokemon}
+    articles={articlesAbout({ q: published?.q || query }).map((a) => ({ slug: a.slug, title: a.title, path: articlePath(a) }))} />;
 }

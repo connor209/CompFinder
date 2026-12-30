@@ -11,12 +11,12 @@
  */
 const KINDS = {
   "": "home", card: "card", set: "set", sets: "sets", pokemon: "pokemon", market: "market", artist: "market", sealed: "sealed", item: "sealed",
-  japanese: "japanese", grading: "grading", play: "play", receipts: "receipts", wishlist: "wishlist", collection: "collection", links: "links", p: "post"
+  japanese: "japanese", grading: "grading", play: "play", receipts: "receipts", wishlist: "wishlist", collection: "collection", links: "links", articles: "articles", p: "post"
 };
 /** In plain words, for the morning message. */
 export const WORDS = {
   home: "front page", card: "card pages", set: "set pages", sets: "list of sets", pokemon: "Pokémon pages", market: "market pages", sealed: "sealed pages",
-  japanese: "Japanese cards", grading: "worth grading", play: "Higher or Lower", receipts: "the receipts", wishlist: "wishlist", collection: "collection", links: "the bio link", post: "post pages"
+  japanese: "Japanese cards", grading: "worth grading", play: "Higher or Lower", receipts: "the receipts", wishlist: "wishlist", collection: "collection", links: "the bio link", articles: "articles", post: "post pages"
 };
 
 /** Null for anything that isn't a page we count: pictures, the Studio, privacy, made-up addresses. */

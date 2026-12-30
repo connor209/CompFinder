@@ -8,6 +8,7 @@ import { snapshot, soldBoards } from "./market/cached";
 import { Pct } from "./market/parts";
 import { LANES } from "@/lib/market/facts";
 import { plotCards } from "@/lib/market/plot";
+import { articlePath, listArticles } from "@/lib/articles";
 import { cardPath, longDate, money, pctText } from "@/lib/market/format";
 
 /**
@@ -49,7 +50,7 @@ export default async function Home() {
   const [s, sold] = await Promise.all([snapshot(), soldBoards()]);
   const lanes = sold ? [{ key: "all", label: "Everything" }, ...Object.values(LANES)]
     .map(({ key, label }) => ({ key, label, plot: plotCards(sold.boards[key]) })).filter((l) => l.plot) : [];
-  const month = sold?.boards.all;
+  const month = sold?.boards.all, [article] = listArticles();
   return (
     <main className="home">
       <Splash />
@@ -92,6 +93,13 @@ export default async function Home() {
           {POINTS.map(([lead, rest]) => <div key={lead}><b>{lead}</b> <Info about={lead.toLowerCase()}>{rest}</Info></div>)}
         </div>
 
+        {article && (
+          <section className="panel">
+            <h2><Link className="link" href={articlePath(article)}>{article.title}</Link></h2>
+            <p className="body" style={{ marginTop: 6 }}>{article.standfirst}</p>
+          </section>
+        )}
+
         <section className="own">
           <div>
             <h2>What does your collection come to?</h2>
@@ -103,7 +111,7 @@ export default async function Home() {
         <footer className="foot">
           {/* The only way to BROWSE: the search box asks you to know the card. */}
           <p className="body">
-            <span className="links"><a className="link" href="/sets">Sets</a><Link className="link" href="/pokemon">By Pokémon</Link><Link className="link" href="/sealed">Sealed</Link><Link className="link" href="/japanese">Japanese</Link><Link className="link" href="/wishlist">Wishlist</Link><Link className="link" href="/play">Higher or Lower</Link></span>
+            <span className="links"><a className="link" href="/sets">Sets</a><Link className="link" href="/pokemon">By Pokémon</Link><Link className="link" href="/sealed">Sealed</Link><Link className="link" href="/japanese">Japanese</Link><Link className="link" href="/wishlist">Wishlist</Link><Link className="link" href="/play">Higher or Lower</Link>{article && <Link className="link" href="/articles">Articles</Link>}</span>
           </p>
           <p className="micro">
             eBay pays us commission if you buy through our eBay links, which are marked as ads. It never changes a price.
