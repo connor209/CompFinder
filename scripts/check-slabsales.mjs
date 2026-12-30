@@ -33,7 +33,7 @@ const card = { id: 1, name: "Greninja ex", number: "214", set: "Twilight Masquer
 const comp = (title, i, more = {}) => ({ title, itemPricePence: 9000, postagePence: 150, condition: GRADED, itemLocation: null, _source: { itemId: String(i), endedAt: "2026-12-01" }, ...more });
 const kept = slabsOf(card, [comp("Greninja EX 214/167 Ace Gem Mint 10 Twilight Masquerade SIR", 1), comp("PSA 10 Greninja ex 214/167", 2, { itemLocation: "from Japan" }),
   comp("Greninja ex 214/167 Japanese PSA 10", 3), comp("Greninja ex 106/167 PSA 10", 4), comp("Greninja ex 214/167 proxy PSA 10", 5), comp("Greninja ex 214/167 raw", 6, { condition: RAW }),
-  comp("Mewtwo 214/167 PSA 10", 7), comp("Greninja ex 214/167 PSA 10", 8, { _source: { itemId: "8" } })]);
+  comp("Mewtwo 214/167 PSA 10", 7), comp("Greninja ex 214/167 JP 2024 PSA 10", 9), comp("Greninja ex SV6a 214/167 PSA 10", 10), comp("Greninja ex 214/167 PSA 10 Sequential Set", 11), comp("Greninja ex 214/167 PSA 10", 8, { _source: { itemId: "8" } })]);
 assert.deepEqual(kept.map((s) => [s.item_id, s.company, s.pence, s.uk]), [["1", "ACE", 9150, true], ["2", "PSA", 9150, false]], "only this card, in English, with a date");
 
 assert.equal(setOfSearch("uk sellers only: surging sparks reverse (001,002) -ball"), "Surging Sparks");

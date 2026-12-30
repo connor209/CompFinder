@@ -1921,6 +1921,9 @@ each grade of each card. It reads saved searches only, visitors' ones included, 
 - **`lib/slab-sales.js` reads a title strictly.** No company or no grade written means null, two
   companies means null, and a sale that isn't plainly the card is nobody's. eBay's own "ungraded"
   beats a title saying PSA 10. Pristine and Black Label are `special`; 1st Edition is `first`.
+- **First dry run, every search held (30 Dec): 106,144 graded sales of 3,143 cards**, 17,236 from
+  UK sellers, 95% saying company and grade; 9,038 prices on 3 or more sales. Under 1% were over
+  3x from their own grade.
 - **Nothing on the site reads it yet.** The card page's grades still come from its own search.
 - The shared searches leave PSA and CGC out for cards numbered past the set's total, so for
   those the slabs come from the tracker's and visitors' searches.

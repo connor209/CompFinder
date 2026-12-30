@@ -57,17 +57,23 @@ function asRaw(title, name) {
     .replace("\u0001", own).replace(/\s+/g, " ").trim();
 }
 
+/** Japanese said the short way, or by a set code only Japan prints: "SV2a", "sm8b". And two slabs sold together. */
+const JAPAN = /\b(?:jp|jpn)\b|\bs(?:v|m)?\d{1,2}[a-z]\b/i, PAIR = /\bsequential\s+set\b/i;
+
 /** Every graded sale among `comps` that is plainly `card`, ready to keep. `card` is priceCard()'s. */
 export function slabsOf(card, comps, printing = "plain") {
   const settings = settingsForCard(card), tokens = buildCompTokens({ name: card.name, number: card.number }, card.q);
   const numbered = sameNumber(comps || [], card.number), elsewhere = new Set(otherSets(numbered, card)), out = new Map();
+  const judge = (t) => CompFinderPricing.classifyExclusion(t, settings.excludeKeywords, tokens, card.number, null, settings.subjectStamp, settings.subjectReverse);
+  // A card printed only in Japan doesn't mind the word; any other does.
+  const english = Boolean(judge(`${card.name} ${card.number} japanese`)) && !judge(`${card.name} ${card.number}`);
   const aceSpec = numbered.some((c) => /\bace\s*-?\s*spec\b/i.test(c.title || ""));
   for (const c of numbered) {
     const item = String(c._source?.itemId ?? ""), day = String(c._source?.endedAt || "").slice(0, 10), pence = Math.round(c.itemPricePence + (c.postagePence || 0));
     if (elsewhere.has(c) || !/^\d+$/.test(item) || !/^\d{4}-\d\d-\d\d$/.test(day) || !(pence > 0)) continue;
     const slab = readSlab(c, { ...card, aceSpec });
     if (!slab) continue;
-    if (CompFinderPricing.classifyExclusion(asRaw(c.title, card.name), settings.excludeKeywords, tokens, card.number, null, settings.subjectStamp, settings.subjectReverse)) continue;
+    if (PAIR.test(c.title) || (english && JAPAN.test(c.title)) || judge(asRaw(c.title, card.name))) continue;
     out.set(`${item}|${day}`, { card_id: Number(card.id), printing, item_id: item, sold_on: day, ...slab, pence, uk: marketOf(c) === UK });
   }
   return [...out.values()];
