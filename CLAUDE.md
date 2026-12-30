@@ -1909,7 +1909,7 @@ page and its picture.
   page says neither canonical nor `noindex`. Read it through `rankedCards()`.
 - **`/sets` and the sitemap read row 3 of `post_facets`**, written by
   `build-set-boards.mjs` at the end of the tracker's run. Until it has run,
-  `/sets` is what it was. `loadAllSets()` is now `/grading`'s.
+  `/sets` is what it was. `loadAllSets()` is now `/receipts`'.
 
 ## Graded sales are kept, not thrown away (Last Comp, 2026-12-30)
 
@@ -1924,7 +1924,7 @@ each grade of each card. It reads saved searches only, visitors' ones included, 
 - **First dry run, every search held (30 Dec): 106,144 graded sales of 3,143 cards**, 17,236 from
   UK sellers, 95% saying company and grade; 9,038 prices on 3 or more sales. Under 1% were over
   3x from their own grade.
-- **Nothing on the site reads it yet.** The card page's grades still come from its own search.
+- **`/grading` is the one page that reads it.** The card page's grades still come from its own search.
 - The shared searches leave PSA and CGC out for cards numbered past the set's total, so for
   those the slabs come from the tracker's and visitors' searches.
 
@@ -2103,9 +2103,11 @@ less the visitor's own grading cost and postage. No request of its own, ever.
   PSA's UK price and insured postage could not be confirmed, so postage starts
   blank and the answer says "before any postage". Recheck `EXAMPLE_FEE` now
   and then; it carries the date it was read.
-- **`/grading` rides on `loadAllSets()`**, the hourly cache read `/sets`
-  already makes. Under `MIN_BOARD` cards it says so, is noindex and leaves the
-  sitemap. How many of the 455 qualify on live data has not been measured.
+- **`/grading` is off the graded sales we keep** (`slab_prices`, 2026-12-30), listed each
+  morning by `build-set-boards.mjs` AFTER `keep-slabs.mjs`, so it covers every card we price,
+  not the 455. UK sales only on both sides, five each. Near mint raw where the card's page has it.
+  `rawTooLow()` drops a card whose PSA 1 to 4 sells for more than our raw price: that raw price
+  isn't one for a copy anyone grades. Under `MIN_BOARD` cards it says so and is noindex.
 
 ## The copy on the shelf is only the same card if it is the same printing
 

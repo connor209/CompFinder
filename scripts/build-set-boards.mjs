@@ -104,8 +104,7 @@ const worth = async () => {
 const sums = async () => {
   const [{ complete, receipts }, grading] = await Promise.all([loadAllSets({ budgetMs: Infinity }), worth()]), r = receiptsBoard({ complete, receipts });
   console.log(`receipts: ${r.looked} results for ${r.cards} cards, ${r.counted} counted${complete ? "" : " · not every card could be read"}`);
-  if (!complete || !receipts.length) return null;
-  return { complete, receipts, grading: grading || (await call(`post_facets?select=payload->grading&id=eq.${PUBLISHED_ROW}`))[0]?.grading || [] };
+  return complete && receipts.length ? { complete, receipts, grading: grading || (await call(`post_facets?select=payload->grading&id=eq.${PUBLISHED_ROW}`))[0]?.grading || [] } : null;
 };
 if (dry) {
   const both = await sums();
