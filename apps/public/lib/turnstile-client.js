@@ -173,13 +173,13 @@ function mount() {
   });
 
   const note = document.createElement("p");
-  note.textContent = "Quick check that you're a person — tap the box, and we'll carry on.";
+  note.textContent = "Quick check that you're a person. Tap the box and we'll carry on.";
   Object.assign(note.style, {
     margin: "0",
     maxWidth: "18em",
     textAlign: "center",
     font: "600 18px/1.5 var(--font-sans, system-ui, sans-serif)",
-    color: "var(--ink, #1E1B3A)"
+    color: "var(--ink, #14161A)"
   });
 
   slot = document.createElement("div");
@@ -197,7 +197,7 @@ function setInteractive(on) {
   if (!root) return;
   root.style.visibility = on ? "visible" : "hidden";
   root.style.pointerEvents = on ? "auto" : "none";
-  root.style.background = on ? "rgba(255, 185, 207, .97)" : "transparent";
+  root.style.background = on ? "rgba(255, 255, 255, .97)" : "transparent";
 }
 
 /**
