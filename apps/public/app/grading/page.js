@@ -37,7 +37,7 @@ const a = (label) => (/^ACE/.test(label) ? "an" : "a");
 const against = (r) => `${/^ACE/.test(r.label) ? "An" : "A"} ${r.label} leaves you ${r.diff > 0 ? `${money(r.diff)} better off` : `${money(-r.diff)} worse off`} (${r.count} sales)`;
 
 /** The line under the two prices: what a grade lower does, or on the list about lower grades, what the top one does. */
-const other = (r) => (r.at !== r.top ? against(r.top) : r.next ? against(r.next) : "Too few sales of anything lower to say");
+const other = (r) => (r.at.label !== r.top.label ? against(r.top) : r.next && against(r.next));
 
 export default async function GradingPage({ searchParams }) {
   const view = boardView((await searchParams)?.view), b = await board(view.key);
@@ -47,7 +47,7 @@ export default async function GradingPage({ searchParams }) {
         <>
           <span>What a slab has sold for, less eBay&rsquo;s cut and £{EXAMPLE_FEE.pence / 100} for grading, against selling the same card raw. Postage isn&rsquo;t taken off.</span>
           <span>£{EXAMPLE_FEE.pence / 100} is {EXAMPLE_FEE.who}&rsquo;s {EXAMPLE_FEE.service} price on {longDate(EXAMPLE_FEE.asOf)} and only an example. eBay&rsquo;s cut is a business seller&rsquo;s {feeWords()}. Tap a card to put in your own costs. Its page can count overseas sales too, so its figures may differ.</span>
-          <span>UK sellers only, on both sides, over 90 days. From {b.compared} cards with enough raw and graded sales, looked up {b.from === b.to ? `on ${longDate(b.to)}` : `between ${longDate(b.from)} and ${longDate(b.to)}`}. A grade needs {BOARD_SALES} sales to be here.{b.behind > 0 && ` ${b.behind} came out behind even at the top grade.`}</span>
+          <span>UK sellers only, on both sides, over 90 days. From {b.compared} cards with enough raw and graded sales, looked up {b.from === b.to ? `on ${longDate(b.to)}` : `between ${longDate(b.from)} and ${longDate(b.to)}`}. A grade needs {BOARD_SALES} sales to be here, so where only one is named the rest had too few.{b.behind > 0 && ` ${b.behind} came out behind even at the top grade.`}</span>
         </>)}>
         {b.ready ? "How much better off you’d be than selling it raw, if it comes back at that grade. Nobody can tell you the odds of that."
           : "Raw prices against graded ones, after costs."}
@@ -61,7 +61,7 @@ export default async function GradingPage({ searchParams }) {
             <nav className="seg" aria-label="Which cards">
               {BOARD_VIEWS.map((v, i) => <Link key={v.key} href={i ? `/grading?view=${v.key}` : "/grading"} rel={i ? "nofollow" : undefined} aria-current={v.key === view.key ? "page" : undefined}>{v.label}</Link>)}
             </nav>
-            <p className="micro">{b.found > b.rows.length ? `Top ${b.rows.length} of ${b.found} cards.` : `${b.found} ${b.found === 1 ? "card" : "cards"}.`} Raw prices mostly cover every condition, and on older cards that means a lot of worn copies. One good enough to grade sells for more raw, so the real gap is smaller.</p>
+            <p className="micro">{b.found > b.rows.length ? `Top ${b.rows.length} of ${b.found} cards.` : `${b.found} ${b.found === 1 ? "card" : "cards"}.`} Raw prices include worn copies, so the real gap is usually smaller.</p>
             <section className="panel board">
               {b.rows.map((r, i) => (
                 <Link className="mover" prefetch={false} href={cardPath(r.q)} key={r.id}>
@@ -71,7 +71,7 @@ export default async function GradingPage({ searchParams }) {
                     <b>{r.name}</b>
                     <span>{[r.number, r.set].filter(Boolean).join(" · ")}</span>
                     <span>{money(r.rawPence)} raw{r.nm ? ", near mint" : ""} ({r.rawCount} sales), {money(r.at.pence)} as {a(r.at.label)} {r.at.label} ({r.at.count} sales)</span>
-                    <span>{other(r)}</span>
+                    {other(r) && <span>{other(r)}</span>}
                   </span>
                   <span className="fig">
                     <b className="big">{money(r.at.diff)}</b>

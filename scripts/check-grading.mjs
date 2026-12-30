@@ -167,7 +167,7 @@ eq("a short list of its own doesn't unmake the page", gradingBoard(three, "nine"
 const build = readFileSync(join(ROOT, "scripts/build-set-boards.mjs"), "utf8"), flow = readFileSync(join(ROOT, ".github/workflows/track-sold.yml"), "utf8");
 ok("the list drops a raw price worn slabs beat, and one a page never leads with", /rawTooLow\(raw\.pence, mine\)/.test(build) && /uk_used >= Math\.max\(BOARD_SALES, MIN_UK_SALES\)/.test(build));
 ok("this morning's graded sales are filed before the list is made", flow.indexOf("keep-slabs.mjs") > 0 && flow.indexOf("keep-slabs.mjs") < flow.indexOf("build-set-boards.mjs"));
-ok("the page says raw prices include worn copies, in view", /lot of worn copies/.test(page.slice(page.indexOf("</PageHead>"))));
+ok("the page says raw prices include worn copies, in view", /include worn copies, so the real gap is usually smaller/.test(page.slice(page.indexOf("</PageHead>"))));
 ok("the page is drawn on the server", !/["']use client/.test(page));
 ok("a canonical or a noindex, never both", /ready \? \{ alternates: \{ canonical: "\/grading" \} \} : \{ robots: \{ index: false, follow: true \} \}/.test(page));
 ok("the sitemap asks the same function", /gradingBoard\(all\)/.test(read("app/sitemap.js")) && /all = await publishedSums/.test(read("app/sitemap.js")) && /if \(grading\.ready\) staticPages\.push\(\{ url: `\$\{base\}\/grading`/.test(read("app/sitemap.js")));
