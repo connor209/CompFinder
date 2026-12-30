@@ -62,12 +62,12 @@ export function slabTiers(comps, settings, tokens, number) {
  * grade has enough UK sales to answer, and everyone against everyone if not.
  */
 export function gradingSides(priced, card, settings, tokens) {
-  const uk = priced.ukLeads ? slabTiers(priced.ukComps, settings, tokens, card.number) : [];
+  const uk = priced.ukLeads ? slabTiers(priced.ukWithSlabs, settings, tokens, card.number) : [];
   const ukOnly = uk.some((t) => t.count >= MIN_SALES);
   const from = ukOnly ? { rec: priced.rec, pence: priced.pence, used: priced.used } : priced.wide;
   const bands = conditionBands((from.rec && from.rec.included) || [], settings, tokens, card.number, card.set);
   return {
-    tiers: ukOnly ? uk : slabTiers(priced.allComps, settings, tokens, card.number),
+    tiers: ukOnly ? uk : slabTiers(priced.withSlabs, settings, tokens, card.number),
     raw: { ...rawSide({ bands, pence: from.pence, used: from.used, viaName: priced.viaName }), uk: ukOnly }
   };
 }
@@ -215,11 +215,12 @@ export const ukTiers = (rows) => (rows || []).filter((r) => !r.special && !r.fir
 });
 
 /**
- * Whether even a badly worn copy in a slab, a 4 or lower from any seller,
- * comes out ahead of the raw price. Then that raw price isn't one for a copy
- * anyone would grade: a Rayquaza ex read £246 raw, and its PSA 1s sell for £416.
+ * Whether a copy too worn to be worth sending, a 6 or lower from any seller,
+ * comes out ahead of the raw price in a slab. Then the raw sales are mostly
+ * worse than that, and theirs isn't the price of a copy anyone would grade:
+ * Lugia 14 from Secret Wonders reads £35 raw, and its PSA 6s sell for £260.
  */
-export const rawTooLow = (rawPence, rows) => (rows || []).some((r) => !r.special && !r.first && Number(r.grade) <= 4 && r.used >= MIN_SALES
+export const rawTooLow = (rawPence, rows) => (rows || []).some((r) => !r.special && !r.first && Number(r.grade) <= 6 && r.used >= MIN_SALES
   && netPence(r.pence) - EXAMPLE_FEE.pence > netPence(rawPence));
 
 /** One card for the list, at the example fee and with no postage. Null when no grade can be compared. */

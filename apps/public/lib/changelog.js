@@ -27,6 +27,8 @@ export const CHANGELOG = [
   {
     date: "2026-12-30",
     changes: [
+      "Worth grading has a proper list. It now covers every card we have a UK price for, compares UK sales with UK sales, and can show the ones that pay without a 10, or cards under £20. It leaves out old cards where only worn copies sell raw, because the gap would look bigger than it is.",
+      "\"Is it worth grading?\" had gone quiet on card pages. When we stopped counting graded cards in raw prices, we stopped counting them there too, so most cards said we couldn't tell. It's back.",
       "Set pages now list every card in the set. You can search them, and put them in order of price or card number. Where too few have sold on eBay UK to say what a card goes for, you'll see its European average instead, and it says so.",
       "There was too much to read. Most of the explaining is now behind a small i beside the thing it's about. Hover over it or tap it."
     ]

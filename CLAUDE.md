@@ -2096,6 +2096,9 @@ less the visitor's own grading cost and postage. No request of its own, ever.
   PSA 8s dearer than twenty-three PSA 9s, and the first draft said an 8 pays.
 - **Companies are kept apart here**, unlike the engine: the visitor pays one
   of them, and their prices differ.
+- **Grades are priced off `withSlabs`, never `allComps`** (`priceCard()`). On 29 December slabs
+  were taken out of the raw list and the grades went with them: the panel, the PSA 10 prices and
+  `/grading` were near empty for a day.
 - **Slab sales go through `slabTiers()`**, which judges each as if that slab
   were the card. Core's `gradedBreakdown()` only checks the name, so Japanese,
   proxy and other-number slabs got in. The Studio uses it too.
@@ -2106,8 +2109,8 @@ less the visitor's own grading cost and postage. No request of its own, ever.
 - **`/grading` is off the graded sales we keep** (`slab_prices`, 2026-12-30), listed each
   morning by `build-set-boards.mjs` AFTER `keep-slabs.mjs`, so it covers every card we price,
   not the 455. UK sales only on both sides, five each. Near mint raw where the card's page has it.
-  `rawTooLow()` drops a card whose PSA 1 to 4 sells for more than our raw price: that raw price
-  isn't one for a copy anyone grades. Under `MIN_BOARD` cards it says so and is noindex.
+  `rawTooLow()` drops a card whose slabs at 6 or under sell for more than our raw price: only
+  worn copies of it sell raw. Under `MIN_BOARD` cards it says so and is noindex.
 
 ## The copy on the shelf is only the same card if it is the same printing
 

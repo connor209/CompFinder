@@ -157,7 +157,7 @@ eq("nor one with too few raw sales", boardRow({ raw: raw(5000, 2), tiers: [tier(
 // The kept graded sales behind the list (migration 068).
 const slab = (grade, uk_pence, uk_used = 6, more = {}) => ({ company: "PSA", grade: String(grade), special: false, first: false, used: uk_used, pence: uk_pence, uk_used, uk_pence, ...more });
 eq("only plain UK slabs on three sales or more are grades", ukTiers([slab("10.0", 30000), slab("9.5", 9000, 2), slab(10, 90000, 6, { special: true }), slab(9, 80000, 6, { first: true }), slab(8, 100, 0, { used: 40 })]).map((t) => [t.label, t.count, t.medianPence]), [["PSA 10", 6, 30000]]);
-eq("a raw price that worn slabs beat isn't a raw price to use", [rawTooLow(24600, [slab(1, 41600, 0, { used: 7, pence: 41600 })]), rawTooLow(68458, [slab(1, 49500, 0, { used: 6, pence: 49500 })]), rawTooLow(24600, [slab(8, 270800)]), rawTooLow(24600, [slab(1, 41600, 0, { used: 2, pence: 41600 })])], [true, false, false, false]);
+eq("a raw price that worn slabs beat isn't a raw price to use", [rawTooLow(24600, [slab(1, 41600, 0, { used: 7, pence: 41600 })]), rawTooLow(68458, [slab(1, 49500, 0, { used: 6, pence: 49500 })]), rawTooLow(3512, [slab(6, 26100)]), rawTooLow(24600, [slab(8, 270800)]), rawTooLow(24600, [slab(1, 41600, 0, { used: 2, pence: 41600 })])], [true, false, true, false, false]);
 const nine = boardRow({ raw: raw(5000), tiers: [tier(10, 40000), tier(9, 20000), tier(8, 12000), tier(7, 5000)] });
 eq("the lowest grade that pays is the one that list is about", [nine.low.label, nine.top.label, row(1, 20000).low], ["PSA 8", "PSA 10", null]);
 eq("five raw sales before a card is on the list", boardRow({ raw: raw(5000, 4), tiers: [tier(10, 90000)] }), null);

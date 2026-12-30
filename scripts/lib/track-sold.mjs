@@ -130,7 +130,7 @@ export const tooManyLost = (before, lost) => before >= 50 && lost > before * 0.1
 export function readLook(card, res, now = new Date()) {
   const comps = res.comps || [], at = now.toISOString(), q = queryForCard(card);
   const r = priceCard({ ...card, q }, comps);
-  const ten = slabTiers(r.allComps, settingsForCard({ ...card, q }), buildCompTokens({ name: card.name, number: card.number }, q), card.number).find((g) => g.label === "PSA 10");
+  const ten = slabTiers(r.withSlabs, settingsForCard({ ...card, q }), buildCompTokens({ name: card.name, number: card.number }, q), card.number).find((g) => g.label === "PSA 10");
   const days = Math.max(1, (saturatedFrom(res, comps) && visibleDaysFrom(comps, now.getTime())) || DEFAULT_SOLD_WINDOW);
   const row = {
     id: card.id, q, pence: r.pence, used: r.used, uk_pence: r.marketPence, uk_used: r.marketUsed,

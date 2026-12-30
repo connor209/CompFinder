@@ -27,7 +27,7 @@ function priced(x, comps) {
 
 /** What a post keeps from one lookup. */
 export function pricesFrom(x, comps) {
-  const { r, tens } = priced(x, comps), ten = tens(r.allComps);
+  const { r, tens } = priced(x, comps), ten = tens(r.withSlabs);
   return { sold: r.marketPence || null, sales: r.marketUsed || null, psa10: ten?.medianPence || null, salesPsa10: ten?.count || null };
 }
 
@@ -47,7 +47,7 @@ export function evidenceFor(x, comps, basis) {
   const { card, r, settings, tokens, tens } = priced(x, comps);
   const kept = new Map(), why = new Map();
   if (basis === "psa10") {
-    for (const c of r.allComps) if (tens([c])) kept.set(c._source, c);
+    for (const c of r.withSlabs) if (tens([c])) kept.set(c._source, c);
     for (const c of comps) {
       const g = CompFinderPricing.parseGrade(c.title);
       if (g?.company !== "PSA" || g.grade !== 10) { why.set(c._source, g ? "A slab, but not a PSA 10" : "Not a PSA 10"); continue; }
@@ -56,6 +56,7 @@ export function evidenceFor(x, comps, basis) {
     }
   } else {
     for (const c of r.marketRec?.included || []) kept.set(c._source, c);
+    for (const c of r.withSlabs) why.set(c._source, labelFor("graded"));
     // Overseas first, so a reason that says more about the sale is the one that stands.
     for (const c of r.allComps) if (marketOf(c) !== "UK") why.set(c._source, labelFor("nonUkLocation"));
     for (const c of [...(r.wide.rec?.excluded || []), ...(r.marketRec?.excluded || [])]) if (c.exclusionReason) why.set(c._source, labelFor(c.exclusionReason));

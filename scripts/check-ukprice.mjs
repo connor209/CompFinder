@@ -101,6 +101,10 @@ const g = page([...many(5, Q, 100), ...many(9, Q, 150, US), ...many(4, slab, 400
 eq("no UK slabs: overseas on both sides", [g.rawSide.uk, g.rawSide.pence === g.widePence, g.graded[0].medianPence], [false, true, 40000]);
 const h = page([...many(5, Q, 100), ...many(9, Q, 150, US), ...many(3, slab, 300), ...many(6, slab, 400, US)]);
 eq("three UK slabs: UK on both sides", [h.rawSide.uk, h.rawSide.pence, h.graded[0].medianPence, h.graded[0].count], [true, 10000, 30000, 3]);
+// eBay marks a slab "New (other)". It leaves the raw price on that, and for a day it left the grades with it.
+const told = (xs) => xs.map((c) => ({ ...c, condition: "New (other)" }));
+const t = page([...many(5, Q, 100), ...told(many(3, slab, 300)), ...told(many(6, slab, 400, US))]);
+eq("a slab eBay calls graded still prices its grade, and not the raw card", [t.marketPence, t.rawSide.uk, t.graded[0]?.label, t.graded[0]?.count, t.graded[0]?.medianPence], [10000, true, "PSA 10", 3, 30000]);
 eq("asked about as a slab, five UK slabs lead too", ((d) => [d.ukLeads, d.marketPence])(page([...many(5, slab, 300), ...many(6, slab, 400, US)], slab)), [true, 30000]);
 
 /* -- two prices under one number: the anniversary reprint ------------------ */

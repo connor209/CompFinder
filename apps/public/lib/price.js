@@ -53,6 +53,8 @@ export function priceCard(card, comps = [], { market = UK } = {}) {
   const early = new Set(preorders(numbered, card.set));
   const guarded = numbered.filter((c) => !elsewhere.has(c) && !slabs.has(c) && !early.has(c));
   const { chosen, rest } = splitByMarket(guarded, market);
+  // Out of a raw price, but they are what a graded one is made of.
+  const withSlabs = numbered.filter((c) => !elsewhere.has(c) && !early.has(c));
   const all = [...chosen, ...rest];
 
   const plain = (list) => CompFinderPricing.recommend(list, settings, tokens, "sold", card.number, card.set);
@@ -134,8 +136,10 @@ export function priceCard(card, comps = [], { market = UK } = {}) {
     marketRec,
     ukLeads,
     wide,
-    ukComps: chosen,
     allComps: all,
+    // The same sales with the slabs still in: for anything that prices a grade.
+    ukWithSlabs: splitByMarket(withSlabs, market).chosen,
+    withSlabs,
     // rawPence ONLY. finalPence is a recommended LISTING price — floored at
     // £2.49 and rounded up a 50p charm ladder — which belongs to the business
     // app, where a listing floor is exactly right. This page answers "what is
