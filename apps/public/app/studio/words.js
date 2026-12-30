@@ -1,6 +1,6 @@
 "use client";
 import { useState } from "react";
-import { SHAPES, SHAPE_LABELS, captions, pagesOf, picturePath } from "@/lib/studio/post";
+import { SHAPES, SHAPE_LABELS, captions, formatOf, pagesOf, picturePath } from "@/lib/studio/post";
 import VideoMaker from "./VideoMaker";
 
 /** Copy to the clipboard, and say whether it worked. */
@@ -17,7 +17,7 @@ export function Outbox({ post, site }) {
   const [shape, setShape] = useState("portrait");
   const [said, copy, setSaid] = useCopy();
   const n = pagesOf(post).length;
-  const c = captions(post);
+  const c = captions(post), worth = formatOf(post) === "worth";
   const src = (i, s = shape) => picturePath(post, s, i);
   const saveAll = async () => {
     for (let i = 1; i <= n; i++) {
@@ -46,14 +46,19 @@ export function Outbox({ post, site }) {
       <div className="keep">
         <button type="button" className="btn" onClick={saveAll}>Save {n > 1 ? `${n} pictures` : "picture"}</button>
         <button type="button" className="btn ghost phone-only" onClick={share}>Share</button>
-        <button type="button" className="btn ghost" onClick={() => copy("Instagram words", c.instagram)}>Copy for Instagram</button>
-        <button type="button" className="btn ghost" onClick={() => copy("X words", c.x)}>Copy for X</button>
-        <button type="button" className="btn ghost" onClick={() => copy("X reply", c.reply)}>Copy X reply</button>
+        {worth ? <>
+          <button type="button" className="btn ghost" onClick={() => copy("Reply", c.comment)}>Copy the reply</button>
+          <button type="button" className="btn ghost" onClick={() => copy("Reply with no link", c.plain)}>Copy it with no link</button>
+        </> : <>
+          <button type="button" className="btn ghost" onClick={() => copy("Instagram words", c.instagram)}>Copy for Instagram</button>
+          <button type="button" className="btn ghost" onClick={() => copy("X words", c.x)}>Copy for X</button>
+          <button type="button" className="btn ghost" onClick={() => copy("X reply", c.reply)}>Copy X reply</button>
+        </>}
         <button type="button" className="btn ghost" onClick={() => copy("Link", `${site}/p/${post.code}`)}>Copy link</button>
       </div>
-      <p className="micro" role="status">{said || `Leads to lastcomp.co.uk/p/${post.code}. Use the link as a story sticker.`}</p>
-      <VideoMaker post={post} />
-      <details className="post"><summary>Read the words</summary><pre>{c.instagram}</pre><pre>{c.x}</pre><pre>{c.reply}</pre><pre>{`Picture description: ${c.alt}`}</pre>{c.answers && <pre>{`Description of the picture with the answers: ${c.answers}`}</pre>}</details>
+      <p className="micro" role="status">{said || `Leads to lastcomp.co.uk/p/${post.code}. ${worth ? "Some groups take links down: the address is on the picture too." : "Use the link as a story sticker."}`}</p>
+      {!worth && <VideoMaker post={post} />}
+      <details className="post"><summary>Read the words</summary>{worth ? <pre>{c.comment}</pre> : <><pre>{c.instagram}</pre><pre>{c.x}</pre><pre>{c.reply}</pre></>}<pre>{`Picture description: ${c.alt}`}</pre>{c.answers && <pre>{`Description of the picture with the answers: ${c.answers}`}</pre>}</details>
     </div>
   );
 }

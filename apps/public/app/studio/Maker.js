@@ -4,29 +4,32 @@ import Link from "next/link";
 import { CARD_TYPES, LANGS, SEALED_TYPES } from "@/lib/market/items-shared";
 import { money, pctText } from "@/lib/market/format";
 import { COUNT, IDEA_COUNTS, fillBudget, mixed, wordsFor, wordsForFormat } from "@/lib/studio/ideas";
-import { BASES, FORMATS, FROM, MAX_ITEMS, PER_PAGE, SHAPES, SHAPE_LABELS, UNDER, codeFor, exact, pagesOf, problems, totalOf } from "@/lib/studio/post";
+import { BASES, FORMATS, FROM, MAX_ITEMS, PER_PAGE, SHAPES, SHAPE_LABELS, UNDER, codeFor, exact, itemPrice, pagesOf, problems, totalOf, worthItem } from "@/lib/studio/post";
 import { byPrice as sorted, dearestFirst, lookAll, namesOf } from "@/lib/studio/lookups";
 import { readTray, switchTray, writeTray } from "@/lib/studio/tray";
 import { price } from "@/lib/use-card";
-import { pricesFrom } from "@/lib/studio/evidence";
+import { pricesFrom, rangeOf } from "@/lib/studio/evidence";
+import { searchOf, versionLabel, versionOf } from "@/lib/studio/versions";
+import { lotText } from "@/lib/studio/worth";
 import { DEFAULT_SOLD_WINDOW } from "@/lib/windows";
 import { CardArt } from "../ui";
-import { Evidence, SaveSales } from "./Evidence";
+import { Evidence, SaveSales, readSales } from "./Evidence";
+import { Lot, WorthRow } from "./WorthRow";
 import { Outbox } from "./words";
 
 const DRAFT = "lc-studio-draft";
-const EMPTY = { format: "grid", from: "high", budget: 5000, title: "", subtitle: "", basis: "guide", source: "", items: [], per: 15, dark: false, rank: true, qr: true, tilt: true, under: "auto", code: "", feedAt: "" };
+const EMPTY = { format: "grid", from: "high", budget: 5000, title: "", subtitle: "", basis: "guide", source: "", items: [], per: 15, dark: false, rank: true, qr: true, tilt: true, under: "auto", code: "", feedAt: "", rest: null, restPence: null, buying: true };
 const FILTER = { kind: "card", lang: "en", set: "", name: "", lane: "", artist: "", cardType: "", rarity: "", sealedType: "", min: "", max: "", sort: "value" };
 // "Dearest on eBay UK": Cardmarket suggests this many more than are wanted, and eBay's prices pick.
 const SPARE = 10;
-const byEbay = (f, format) => f.sort === "ebay" && f.kind === "card" && f.lang === "en" && !["swing", "budget"].includes(format);
+const byEbay = (f, format) => f.sort === "ebay" && f.kind === "card" && f.lang === "en" && !["swing", "budget", "worth"].includes(format);
 const priceOf = (x, basis) => (basis === "guide" ? x.pence : x[basis]) || null;
 const forInput = (iso) => { if (!iso) return ""; const d = new Date(iso); return new Date(d - d.getTimezoneOffset() * 60000).toISOString().slice(0, 16); };
 const qs = (o) => new URLSearchParams(Object.entries(o).filter(([, v]) => v !== "" && v != null)).toString();
 
 export default function Maker({ facets, eras, ideas, open, fromTray }) {
   // A saved post keeps the prices it went out with; its guide prices are re-read below.
-  const [post, setPost] = useState(() => (open ? { ...EMPTY, ...open, items: open.items.map((x) => ({ ...x, [open.basis]: x.pence, looked: open.basis, salesPsa10: open.basis === "psa10" ? x.sales : null })) } : EMPTY));
+  const [post, setPost] = useState(() => (open ? { ...EMPTY, ...open, items: open.items.map((x) => ({ ...x, ...(open.format === "worth" ? {} : { [open.basis]: x.pence }), looked: open.basis, salesPsa10: open.basis === "psa10" ? x.sales : null })) } : EMPTY));
   const [replacing, setReplacing] = useState(open?.code || null);
   const [saved, setSaved] = useState(null);
   const [said, setSaid] = useState("");
@@ -38,6 +41,7 @@ export default function Maker({ facets, eras, ideas, open, fromTray }) {
   const [checking, setChecking] = useState(null);
   const loaded = useRef(false);
   const top = useRef(null);
+  const typing = useRef(null);
 
   const change = useCallback((patch) => { setSaved(null); setPost((p) => ({ ...p, ...(typeof patch === "function" ? patch(p) : patch) })); }, []);
   const ask = useCallback(async (params) => {
@@ -93,6 +97,7 @@ export default function Maker({ facets, eras, ideas, open, fromTray }) {
   const about = useRef({ title: "", subtitle: "" });
   const unmixed = useRef([]);
   const setKind = (format, budget = post.budget) => {
+    const worth = format === "worth", left = post.format === "worth" && !worth;
     const before = unmixed.current, key = (list) => list.map((x) => x.id).join();
     if (format === "guess" && post.format !== "guess") unmixed.current = post.items;
     change((p) => {
@@ -102,11 +107,11 @@ export default function Maker({ facets, eras, ideas, open, fromTray }) {
       if (format === "guess" && p.format !== "guess") items = mixed(p.items);
       else if (format !== "guess" && p.format === "guess" && key(mixed(before)) === key(p.items)) items = before.map((x) => p.items.find((y) => y.id === x.id));
       // Only words nobody has touched are changed for you.
-      return { format, budget, items, ...(format === "swing" ? { basis: "guide" } : {}), ...(!p.title || p.title === was.title ? { title: now.title } : {}), ...(!p.subtitle || p.subtitle === was.subtitle ? { subtitle: now.subtitle } : {}) };
+      return { format, budget, items, ...(format === "swing" ? { basis: "guide" } : {}), ...(worth && p.format !== "worth" ? { basis: "sold", per: 6, feedAt: "" } : left ? { per: 15 } : {}), ...(!p.title || p.title === was.title ? { title: now.title } : {}), ...(!p.subtitle || p.subtitle === was.subtitle ? { subtitle: now.subtitle } : {}) };
     });
   };
   const { max: holds, needs } = FORMATS[post.format];
-  const swing = post.format === "swing", canEbay = byEbay({ ...f, sort: "ebay" }, post.format);
+  const swing = post.format === "swing", worth = post.format === "worth", canEbay = byEbay({ ...f, sort: "ebay" }, post.format);
   // Old prices for "Then and now", asked for once a card.
   const wantOld = swing ? post.items.slice(0, holds).filter((x) => x.swings === undefined).map((x) => x.id).join(",") : "";
   useEffect(() => {
@@ -117,8 +122,8 @@ export default function Maker({ facets, eras, ideas, open, fromTray }) {
   // One card's UK sold and PSA 10 prices, as the post keeps them. One a price
   // build looked up this week is already here, and free.
   const lookOne = async (x) => {
-    if (x.ebay) return x.ebay;
-    const res = await price(x.q, true, DEFAULT_SOLD_WINDOW);
+    if (x.ebay && versionOf(x) === "plain") return x.ebay;
+    const res = await price(searchOf(x), true, DEFAULT_SOLD_WINDOW);
     return { looked: "both", at: new Date().toISOString().slice(0, 10), ...pricesFrom(x, res.comps || []) };
   };
 
@@ -165,13 +170,23 @@ export default function Maker({ facets, eras, ideas, open, fromTray }) {
   // own card pages, so a card looked up today costs nothing.
   const english = post.items.filter((x) => x.kind === "card" && x.lang === "en" && x.q);
   const wantSold = post.basis === "sold" || post.basis === "psa10";
-  const unlooked = wantSold ? english.filter((x) => x.looked !== "both" && x.looked !== post.basis) : [];
+  const unlooked = wantSold ? english.filter((x) => x.looked !== "both" && x.looked !== post.basis && !(worth && worthItem(x).own)) : [];
   useEffect(() => {
-    if (unlooked.some((x) => x.ebay)) setPost((p) => {
-      const items = p.items.map((x) => (x.ebay && x.looked !== "both" && x.looked !== p.basis ? { ...x, ...x.ebay } : x));
+    if (unlooked.some((x) => x.ebay && versionOf(x) === "plain")) setPost((p) => {
+      const items = p.items.map((x) => (x.ebay && versionOf(x) === "plain" && x.looked !== "both" && x.looked !== p.basis ? { ...x, ...x.ebay } : x));
       return { ...p, items: p.format === "grid" && dearestFirst(p.items, p.basis) ? sorted(items, p.basis) : items };
     });
   }, [unlooked]);
+  // A price we already held comes without its range. The sales behind it were kept, so reading one off them is free.
+  const unranged = worth ? english.filter((x) => x.sold && x.saleLow === undefined) : [], wantRange = unranged.map((x) => `${x.id}:${versionOf(x)}`).join();
+  useEffect(() => {
+    if (!wantRange) return;
+    readSales(unranged, "sold").then((r) => {
+      const got = new Map(unranged.map((x) => [`${x.id}:${versionOf(x)}`, rangeOf((r.sales?.[x.id]?.used || []).map((s) => s.pence))]));
+      setPost((p) => ({ ...p, items: p.items.map((x) => { const g = got.get(`${x.id}:${versionOf(x)}`); return g && x.saleLow === undefined ? { ...x, ...g } : x; }) }));
+    });
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [wantRange]);
   const stop = useRef(false);
   const lookUp = async () => {
     stop.current = false;
@@ -187,9 +202,9 @@ export default function Maker({ facets, eras, ideas, open, fromTray }) {
 
   const wire = useMemo(() => ({
     ...post, code: post.code || codeFor(post), feedAt: post.feedAt || null,
-    items: post.items.map((x) => ({ id: x.id, name: x.name, sold: x.sold, psa10: x.psa10, typed: x.typed, at: x.at, sales: post.basis === "psa10" ? x.salesPsa10 : x.sales }))
-  }), [post]);
-  const shown = useMemo(() => ({ ...post, items: post.items.map((x) => ({ ...x, listed: x.listed ?? x.lowPence != null, pence: priceOf(x, post.basis), ...(post.format === "swing" ? { then: x.swings === undefined ? undefined : x.swings?.[post.from] || null } : {}), sales: post.basis === "psa10" ? x.salesPsa10 : post.basis === "sold" ? x.sales : null })) }), [post]);
+    items: post.items.map((x) => ({ id: x.id, name: x.name, sold: x.sold, psa10: x.psa10, typed: x.typed, at: x.at, sales: post.basis === "psa10" ? x.salesPsa10 : x.sales, ...(worth ? { ...worthItem(x), sold: x.sold } : {}) }))
+  }), [post, worth]);
+  const shown = useMemo(() => ({ ...post, items: post.items.map((x) => ({ ...x, listed: x.listed ?? x.lowPence != null, pence: priceOf(x, post.basis), ...(post.format === "swing" ? { then: x.swings === undefined ? undefined : x.swings?.[post.from] || null } : {}), sales: post.basis === "psa10" ? x.salesPsa10 : post.basis === "sold" ? x.sales : null, ...(worth ? worthItem(x) : {}) })) }), [post, worth]);
   const { stop: blockers, look } = problems(shown);
   // A card nobody has looked up yet isn't one with no price: the button says so instead.
   const toFix = unlooked.length ? blockers.filter((t) => !t.startsWith(`No ${BASES[post.basis].label} price`)) : blockers;
@@ -216,7 +231,7 @@ export default function Maker({ facets, eras, ideas, open, fromTray }) {
         {post.format === "budget" && <Spend value={post.budget} onChange={(n) => setKind("budget", n)} />}
       </section>
       <div className="mk-find">
-        <section>
+        {!worth && <><section>
           <h2>Today&rsquo;s ideas</h2>
           <div className="pills">{ideas.map((i) => <button type="button" key={i.key} className="link" disabled={!!busy} onClick={() => useIdea(i)}>{i.label}</button>)}</div>
         </section>
@@ -245,25 +260,26 @@ export default function Maker({ facets, eras, ideas, open, fromTray }) {
             <button className="btn" disabled={!!busy}>{busy === "fill" ? "Filling…" : post.items.length ? "Replace the post with this" : "Fill the post"}</button>
             {byEbay(f, post.format) && <p className="micro full">{busy.startsWith("Looking") ? <>{busy} <button type="button" className="link" onClick={() => { stop.current = true; }}>Stop</button></> : `Cardmarket suggests ${(needs || Math.min(count, holds)) + SPARE} cards and eBay UK sold prices pick the ${needs || Math.min(count, holds)}. Uses up to ${(needs || Math.min(count, holds)) + SPARE} of the month’s eBay lookups; any a price build looked up this week are free.`}</p>}
           </form>
-        </section>
+        </section></>}
 
         <section>
-          <h2>Add one by one</h2>
-          <div className="searchfield"><input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Name, number or set, any language" aria-label="Find something to add" autoComplete="off" /></div>
+          <h2>{worth ? "Which cards are they?" : "Add one by one"}</h2>
+          <div className="searchfield"><input ref={typing} value={q} onChange={(e) => setQ(e.target.value)} placeholder={worth ? "Misty's Seadra gym" : "Name, number or set, any language"} aria-label="Find something to add" autoComplete="off" /></div>
           {found && (
             <div className="found">
               {!found.rows.length && <p className="micro">Nothing called that. Japanese cards are listed under their English names.</p>}
               {found.rows.map((x) => (
-                <button type="button" key={x.id} className="foundrow" aria-pressed={have.has(x.id)} onClick={() => (have.has(x.id) ? drop(x.id) : add(x))}>
+                <button type="button" key={x.id} className="foundrow" aria-pressed={have.has(x.id)} onClick={() => { if (have.has(x.id)) { drop(x.id); return; } add(x); if (worth) { setQ(""); typing.current?.focus(); } }}>
                   <CardArt src={x.image} alt="" className={`mini${x.kind === "sealed" ? " product" : ""}`} />
                   <span className="who"><b>{x.name}</b><span>{[x.number, x.set, x.lang !== "en" && LANGS[x.lang]].filter(Boolean).join(", ")}</span></span>
-                  <b>{money(x.pence)}</b><span className="tick">{have.has(x.id) ? "Added" : "Add"}</span>
+                  {!worth && <b>{money(x.pence)}</b>}<span className="tick">{have.has(x.id) ? "Added" : "Add"}</span>
                 </button>
               ))}
               {found.total > found.rows.length && <p className="micro">{found.total - found.rows.length} more. Add another word.</p>}
             </div>
           )}
-          <p className="micro" style={{ marginTop: 8 }}>You can also press &ldquo;Add to a post&rdquo; on any card, sealed product or list as you look round the site. They wait in a tray until you come back here.</p>
+          {worth && <p className="micro" style={{ marginTop: 8 }}>Part of the name and the number is quickest: &ldquo;cinderace 36&rdquo;. Check the picture, then choose the version on the card itself.</p>}
+          {!worth && <p className="micro" style={{ marginTop: 8 }}>You can also press &ldquo;Add to a post&rdquo; on any card, sealed product or list as you look round the site. They wait in a tray until you come back here.</p>}
         </section>
       </div>
 
@@ -301,13 +317,13 @@ export default function Maker({ facets, eras, ideas, open, fromTray }) {
             <label className="full">Title<input value={post.title} maxLength={60} onChange={(e) => change({ title: e.target.value })} /></label>
             <label className="full">Line under it<input value={post.subtitle} maxLength={90} onChange={(e) => change({ subtitle: e.target.value })} /></label>
             <label className="full">Web address: lastcomp.co.uk/p/<input value={post.code || ""} placeholder={codeFor(post) || "gengar"} disabled={!!replacing} onChange={(e) => change({ code: e.target.value.toLowerCase().replace(/[^a-z0-9-]/g, "").slice(0, 32) })} /></label>
-            {!swing && <label>Prices<select value={post.basis} onChange={(e) => { const basis = e.target.value; change((p) => ({ basis, items: p.format === "grid" && dearestFirst(p.items, p.basis) ? sorted(p.items, basis) : p.items })); }}>{Object.entries(BASES).map(([k, b]) => <option key={k} value={k}>{b.label}</option>)}</select></label>}
+            {!swing && !worth && <label>Prices<select value={post.basis} onChange={(e) => { const basis = e.target.value; change((p) => ({ basis, items: p.format === "grid" && dearestFirst(p.items, p.basis) ? sorted(p.items, basis) : p.items })); }}>{Object.entries(BASES).map(([k, b]) => <option key={k} value={k}>{b.label}</option>)}</select></label>}
             {swing && <label>Compare today with<select value={post.from} onChange={(e) => change((p) => ({ from: e.target.value, subtitle: p.subtitle.replace(/^(Highest|Lowest)(?= price in 120 days)/, e.target.value === "low" ? "Lowest" : "Highest") }))}>{Object.entries(FROM).map(([k, l]) => <option key={k} value={k}>{l} in 120 days</option>)}</select></label>}
-            {!swing && <label>Under the name<select value={post.under} onChange={(e) => change({ under: e.target.value })}>{Object.entries(UNDER).map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select></label>}
-            {!needs && !swing && <label>On each picture<select value={post.per} onChange={(e) => change({ per: Number(e.target.value) })}>{PER_PAGE.map((n) => <option key={n} value={n}>Up to {n}</option>)}</select></label>}
+            {!swing && !worth && <label>Under the name<select value={post.under} onChange={(e) => change({ under: e.target.value })}>{Object.entries(UNDER).map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select></label>}
+            {!needs && !swing && <label>{worth ? "On the picture" : "On each picture"}<select value={post.per} onChange={(e) => change({ per: Number(e.target.value) })}>{PER_PAGE.map((n) => <option key={n} value={n}>Up to {n}</option>)}</select></label>}
             <label>Colour<select value={post.dark ? "dark" : "light"} onChange={(e) => change({ dark: e.target.value === "dark" })}><option value="light">White</option><option value="dark">Black</option></select></label>
             {post.basis === "typed" && <label className="full">Where the prices came from<input value={post.source} maxLength={60} placeholder="PSA 10 auction results, December 2026" onChange={(e) => change({ source: e.target.value })} /></label>}
-            <label className="full">Give it to your scheduler at<input type="datetime-local" value={forInput(post.feedAt)} onChange={(e) => change({ feedAt: e.target.value ? new Date(e.target.value).toISOString() : "" })} /></label>
+            {!worth && <label className="full">Give it to your scheduler at<input type="datetime-local" value={forInput(post.feedAt)} onChange={(e) => change({ feedAt: e.target.value ? new Date(e.target.value).toISOString() : "" })} /></label>}
           </div>
           <div className="checks">
             {[["grid", "guess"].includes(post.format) && ["rank", "Numbered"], ["tilt", "Tilted cards"], ["qr", "QR code"]].filter(Boolean).map(([k, l]) => <label key={k}><input type="checkbox" checked={post[k]} onChange={(e) => change({ [k]: e.target.checked })} />{l}</label>)}
@@ -316,7 +332,8 @@ export default function Maker({ facets, eras, ideas, open, fromTray }) {
 
         {post.items.length > 0 && (
           <section className="panel">
-            <div className="boardhead"><h2>On it <em>{post.items.length}{post.format === "budget" && `, ${exact(totalOf(shown))} in all`}</em></h2><button type="button" className="link" onClick={byPrice}>Sort by price</button></div>
+            <div className="boardhead"><h2>On it <em>{post.items.length}{post.format === "budget" && `, ${exact(totalOf(shown))} in all`}{worth && shown.items.some((x) => x.pence) && `, ${lotText(shown)}`}</em></h2>{!worth && <button type="button" className="link" onClick={byPrice}>Sort by price</button>}</div>
+            {worth && <Lot post={post} change={change} />}
             {wantSold && english.some((x) => x[post.basis]) && <SaveSales items={english.filter((x) => x[post.basis])} basis={post.basis} name={post.code || codeFor(post)} />}
             {post.items.map((x, i) => (
               <Fragment key={x.id}>
@@ -325,18 +342,19 @@ export default function Maker({ facets, eras, ideas, open, fromTray }) {
                 <CardArt src={x.image} alt="" className={`mini${x.kind === "sealed" ? " product" : ""}`} />
                 <span className="who">
                   <input aria-label={`Name on the picture, ${x.name}`} value={x.name} maxLength={48} onChange={(e) => edit(x.id, { name: e.target.value })} />
-                  <span>{[x.number, x.set, x.lang !== "en" && LANGS[x.lang], x.month != null && `${pctText(x.month)} in 30 days`, swing && x.swings?.[post.from] && `${money(x.swings[post.from].pence)} at its ${post.from === "low" ? "lowest" : "highest"}`].filter(Boolean).join(", ")}</span>
+                  <span>{[worth && versionLabel(x), x.number, x.set, x.lang !== "en" && LANGS[x.lang], !worth && x.month != null && `${pctText(x.month)} in 30 days`, swing && x.swings?.[post.from] && `${money(x.swings[post.from].pence)} at its ${post.from === "low" ? "lowest" : "highest"}`].filter(Boolean).join(", ")}</span>
                   {wantSold && x.q && (x.looked === "both" || x.looked === post.basis) && <button type="button" className="link seesales" aria-expanded={checking === x.id} onClick={() => setChecking(checking === x.id ? null : x.id)}>{checking === x.id ? "Hide the sales" : "See the sales"}</button>}
                 </span>
                 {post.basis === "typed" ? <label className="askbox sm">£<input inputMode="decimal" aria-label={`Price for ${x.name}`} defaultValue={x.typed ? (x.typed / 100).toFixed(2) : ""} onChange={(e) => { const n = Math.round(parseFloat(e.target.value.replace(/[^0-9.]/g, "")) * 100); edit(x.id, { typed: n > 0 ? n : null, at: new Date().toISOString().slice(0, 10) }); }} /></label>
-                  : <b>{money(priceOf(x, post.basis))}</b>}
+                  : <b>{worth ? itemPrice(worthItem(x), post) : money(priceOf(x, post.basis))}</b>}
                 <span className="mv">
-                  <button type="button" aria-label={`Move ${x.name} up`} disabled={!i} onClick={() => move(i, -1)}>↑</button>
-                  <button type="button" aria-label={`Move ${x.name} down`} disabled={i === post.items.length - 1} onClick={() => move(i, 1)}>↓</button>
+                  {!worth && <><button type="button" aria-label={`Move ${x.name} up`} disabled={!i} onClick={() => move(i, -1)}>↑</button>
+                  <button type="button" aria-label={`Move ${x.name} down`} disabled={i === post.items.length - 1} onClick={() => move(i, 1)}>↓</button></>}
                   <button type="button" aria-label={`Take ${x.name} off`} onClick={() => drop(x.id)}>✕</button>
                 </span>
               </div>
-              {checking === x.id && wantSold && <Evidence x={x} basis={post.basis} posted={x[post.basis] || null} onUse={(e) => edit(x.id, { [post.basis]: e.pence, [post.basis === "psa10" ? "salesPsa10" : "sales"]: e.used.length, at: e.at })} />}
+              {worth && <WorthRow x={x} busy={!!busy} edit={(patch) => edit(x.id, patch)} />}
+              {checking === x.id && wantSold && <Evidence x={x} basis={post.basis} posted={x[post.basis] || null} onUse={(e) => edit(x.id, { ...(worth ? { saleLow: e.saleLow, saleHigh: e.saleHigh } : {}), [post.basis]: e.pence, [post.basis === "psa10" ? "salesPsa10" : "sales"]: e.used.length, at: e.at })} />}
               </Fragment>
             ))}
           </section>

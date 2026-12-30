@@ -1836,13 +1836,22 @@ cards or sealed. It is ours, behind `STUDIO_PASSWORD` on `compfinder-public`
 - **Then and now** is a swipe set: cover, one card a picture (its highest or
   lowest price in 120 days against today), our address. `swings.js` reads the
   history, which is pruned at 120 days, so it may never say all time.
-- **Six kinds of post** (`FORMATS` in `lib/studio/post.js`): list, Spotlight,
-  This or that, Guess the price, Then and now, What £X buys. The kind is in the saved JSON
+- **Seven kinds of post** (`FORMATS` in `lib/studio/post.js`): list, Spotlight,
+  This or that, Guess the price, Then and now, What £X buys, What's it worth. The kind is in the saved JSON
   (`format`); a post without one is a list and draws byte for byte as it did.
   `pagesOf()` returns `{ items, from, hide }`: a guess draws each picture twice,
   and no caption but the second picture's description has its answers in. The
   page behind it shows them, and the caption says so. A budget post is refused
   over its budget, and prices on it always show pence so they add up.
+- **"What's it worth?" answers somebody's "are these worth anything?" post**
+  (`lib/studio/worth.js`, `versions.js`, `app/studio/WorthRow.js`): one picture
+  with the most valuable cards and the total, a reply to paste (with and without
+  the link), and `/p/<code>` with every card. Each card shows a range (what most
+  buyers paid) or one price, times how many. Always eBay UK sold; a figure we
+  type is starred everywhere, and Cardmarket's is only ever shown to us. A
+  prerelease or a reverse holo is its own search and its own sales. Bulk with no
+  price is said not to be counted. **We buy cards, so the reply and the page say
+  so; the picture never does.** Kept off `/links` and the feed: it is theirs.
 - **"Save video" is made in the browser, never on a server.**
   `lib/studio/video-plan.js` is the timing (8 to 15 seconds, last to first,
   ending on the address), `video.js` draws and encodes H.264 through WebCodecs

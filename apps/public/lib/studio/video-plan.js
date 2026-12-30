@@ -18,7 +18,7 @@ const DRAWN = { left: 70, right: 1010, top: 205 };
 const scale = (CLEAR.right - CLEAR.left) / (DRAWN.right - DRAWN.left);
 export const PLACE = { scale, x: CLEAR.left - DRAWN.left * scale, y: CLEAR.top - DRAWN.top * scale };
 /** A guess needs time to be made, so fewer fit. */
-export const VIDEO_MAX = { grid: 15, budget: 15, guess: 5, swing: 8, spotlight: 1, versus: 2 };
+export const VIDEO_MAX = { grid: 15, budget: 15, guess: 5, swing: 8, spotlight: 1, versus: 2, worth: 15 };
 const INTRO = 1, END = 2.9;
 
 /** { scenes: [{ kind, at, secs, i, reveal }], secs, shown, cut }. Items run last to first. */
@@ -49,6 +49,6 @@ export const sceneAt = (plan, t) => plan.scenes.findLast?.((s) => s.at <= t + 1e
 /** What the address on the last screen leads to. */
 export function endLine(post) {
   const daily = post.basis === "guide" ? ", with today’s prices" : "";
-  return { grid: `See the full list${daily}`, budget: `See the full list${daily}`, swing: `See them all${daily}`, versus: `See them both${daily}`, guess: `See every answer${daily}`, spotlight: "Look up any card" }[formatOf(post)];
+  return { grid: `See the full list${daily}`, budget: `See the full list${daily}`, swing: `See them all${daily}`, versus: `See them both${daily}`, guess: `See every answer${daily}`, spotlight: "Look up any card", worth: "See every card" }[formatOf(post)];
 }
 export default { VIDEO, CLEAR, PLACE, VIDEO_MAX, videoPlan, sceneAt, endLine };

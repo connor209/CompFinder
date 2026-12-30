@@ -468,6 +468,19 @@ a.stat:hover .eyebrow { text-decoration:underline; }
   .mkrow .mv { flex:1 0 100%; justify-content:flex-end; margin-top:-12px; }
   .maker[data-empty] .mk-find { order:0; }
 }
+.worthrow { display:flex; flex-wrap:wrap; align-items:center; gap:10px 18px; padding:10px 0 14px 66px; border-bottom:1px solid var(--rule); }
+.mkrow:has(+ .worthrow) { border-bottom:0; padding-bottom:0; }
+.lotform { margin-bottom:10px; }
+.lotform .worthrow { padding-left:0; border:0; }
+.worthrow select, .howmany input { height:41px; padding:0 9px; border:1.5px solid var(--ink); border-radius:8px; background:var(--paper,#fff); color:var(--ink); font:inherit; font-size:16px; }
+.howmany { display:inline-flex; align-items:center; gap:8px; font-size:15px; font-weight:600; }
+.howmany input { width:76px; }
+.worthrow .micro { margin:0; }
+.ends { display:inline-flex; flex-wrap:wrap; align-items:center; gap:8px; }
+.lot { margin:18px 0 22px; }
+.lot .body { display:flex; flex-wrap:wrap; align-items:center; gap:6px 14px; font-weight:800; }
+.lot .amount { font-size:32px; }
+@media (max-width:599px) { .worthrow { padding-left:0; } }
 .askbox.sm { width:104px; font-size:16px; padding:0 9px; border-width:1.5px; }
 .askbox.sm input { height:38px; }
 .checks { display:flex; flex-wrap:wrap; gap:10px 24px; margin-top:16px; }

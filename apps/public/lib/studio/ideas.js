@@ -5,6 +5,7 @@
  */
 import { SEALED_TYPES } from "../market/items-shared.js";
 import { budgetTitle } from "./post.js";
+import { GOOD } from "./worth.js";
 
 const FAVOURITES = ["Charizard", "Pikachu", "Umbreon", "Gengar", "Rayquaza", "Mewtwo", "Eevee", "Lugia", "Sylveon", "Blastoise", "Mew", "Espeon", "Greninja", "Snorlax", "Dragonite",
   "Gardevoir", "Vaporeon", "Giratina", "Lucario", "Leafeon", "Venusaur", "Arceus", "Jolteon", "Tyranitar", "Magikarp", "Glaceon", "Suicune", "Bulbasaur", "Flareon", "Gyarados", "Celebi", "Squirtle",
@@ -49,12 +50,13 @@ export function wordsFor(f, facets, n) {
 }
 
 /** How many an idea puts on each kind of post. */
-export const IDEA_COUNTS = { grid: COUNT, spotlight: 1, versus: 2, guess: 6, swing: 6, budget: 6 };
+export const IDEA_COUNTS = { grid: COUNT, spotlight: 1, versus: 2, guess: 6, swing: 6, budget: 6, worth: 6 };
 
 /** The words a kind of post starts with. `words` are the list's own. */
 export function wordsForFormat(format, words, { items = [], budget } = {}) {
   // "Cards" is a fair name for a list and says nothing under a title.
   const about = /^(Cards|Sealed products)$/.test(words.title) ? "" : words.title;
+  if (format === "worth") return { title: "What\u2019s it worth?", subtitle: GOOD };
   if (format === "spotlight") return { title: items[0]?.name || words.title, subtitle: "" };
   if (format === "versus") return { title: "Which would you rather have?", subtitle: "" };
   if (format === "guess") return { title: "Guess the price", subtitle: about };

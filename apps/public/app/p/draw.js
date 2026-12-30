@@ -2,7 +2,8 @@ import { ImageResponse } from "next/og";
 import { OG, OG_FACE, ogFonts } from "@/lib/og";
 import { fit } from "@/lib/share-card";
 import { longDate, money } from "@/lib/market/format";
-import { LEAN, SHAPES, basisLine, exact, factsOf, formatOf, layout, linkFor, numbered, pagesOf, pictureName, priceText, sideTrim, swingLine, swingPct, totalOf, underLine } from "@/lib/studio/post";
+import { LEAN, SHAPES, basisLine, exact, factsOf, formatOf, itemPrice, layout, linkFor, numbered, pagesOf, pictureName, priceText, sideTrim, swingLine, swingPct, totalOf, underLine } from "@/lib/studio/post";
+import { lotNote, lotParts, lotText } from "@/lib/studio/worth";
 import { loadArt } from "@/lib/studio/art";
 import { qrPath } from "@/lib/qr";
 import { Lockup, Mark } from "../Brand";
@@ -38,7 +39,7 @@ export async function drawPost(post, shape = "portrait", page = 1) {
   const titleLines = Math.ceil(long / room(inner, titleSize));
   const headH = (wide ? 0 : 52) + 20 + titleSize * 1.04 * (wide ? 1 : Math.min(kind === "cover" ? 3 : 2, titleLines)) + (subtitle ? (wide ? 26 : 38) : 0) + 16;
   const footH = wide ? 74 : 118;
-  const sumH = format !== "budget" ? 0 : wide ? 48 : 92;
+  const sumH = format === "worth" ? (wide ? 62 : 132) : format !== "budget" ? 0 : wide ? 48 : 92;
   const gridH = H - top - bottom - headH - footH - (wide ? 20 : 52) - sumH;
 
   const sealed = items.length > 0 && items.every((x) => x.kind === "sealed");
@@ -90,8 +91,10 @@ export async function drawPost(post, shape = "portrait", page = 1) {
   };
 
   /** The price, in its black block. Hidden, the block stays and the figure goes. */
-  const priceBlock = (x, size, style) => <div style={{ ...line, padding: `0 ${Math.round(size * 0.3)}px ${Math.round(size * 0.12)}px`, background: C.block, color: C.onBlock, fontSize: size, fontWeight: 900, letterSpacing: -size * 0.03, lineHeight: 1.12, ...style }}>{hide ? "£?" : priceText(x.pence, post)}</div>;
+  const priceBlock = (x, size, style) => <div style={{ ...line, padding: `0 ${Math.round(size * 0.3)}px ${Math.round(size * 0.12)}px`, background: C.block, color: C.onBlock, fontSize: size, fontWeight: 900, letterSpacing: -size * 0.03, lineHeight: 1.12, ...style }}>{hide ? "£?" : itemPrice(x, post)}</div>;
 
+  // A range is twice as long as a price, so it may have to come down a size to stay in its column.
+  const priceSize = (x) => (format === "worth" ? Math.min(t.price, Math.floor((cell - 8) / (itemPrice(x, post).length * 0.6 + 0.6))) : t.price);
   const grid = () => Array.from({ length: box.rows }, (_, r) => (
     <div key={r} style={{ display: "flex", justifyContent: "center" }}>
       {items.slice(r * box.cols, (r + 1) * box.cols).map((x, c) => {
@@ -99,7 +102,7 @@ export async function drawPost(post, shape = "portrait", page = 1) {
         return (
           <div key={x.id} style={{ display: "flex", flexDirection: "column", alignItems: "center", width: cell }}>
             {picture(x, i)}
-            {priceBlock(x, t.price, { marginTop: -Math.round(t.price * 0.55) })}
+            {priceBlock(x, priceSize(x), { marginTop: -Math.round(t.price * 0.55) })}
             <div style={{ ...line, fontSize: t.name, marginTop: 5 }}>{fit(`${numbered(post) ? `${from + i + 1}. ` : ""}${pictureName(x, post)}`, room(cell - 14, t.name))}</div>
             {under && <div style={{ ...line, fontSize: t.under, color: C.soft }}>{fit(under, room(cell - 18, t.under))}</div>}
           </div>
@@ -239,6 +242,15 @@ export async function drawPost(post, shape = "portrait", page = 1) {
         {body()}
       </div>
 
+      {format === "worth" && (
+        <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", height: sumH, paddingBottom: wide ? 6 : 16 }}>
+          <div style={{ display: "flex", flexDirection: "column" }}>
+            <div style={{ ...line, fontSize: wide ? 24 : 36, fontWeight: 900, letterSpacing: -0.6 }}>Estimated market value</div>
+            {(wide ? [lotNote(post, items.length)] : lotParts(post, items.length)).filter(Boolean).map((t) => <div key={t} style={{ ...line, fontSize: wide ? 17 : 22, color: C.soft, marginTop: 2 }}>{fit(t, room(inner - lotText(post).length * sum * 0.6 - 30, wide ? 17 : 22))}</div>)}
+          </div>
+          <div style={{ ...line, padding: `0 ${Math.round(sum * 0.3)}px ${Math.round(sum * 0.12)}px`, background: C.block, color: C.onBlock, fontSize: sum, fontWeight: 900, letterSpacing: -sum * 0.03, lineHeight: 1.12 }}>{lotText(post)}</div>
+        </div>
+      )}
       {format === "budget" && (
         <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", height: sumH, paddingBottom: wide ? 6 : 16 }}>
           <div style={{ ...line, fontSize: wide ? 24 : 34, fontWeight: 900, letterSpacing: -0.6 }}>{`${post.items.length === 1 ? "It comes" : `All ${post.items.length} come`} to`}{left > 0 && <span style={{ marginLeft: 14, fontWeight: 600, color: C.soft }}>{`with ${exact(left)} to spare`}</span>}</div>
@@ -247,7 +259,7 @@ export async function drawPost(post, shape = "portrait", page = 1) {
       )}
       <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", height: footH, borderTop: `2px solid ${C.line}`, paddingTop: wide ? 6 : 12 }}>
         <div style={{ display: "flex", flexDirection: "column", alignItems: "flex-start" }}>
-          <div style={{ ...line, fontSize: wide ? 16 : 20, color: C.soft }}>{`${basisLine(post)}.${wide ? "" : !post.code ? "" : post.basis === "guide" ? format === "guess" ? " Answers:" : " Today’s:" : format === "guess" ? " Answers:" : format === "grid" ? " Full list:" : " More at:"}`}</div>
+          <div style={{ ...line, fontSize: wide ? 16 : 20, color: C.soft }}>{`${basisLine(post)}.${wide ? "" : !post.code ? "" : post.basis === "guide" ? format === "guess" ? " Answers:" : " Today’s:" : format === "guess" ? " Answers:" : ["grid", "worth"].includes(format) ? " Full list:" : " More at:"}`}</div>
           <div style={{ ...line, marginTop: wide ? 5 : 9, padding: `${Math.round(linkSize * 0.06)}px ${Math.round(linkSize * 0.34)}px ${Math.round(linkSize * 0.17)}px`, background: C.block, color: C.onBlock, fontSize: linkSize, fontWeight: 900, letterSpacing: -linkSize * 0.02 }}>{link}</div>
         </div>
         {qr && <svg width={qrSize} height={qrSize} viewBox={`0 0 ${qr.size} ${qr.size}`}><rect width={qr.size} height={qr.size} fill="#FFFFFF" /><path d={qr.d} fill={OG.ink} /></svg>}

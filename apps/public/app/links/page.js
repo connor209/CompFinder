@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { picturePath } from "@/lib/studio/post";
+import { formatOf, picturePath } from "@/lib/studio/post";
 import { listPosts } from "@/lib/studio/store";
 import { loadDaily } from "@/lib/social/daily";
 import { cardPath, longDate } from "@/lib/market/format";
@@ -13,7 +13,8 @@ export const metadata = { title: "From our posts", description: "The Pokémon ca
 export default async function Links() {
   // One waiting for its time isn't out yet.
   const [saved, daily] = await Promise.all([listPosts(30), loadDaily()]);
-  const posts = saved?.filter((p) => !p.feedAt || Date.parse(p.feedAt) <= Date.now()).slice(0, 18);
+  // A pile we priced for somebody is for them, off the link we gave them.
+  const posts = saved?.filter((p) => formatOf(p) !== "worth" && (!p.feedAt || Date.parse(p.feedAt) <= Date.now())).slice(0, 18);
   return (
     <main>
       <PageHead title="Seen it in a post?">Find the post, then tap a card for every sale behind its price.</PageHead>

@@ -13,6 +13,8 @@ import { fillBudget, ideasFor, mixed, wordsFor, wordsForFormat } from "../apps/p
 import { artUrl } from "../apps/public/lib/studio/art.js";
 import { HOSTS, pictureFrom, pictureOnPage } from "../apps/public/lib/studio/pictures.js";
 import { CLEAR, PLACE, VIDEO, VIDEO_MAX, endLine, sceneAt, videoPlan } from "../apps/public/lib/studio/video-plan.js";
+import { lotOf, lotParts, lotText, worthText } from "../apps/public/lib/studio/worth.js";
+import { VERSIONS, isVersion, searchOf } from "../apps/public/lib/studio/versions.js";
 import { itemPath, itemSearch } from "../apps/public/lib/market/items-shared.js";
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
@@ -204,10 +206,53 @@ ok("a Japanese card is searched for as one", itemSearch(card(1, { lang: "ja" }))
 
   eq("addresses short enough to print", [codeFor({ format: "versus", title: "Which would you rather have?", items: [{ name: "Gengar" }, { name: "Gengar VMAX" }] }), codeFor({ format: "guess", title: "Guess the price", subtitle: "Charizard", items: [] })], ["gengar-or-gengar-vmax", "guess-charizard"]);
   for (const [k, f] of Object.entries(FORMATS)) {
-    const p = make({ format: k, budget: 5000, items: ids(1, 2, 3, 4).slice(0, f.max), code: "x-y" }), c = captions(p), w = wordsForFormat(k, { title: "Gengar", subtitle: "The 4" }, p);
+    const p = make({ format: k, budget: 5000, items: ids(1, 2, 3, 4).slice(0, f.max).map((x) => ({ ...x, ...(k === "worth" ? { sold: 500 } : {}) })), code: "x-y" }), c = captions(p), w = wordsForFormat(k, { title: "Gengar", subtitle: "The 4" }, p);
     ok(`${k}: dated, sourced, addressed, no eBay link`, ["instagram", "x", "alt"].every((n) => c[n].includes("27 Dec 2026") && c[n].includes(basisLine(p))) && c.instagram.includes("lastcomp.co.uk/p/x-y") && [...c.x].length <= 280 && !/ebay\.co/i.test(Object.values(c).join()));
     ok(`${k}: no em dashes`, !/\u2014/.test([f.label, f.hint, w.title, w.subtitle, endLine(p), ...Object.values(c)].join()));
   }
+}
+
+/* -- what's it worth ------------------------------------------------------- */
+{
+  const make = (items, more = {}, map = known) => ({ ...cleanPost({ format: "worth", basis: "guide", title: "What’s it worth?", per: 1, items, ...more }, map), asOf: "2026-12-27" });
+  const p = make([{ id: 1, sold: 500, show: "one" }, { id: 2, sold: 2000, saleLow: 1420, saleHigh: 2670, version: "prerelease" }, { id: 3, sold: 300, saleLow: 200, saleHigh: 400, qty: 3 }], { code: "worth-it" });
+  eq("always eBay UK sold prices", p.basis, "sold");
+  eq("a range, or one price, card by card", p.items.map(worthText), ["£5.00", "£14-£27", "£2.00-£4.00"]);
+  eq("the total takes both, and every copy", [lotOf(p), lotText(p)], [{ low: 2520, high: 4370, cards: 5 }, "£25 to £44"]);
+  eq("one picture, the most valuable first", pagesOf(p).map((x) => x.items.map((y) => y.id)), [[2]]);
+  eq("which says what it leaves off", lotParts(p, 2), ["With 3 more on the full list"]);
+  eq("the version is under the name", underLine(p.items[1], p), "Prerelease, Chaos Rising");
+  const c = captions(p);
+  ok("the reply has the total, the version, how many, and the link", c.comment.includes("£25 to £44") && c.comment.includes("(Prerelease): £14-£27") && c.comment.includes("3 x Card 3") && c.comment.includes("£2.00-£4.00 each") && c.comment.includes("https://lastcomp.co.uk/p/worth-it"));
+  ok("and there's one for groups that take links down", !/lastcomp|https?:/.test(c.plain));
+  ok("a lot sold in one go brings less, and it says so", /usually brings less/.test(c.comment));
+  ok("we say we buy, unless told not to", /We buy cards too, so check the prices yourself/.test(c.comment) && !/We buy/.test(captions(make([{ id: 1, sold: 500 }], { buying: false })).comment));
+  ok("but never on the picture", !/WE_BUY|[Ww]e buy/.test(read("apps/public/app/p/draw.js")));
+
+  const own = make([{ id: 1, sold: 500, show: "one", mine: 900 }, { id: 2, myLow: 1800, myHigh: 3000 }]);
+  eq("our own figure is starred", own.items.map(worthText), ["£9.00*", "£18-£30*"]);
+  ok("and the star is explained wherever it's shown", basisLine(own).endsWith("* our own estimate") && captions(own).comment.includes("A * is our own estimate") && !basisLine(p).includes("*"));
+  ok("no price stops it, and Cardmarket's is never borrowed", /No eBay UK sold price for Card 1\. Type your own/.test(problems(make([{ id: 1 }])).stop.join()));
+  ok("a range the wrong way round stops it", /starts higher than it ends/.test(problems(make([{ id: 1, myLow: 900, myHigh: 400 }])).stop.join()));
+  eq("too few sales for a range shows the one price", worthText(make([{ id: 1, sold: 700 }]).items[0]), "£7.00");
+  eq("the bulk is counted only when it's priced", [lotOf(make([{ id: 1, sold: 500 }], { rest: 300 })).high, lotOf(make([{ id: 1, sold: 500 }], { rest: 300, restPence: 1000 })).high], [500, 1500]);
+  eq("and it always says which", [lotParts(make([{ id: 1, sold: 500 }], { rest: 300 })), lotParts(make([{ id: 1, sold: 500 }], { rest: 300, restPence: 1000 }))], [["Not counting about 300 other cards"], ["With about 300 other cards"]]);
+  eq("rubbish off the wire is nothing", [make([{ id: 1, sold: "5", qty: -2, version: "constructor", mine: 1.5 }]).items[0]].map((x) => [x.pence, x.qty, x.version])[0], [null, 1, "plain"]);
+  ok("a saved one opens as it was", JSON.stringify(cleanPost(p, known).items) === JSON.stringify(p.items));
+  ok("it's for the person asking: off our links page and the feed", !p.feedAt && make([{ id: 1, sold: 500 }], { feedAt: "2026-12-28T09:00:00Z" }).feedAt === null && /formatOf\(p\) !== "worth"/.test(read("apps/public/app/links/page.js")));
+  eq("the address is named after the best card", codeFor({ format: "worth", title: "What’s it worth?", items: [{ name: "Popplio", pence: 1 }, { name: "Misty's Seadra", pence: 9 }] }), "worth-mistys-seadra");
+
+  eq("an ordinary copy is the card page's own search", searchOf({ q: "Gastly 1 X" }), "Gastly 1 X");
+  eq("another copy asks for itself", searchOf({ q: "Gastly 1 X", version: "first" }), "Gastly 1 X 1st edition");
+  ok("1st class post is not a 1st Edition", !isVersion({ version: "first" }, "Gastly 1/2 free 1st class post") && isVersion({ version: "first" }, "Gastly 1/2 1st Edition") && isVersion({ version: "first" }, "Gastly 1/2 First Ed"));
+  ok("a title with both patterns is neither", ["pokeball", "masterball"].every((version) => !isVersion({ version }, "Pikachu poke ball master ball holo")) && isVersion({ version: "pokeball" }, "Pikachu Poké Ball") && isVersion({ version: "masterball" }, "Pikachu Masterball"));
+  ok("every version has a name and a search", Object.entries(VERSIONS).every(([k, v]) => v.label && (k === "plain") === !v.words));
+  let n = 0;
+  const sale = (pounds, extra = "") => ({ title: `Misty's Seadra 9/132 Gym Heroes Holo ${extra}`, itemPricePence: pounds * 100, postagePence: 0, condition: "", itemLocation: null, _source: { itemId: `22345${++n}`, endedAt: `2026-12-${10 + n}T10:00:00Z` } });
+  const all = [18, 19, 20, 21, 22, 26].map((v) => sale(v)).concat([30, 31, 32, 33, 34].map((v) => sale(v, "Prerelease"))), x = { id: 5, name: "Misty's Seadra", number: "9", set: "Gym Heroes", q: "Misty's Seadra 9 Gym Heroes" };
+  const pre = evidenceFor({ ...x, version: "prerelease" }, all, "sold"), first = evidenceFor({ ...x, version: "first" }, all, "sold");
+  ok("a stamped copy is priced off stamped sales alone", pre.used.length === 5 && pre.used.every((s) => /Prerelease/.test(s.title)) && pre.pence > 3000 && pre.saleLow >= 3000);
+  ok("a version nobody sold has no price, and the sales say why", first.pence === null && first.left.length === all.length && first.left.every((s) => s.why === "Doesn’t say 1st Edition"));
 }
 
 /* -- then and now --------------------------------------------------------- */

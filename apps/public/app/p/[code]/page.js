@@ -4,7 +4,9 @@ import { ebaySearchUrl } from "@compfinder/core/marketplace.js";
 import { relFor } from "@compfinder/core/epn.js";
 import { cardCustomId } from "@/lib/epn-tag";
 import { readPost } from "@/lib/studio/store";
-import { basisLine, exact, formatOf, numbered, picturePath, priceText, totalOf, underLine } from "@/lib/studio/post";
+import { basisLine, exact, formatOf, itemPrice, numbered, picturePath, totalOf, underLine } from "@/lib/studio/post";
+import { WE_BUY, byWorth, lotNote, lotText, nameOf } from "@/lib/studio/worth";
+import { versionLabel } from "@/lib/studio/versions";
 import { itemPath, itemSearch, loadItemsById } from "@/lib/market/items";
 import { longDate } from "@/lib/market/format";
 import { siteUrl } from "@/lib/indexing";
@@ -25,7 +27,7 @@ export const dynamic = "force-dynamic";
 export async function generateMetadata({ params }) {
   const post = await readPost((await params).code);
   if (!post) return { title: "Not found", robots: { index: false, follow: true } };
-  const description = [post.subtitle, `${basisLine(post)}, ${longDate(post.asOf)}.`].filter(Boolean).join(". ");
+  const description = [post.subtitle, formatOf(post) === "worth" && `Estimated market value: ${lotText(post)}`, `${basisLine(post)}, ${longDate(post.asOf)}.`].filter(Boolean).join(". ");
   const image = siteUrl() + picturePath(post, "landscape");
   return {
     title: post.title, description, robots: { index: false, follow: true },
@@ -43,24 +45,32 @@ export default async function PostPage({ params }) {
   // Only the guide moves daily. A UK sold figure was looked up for the post.
   const live = post.basis === "guide" && newest && newest > post.asOf;
   const format = formatOf(post), ranks = format === "grid" ? post.rank : numbered(post);
-  const items = post.items.map((it) => ({ ...it, pence: live ? now.get(it.id)?.pence ?? it.pence : it.pence }));
+  const worth = format === "worth", list = worth ? byWorth(post.items) : post.items;
+  const items = list.map((it) => ({ ...it, pence: live ? now.get(it.id)?.pence ?? it.pence : it.pence }));
   const posted = totalOf(post), today = totalOf({ items });
   return (
     <main>
       <PageHead title={post.title}>{post.subtitle}</PageHead>
       <div className="sheet"><div className="screen">
-        <p className="micro">{format === "guess" && "Here are the answers. "}{live ? <>Prices to {longDate(newest)}. The post went out with {longDate(post.asOf)}&rsquo;s. </> : <>Prices from {longDate(post.asOf)}. </>}{basisLine(post)}. Tap a card for what it sells for{post.items.every((x) => x.kind === "card" && x.lang === "en") ? " on eBay UK" : ""}.</p>
+        <p className="micro">{format === "guess" && "Here are the answers. "}{live ? <>Prices to {longDate(newest)}. The post went out with {longDate(post.asOf)}&rsquo;s. </> : <>Prices from {longDate(post.asOf)}. </>}{basisLine(post)}. Tap a card for what it sells for{post.items.every((x) => x.kind === "card" && x.lang === "en") ? " on eBay UK" : ""}.{worth && items.some(versionLabel) && " That page is about the ordinary version of it."}</p>
         <AdNote style={{ maxWidth: "62ch" }}>It never changes the price or the order of this list.</AdNote>
         {format === "budget" && <p className="body"><b>{items.length === 1 ? "It comes" : `All ${items.length} come`} to {exact(today)}</b>{today !== posted && `, against ${exact(posted)} when we posted it`}.</p>}
+        {worth && (
+          <div className="lot">
+            <p className="body">Estimated market value <b className="amount">{lotText(post)}</b></p>
+            <p className="micro">Going by photos, and if they&rsquo;re in good condition.{lotNote(post) && ` ${lotNote(post)}.`} It&rsquo;s what cards like these have sold for one at a time, with postage. Selling the lot in one go usually brings less.{post.buying && <> <b>{WE_BUY}</b></>}</p>
+          </div>
+        )}
         <div className="gallery">
           {items.map((it, i) => {
-            const url = ebaySearchUrl(itemSearch(it), { sold: false, customId: cardCustomId("post-card", { set: post.code, number: it.number || String(it.id) }) });
+            const url = ebaySearchUrl([itemSearch(it), versionLabel(it)].filter(Boolean).join(" "), { sold: false, customId: cardCustomId("post-card", { set: post.code, number: it.number || String(it.id) }) });
             return (
               <div className="shelf-w" key={it.id}>
                 <Link className="shelf" href={itemPath(it)}>
                   <span className="stand"><CardArt src={it.image} alt={it.name} className={it.kind === "sealed" ? "product" : ""} /></span>
-                  <b className="amount">{priceText(it.pence, post)}</b>
-                  <b>{ranks ? `${i + 1}. ` : ""}{it.name}</b>
+                  <b className="amount">{itemPrice(it, post)}{worth && it.qty > 1 && " each"}</b>
+                  <b>{ranks ? `${i + 1}. ` : ""}{worth ? nameOf(it) : it.name}</b>
+                  {worth && versionLabel(it) && <span><b>{versionLabel(it)}</b></span>}
                   {format === "swing" && it.then && <span>{underLine(it, post)}</span>}
                   <span>{[it.kind === "card" && it.number, it.set, it.lang === "ja" && "Japanese"].filter(Boolean).join(", ")}</span>
                 </Link>
