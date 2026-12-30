@@ -295,6 +295,7 @@ export default function Maker({ facets, eras, ideas, open, fromTray }) {
               ) : <button type="button" className="btn" disabled={!!busy || blockers.length > 0} onClick={() => save(null)}>{busy === "save" ? "Saving…" : "Save and get the pictures"}</button>}
               <button type="button" className="link quiet" onClick={fresh}>Start again</button>
             </section>
+            {!replacing && <p className="micro">This is a preview. The web address on it doesn&rsquo;t work until you save, so don&rsquo;t post a screenshot of it.</p>}
             {wantSold && (
               <div className="notice">
                 {busy.startsWith("Looking") ? <>{busy} <button type="button" className="link" onClick={() => { stop.current = true; }}>Stop</button></>
