@@ -201,8 +201,30 @@ export const MIN_BOARD = 12;
 export const BOARD_SIZE = 50;
 export const BOARD_SALES = 5;
 
-/** One card for the list, at the example fee and with no postage. Null when no grade comes out ahead. */
+/** Raw copies this cheap get a list of their own: the money most people have to try it with. */
+export const CHEAP_PENCE = 2000;
+
+/**
+ * slab_prices rows (migration 068) for one card, as the grades a comparison
+ * wants. UK sellers only, like the raw price beside them. Pristine 10s and 1st
+ * Editions sell for more than the plain ones, so they aren't evidence here.
+ */
+export const ukTiers = (rows) => (rows || []).filter((r) => !r.special && !r.first && r.uk_used >= MIN_SALES).map((r) => {
+  const grade = Number(r.grade), label = `${r.company} ${grade}`;
+  return { key: label, label, company: r.company, grade, count: r.uk_used, medianPence: r.uk_pence };
+});
+
+/**
+ * Whether even a badly worn copy in a slab, a 4 or lower from any seller,
+ * comes out ahead of the raw price. Then that raw price isn't one for a copy
+ * anyone would grade: a Rayquaza ex read £246 raw, and its PSA 1s sell for £416.
+ */
+export const rawTooLow = (rawPence, rows) => (rows || []).some((r) => !r.special && !r.first && Number(r.grade) <= 4 && r.used >= MIN_SALES
+  && netPence(r.pence) - EXAMPLE_FEE.pence > netPence(rawPence));
+
+/** One card for the list, at the example fee and with no postage. Null when no grade can be compared. */
 export function boardRow({ raw, tiers }) {
+  if (raw.count < BOARD_SALES) return null;
   const first = companiesIn(tiers).find((c) => c.enough);
   if (!first) return null;
   const a = gradingAnswer({ raw, tiers, company: first.company, feePence: EXAMPLE_FEE.pence });
@@ -212,17 +234,27 @@ export function boardRow({ raw, tiers }) {
   const strong = a.rows.filter((r) => r.count >= BOARD_SALES);
   if (!strong.length) return null;
   const top = strong[0];
-  return { rawPence: raw.pence, rawCount: raw.count, top, next: strong[1] || null, ahead: top.diff > 0 };
+  return { rawPence: raw.pence, rawCount: raw.count, nm: raw.nm, top, next: strong[1] || null,
+    // The lowest grade under a 10 that still pays: what you'd want to know before paying for a chance at one.
+    low: strong.filter((r) => r.grade < 10 && r.diff > 0).at(-1) || null, ahead: top.diff > 0 };
 }
 
-/** The list as the page draws it. Takes whatever the hourly read handed back, including nothing. */
-export function gradingBoard(result) {
-  const all = result && Array.isArray(result.grading) ? result.grading : [];
-  const ahead = all.filter((r) => r.ahead).sort((a, b) => b.top.diff - a.top.diff);
+/** The ways to read the list. The first is the page itself. */
+export const BOARD_VIEWS = [
+  { key: "gain", label: "Biggest gain", at: (r) => r.top },
+  { key: "nine", label: "Pays without a 10", at: (r) => r.low },
+  { key: "cheap", label: `Raw under £${CHEAP_PENCE / 100}`, at: (r) => (r.rawPence < CHEAP_PENCE ? r.top : null) }
+];
+export const boardView = (key) => BOARD_VIEWS.find((v) => v.key === key) || BOARD_VIEWS[0];
+
+/** The list as the page draws it, `at` being the grade each row is about. Takes whatever the read handed back, including nothing. */
+export function gradingBoard(result, view) {
+  const all = result && Array.isArray(result.grading) ? result.grading : [], { at } = boardView(view);
+  const ahead = all.filter((r) => r.ahead), on = ahead.map((r) => ({ ...r, at: at(r) })).filter((r) => r.at).sort((a, b) => b.at.diff - a.at.diff);
   // The oldest read behind any row on it, because that is how old the page is.
-  const rows = ahead.slice(0, BOARD_SIZE);
+  const rows = on.slice(0, BOARD_SIZE);
   const dates = rows.map((r) => r.asOf).filter(Boolean).sort();
-  return { rows, ready: ahead.length >= MIN_BOARD, compared: all.length, behind: all.length - ahead.length, from: dates[0] || null, to: dates.at(-1) || null };
+  return { rows, found: on.length, ready: ahead.length >= MIN_BOARD, compared: all.length, behind: all.length - ahead.length, from: dates[0] || null, to: dates.at(-1) || null };
 }
 
 /* --- what the visitor typed, on their own device ------------------------- */

@@ -12,7 +12,10 @@ import { chartCards, soldBoards } from "../apps/public/lib/market/sold-board.js"
 import { CHART_ROW, LOOK_COLUMNS, PLAY_ROW, PUBLISHED_ROW, RANKED_ROW, SETS_ROW, lookOf } from "../apps/public/lib/set-board-store.js";
 import { findPublished, loadAllSets, pricedCards, publishedCards, serverCard } from "../apps/public/lib/card-page.js";
 import { priceCard } from "../apps/public/lib/price.js";
-import { gradingBoard } from "../apps/public/lib/grading.js";
+import { BOARD_SALES, BOARD_VIEWS, MIN_SALES, boardRow, companiesIn, gradingBoard, gradingSides, rawTooLow, ukTiers } from "../apps/public/lib/grading.js";
+import { settingsForCard } from "../apps/public/lib/settings.js";
+import { buildCompTokens } from "../apps/public/lib/tokens.js";
+import { MIN_UK_SALES } from "../apps/public/lib/price.js";
 import { receiptsBoard } from "../apps/public/lib/receipts.js";
 import { addRanked, rankedEntries } from "../apps/public/lib/ranked-cards.js";
 import { findUpcoming, upcomingSets } from "../apps/public/lib/upcoming.js";
@@ -26,7 +29,7 @@ if (!url || !key) { console.error("NEXT_PUBLIC_SUPABASE_URL and SUPABASE_SERVICE
 const { call, keyset, upsert } = makeRest(url, key), gbp = (p) => `£${(p / 100).toFixed(2)}`;
 
 const [items, looks] = await Promise.all([
-  keyset("post_items", "id,q,name,number,set_slug,set_name,rarity,image,released,pence", "kind=eq.card&lang=eq.en&q=not.is.null", "id"),
+  keyset("post_items", "id,q,name,number,set_slug,set_name,rarity,image,released,pence,lane", "kind=eq.card&lang=eq.en&q=not.is.null", "id"),
   keyset("sold_cards", LOOK_COLUMNS, "", "id")
 ]).catch((err) => { if (!err.missing) throw err; console.log("::warning::The set list needs migrations 053 and 054."); process.exit(0); });
 const by = new Map(looks.map((r) => [Number(r.id), lookOf(r)]));
@@ -62,14 +65,55 @@ const chart = async () => {
 };
 // The site's own reads, with the one key this job has.
 process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY ||= key;
-/** /grading and /receipts, off every published card. Null unless all of them were read: half a total isn't one. */
+/**
+ * /grading: every card with a UK price and enough UK slabs, off the graded sales we keep.
+ * Null when they can't be read, so yesterday's list stays.
+ */
+const worth = async () => {
+  const slabs = new Map();
+  try {
+    for (let at = 0; ; at += 1000) {
+      const page = await call(`slab_prices?select=card_id,company,grade,special,first,used,pence,uk_used,uk_pence&printing=eq.plain&used=gte.${MIN_SALES}&order=card_id,company,grade,special,first&limit=1000&offset=${at}`);
+      for (const r of page) { const id = Number(r.card_id); if (!slabs.has(id)) slabs.set(id, []); slabs.get(id).push(r); }
+      if (page.length < 1000) break;
+    }
+  } catch (err) { if (!err.missing) throw err; console.log("::warning::/grading needs migration 068."); return null; }
+  const seen = new Set(), odd = [], rows = [], quiet = [];
+  // One row a card page: Cardmarket lists some cards twice.
+  const cards = items.filter((x) => { const l = by.get(Number(x.id)); return l?.uk_pence && l.uk_used >= Math.max(BOARD_SALES, MIN_UK_SALES) && l.kept !== 0 && l.looked_at > new Date(Date.now() - 60 * 864e5).toISOString()
+    && findUpcoming(x.set_slug)?.out !== false && ukTiers(slabs.get(Number(x.id))).some((t) => t.count >= BOARD_SALES) && !seen.has(x.q) && seen.add(x.q); });
+  await pool(cards, 6, async (x) => {
+    const l = by.get(Number(x.id)), mine = slabs.get(Number(x.id)), got = await serverCard(x.q, undefined, ranked);
+    let raw = { pence: l.uk_pence, count: l.uk_used, nm: false };
+    if (got) {
+      const p = priceCard(got.card, got.sold.comps), side = gradingSides(p, got.card, settingsForCard(got.card), buildCompTokens({ name: got.card.name, number: got.card.number }, got.card.q));
+      // Near mint where sellers said so often enough, exactly as the card's own page has it.
+      if (p.ukLeads && side.raw.uk && side.raw.nm && side.raw.count >= BOARD_SALES) raw = side.raw;
+      if (!companiesIn(side.tiers).some((c) => c.enough)) quiet.push(x.q);
+    }
+    const row = boardRow({ raw, tiers: ukTiers(mine) });
+    if (!row) return;
+    if (rawTooLow(raw.pence, mine)) { odd.push(`${x.name} ${x.number} ${gbp(raw.pence)}`); return; }
+    rows.push({ ...row, id: Number(x.id), q: x.q, name: x.name, number: x.number, set: x.set_name, lane: x.lane, image: x.image, asOf: String(l.looked_at).slice(0, 10) });
+  });
+  const b = gradingBoard({ grading: rows });
+  console.log(`grading: ${rows.length} cards compared, ${b.found} ahead, ${rows.filter((r) => r.nm).length} against a near mint price · ${odd.length} left out because their worst slabs beat our raw price${odd.length ? ` (${odd.slice(0, 6).join("; ")})` : ""} · ${quiet.length} whose own page has too few slabs to say`);
+  return rows;
+};
+/** /grading and /receipts together. Null unless every published card was read: half a total isn't one. */
 const sums = async () => {
-  const { complete, grading, receipts } = await loadAllSets({ budgetMs: Infinity, gradingBudgetMs: Infinity }), r = receiptsBoard({ complete, receipts });
-  console.log(`receipts: ${r.looked} results for ${r.cards} cards, ${r.counted} counted · grading: ${gradingBoard({ grading }).rows.length} listed${complete ? "" : " · not every card could be read"}`);
-  return complete && receipts.length ? { complete, grading, receipts } : null;
+  const [{ complete, receipts }, grading] = await Promise.all([loadAllSets({ budgetMs: Infinity }), worth()]), r = receiptsBoard({ complete, receipts });
+  console.log(`receipts: ${r.looked} results for ${r.cards} cards, ${r.counted} counted${complete ? "" : " · not every card could be read"}`);
+  if (!complete || !receipts.length) return null;
+  return { complete, receipts, grading: grading || (await call(`post_facets?select=payload->grading&id=eq.${PUBLISHED_ROW}`))[0]?.grading || [] };
 };
 if (dry) {
-  await sums();
+  const both = await sums();
+  for (const v of BOARD_VIEWS) {
+    const g = gradingBoard(both, v.key);
+    console.log(`\n${v.label}: ${g.found}`);
+    g.rows.forEach((r, i) => console.log(`  ${String(i + 1).padStart(2)} ${gbp(r.at.diff).padStart(9)}  ${r.name} ${r.number}, ${r.set} (${r.lane}) · raw ${gbp(r.rawPence)}${r.nm ? " NM" : ""} on ${r.rawCount} · ${r.at.label} ${gbp(r.at.pence)} on ${r.at.count}`));
+  }
   const b = await chart();
   for (const c of [...(b?.boards.all.up.slice(0, 8) || []), ...(b?.boards.all.down.slice(0, 8) || [])]) console.log(`  ${`${Math.round(c.pct * 100)}%`.padStart(5)}  ${gbp(c.pence)}  ${c.name} ${c.number}, ${c.set}`);
   for (const d of (await games()).days.slice(-1)) d.rounds.forEach(([a, b]) => console.log(`  ${d.day}  ${a.name} ${a.number} ${gbp(a.pence)} on ${a.used}  or  ${b.name} ${b.number} ${gbp(b.pence)} on ${b.used}`));

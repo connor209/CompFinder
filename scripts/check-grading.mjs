@@ -13,7 +13,7 @@ import { fileURLToPath } from "node:url";
 import { DEFAULT_POSTAGE_PENCE, FEE_FIXED_PENCE, FEE_RATE, assessAsk, feeWords, netPence, privateNetPence } from "../apps/public/lib/verdict.js";
 import {
   BOARD_SIZE, EXAMPLE_FEE, MIN_BOARD, MIN_SALES, boardRow, companiesIn, costWords, forgetCosts,
-  gradingAnswer, gradingBoard, inOrder, parseCost, rawSide, readCosts, saveCosts
+  gradingAnswer, gradingBoard, inOrder, parseCost, rawSide, rawTooLow, readCosts, saveCosts, ukTiers
 } from "../apps/public/lib/grading.js";
 import { derive } from "../apps/public/lib/use-card.js";
 
@@ -154,6 +154,20 @@ eq("biggest gap first, capped, and those behind are counted not shown", [b.rows[
 for (const bad of [null, undefined, [], { sets: [] }, { grading: "x" }]) eq(`an answer of ${JSON.stringify(bad)} is an empty list`, [gradingBoard(bad).ready, gradingBoard(bad).rows], [false, []]);
 eq("a card nobody can compare isn't on it", boardRow({ raw: raw(5000), tiers: [tier(10, 9000, 2)] }), null);
 eq("nor one with too few raw sales", boardRow({ raw: raw(5000, 2), tiers: [tier(10, 90000)] }), null);
+// The kept graded sales behind the list (migration 068).
+const slab = (grade, uk_pence, uk_used = 6, more = {}) => ({ company: "PSA", grade: String(grade), special: false, first: false, used: uk_used, pence: uk_pence, uk_used, uk_pence, ...more });
+eq("only plain UK slabs on three sales or more are grades", ukTiers([slab("10.0", 30000), slab("9.5", 9000, 2), slab(10, 90000, 6, { special: true }), slab(9, 80000, 6, { first: true }), slab(8, 100, 0, { used: 40 })]).map((t) => [t.label, t.count, t.medianPence]), [["PSA 10", 6, 30000]]);
+eq("a raw price that worn slabs beat isn't a raw price to use", [rawTooLow(24600, [slab(1, 41600, 0, { used: 7, pence: 41600 })]), rawTooLow(68458, [slab(1, 49500, 0, { used: 6, pence: 49500 })]), rawTooLow(24600, [slab(8, 270800)]), rawTooLow(24600, [slab(1, 41600, 0, { used: 2, pence: 41600 })])], [true, false, false, false]);
+const nine = boardRow({ raw: raw(5000), tiers: [tier(10, 40000), tier(9, 20000), tier(8, 12000), tier(7, 5000)] });
+eq("the lowest grade that pays is the one that list is about", [nine.low.label, nine.top.label, row(1, 20000).low], ["PSA 8", "PSA 10", null]);
+eq("five raw sales before a card is on the list", boardRow({ raw: raw(5000, 4), tiers: [tier(10, 90000)] }), null);
+const three = { grading: [...many(MIN_BOARD), { id: 777, asOf: "2026-12-20", ...nine }, { id: 778, asOf: "2026-12-20", ...boardRow({ raw: raw(1500), tiers: [tier(10, 9000)] }) }] };
+eq("each list holds only its own, about its own grade", [gradingBoard(three, "nine").rows.map((r) => [r.id, r.at.label]), gradingBoard(three, "cheap").rows.map((r) => r.id), gradingBoard(three, "nonsense").found], [[[777, "PSA 8"]], [778], MIN_BOARD + 2]);
+eq("a short list of its own doesn't unmake the page", gradingBoard(three, "nine").ready, true);
+const build = readFileSync(join(ROOT, "scripts/build-set-boards.mjs"), "utf8"), flow = readFileSync(join(ROOT, ".github/workflows/track-sold.yml"), "utf8");
+ok("the list drops a raw price worn slabs beat, and one a page never leads with", /rawTooLow\(raw\.pence, mine\)/.test(build) && /uk_used >= Math\.max\(BOARD_SALES, MIN_UK_SALES\)/.test(build));
+ok("this morning's graded sales are filed before the list is made", flow.indexOf("keep-slabs.mjs") > 0 && flow.indexOf("keep-slabs.mjs") < flow.indexOf("build-set-boards.mjs"));
+ok("the page says raw prices include worn copies, in view", /lot of worn copies/.test(page.slice(page.indexOf("</PageHead>"))));
 ok("the page is drawn on the server", !/["']use client/.test(page));
 ok("a canonical or a noindex, never both", /ready \? \{ alternates: \{ canonical: "\/grading" \} \} : \{ robots: \{ index: false, follow: true \} \}/.test(page));
 ok("the sitemap asks the same function", /gradingBoard\(all\)/.test(read("app/sitemap.js")) && /all = await publishedSums/.test(read("app/sitemap.js")) && /if \(grading\.ready\) staticPages\.push\(\{ url: `\$\{base\}\/grading`/.test(read("app/sitemap.js")));

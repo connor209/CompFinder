@@ -89,13 +89,6 @@ jobs:
           [ "$WHOLE_SETS" = "true" ] && args+=(--whole-sets)
           [ "$DRY_RUN" = "true" ] && args+=(--dry-run)
           node scripts/track-sold.mjs "${args[@]}" | tee run.log
-      # The list of sets behind /sets, off this morning's prices. Spends nothing.
-      - name: List the sets
-        if: ${{ !cancelled() }}
-        env:
-          NEXT_PUBLIC_SUPABASE_URL: ${{ secrets.NEXT_PUBLIC_SUPABASE_URL }}
-          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
-        run: node scripts/build-set-boards.mjs ${{ inputs.dry_run && '--dry-run 151 base-set jungle surging-sparks team-rocket celebrations skyridge' || '' }}
       # The slabs those searches brought back, filed by company and grade. Spends nothing.
       - name: Keep graded sales
         id: slabs
@@ -107,6 +100,13 @@ jobs:
         run: |
           set -o pipefail
           node scripts/keep-slabs.mjs ${{ inputs.dry_run && '--dry-run' || '' }} | tee slabs.log
+      # The list of sets behind /sets, and /grading off the graded sales above. Spends nothing.
+      - name: List the sets
+        if: ${{ !cancelled() }}
+        env:
+          NEXT_PUBLIC_SUPABASE_URL: ${{ secrets.NEXT_PUBLIC_SUPABASE_URL }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+        run: node scripts/build-set-boards.mjs ${{ inputs.dry_run && '--dry-run 151 base-set jungle surging-sparks team-rocket celebrations skyridge' || '' }}
       - name: Summary
         if: always()
         run: |
