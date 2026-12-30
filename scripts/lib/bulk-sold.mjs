@@ -102,6 +102,15 @@ export function gaugeSearches(set) {
   return kinds.map(([kind, rest]) => ({ kind: "list", of: kind, cards: [], query: `${words} ${lists}${rest}` }));
 }
 
+/** Which set one of our shared searches was for, off its words, or null. A search for one card never has the brackets. */
+export function setOfSearch(query) {
+  const q = String(query || "").toLowerCase().replace(/^uk sellers only:\s*/, "").trim();
+  if (!q.includes("(") || /\((?:choose|common)/.test(q)) return null;
+  const said = ERA.map((set) => { const plain = set.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim(); return { set, words: SAYS[plain] ?? plain }; });
+  // "Scarlet & Violet" goes by its total instead of its name: (001/198,002/198).
+  return said.find((x) => x.words && q.startsWith(`${x.words} `))?.set || (/\(\d{3}\/198\b/.test(q) ? "Scarlet & Violet" : null);
+}
+
 /** The Scarlet & Violet era, oldest first. */
 export const ERA = SV_ERA;
 export const VALUABLE = "valuable cards";
@@ -188,4 +197,4 @@ export function salesOf(card, total, sales) {
   return out;
 }
 
-export default { PER_SEARCH, LONGEST, FAST_A_WEEK, cardsOf, isLow, searchesFor, passesFor, gaugeSearches, ERA, VALUABLE, dueSweeps, fromKept, gapsIn, printingOf, anotherThing, salesOf };
+export default { PER_SEARCH, LONGEST, FAST_A_WEEK, cardsOf, isLow, searchesFor, passesFor, gaugeSearches, ERA, VALUABLE, setOfSearch, dueSweeps, fromKept, gapsIn, printingOf, anotherThing, salesOf };

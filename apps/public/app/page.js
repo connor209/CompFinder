@@ -1,4 +1,5 @@
 import Splash from "./Splash";
+import { Info, H2 } from "./Info";
 import CardChart from "./CardChart";
 import WishHits from "./WishHits";
 import Link from "next/link";
@@ -26,8 +27,8 @@ export const metadata = {
 export const revalidate = 600;
 
 const POINTS = [
-  ["A name and number will do", "The number is at the bottom of the card. We look up the set for you."],
-  ["Junk left out", "Slabs, bundles, fakes and damaged cards don’t count towards a price."],
+  ["Just a name and number", "The number is at the bottom of the card. We look up the set for you."],
+  ["Junk left out", "Graded, bundled, fake and damaged cards don’t count towards a price."],
   ["Every sale on show", "See each one we counted, and each one we didn’t, with the reason."],
   ["Moves you can believe", "A spike only counts if the rest of the numbers agree with it."]
 ];
@@ -55,11 +56,14 @@ export default async function Home() {
       <div className="screen">
         <WishHits />
         <h1>Found a card? See what it really sells for.</h1>
-        <p className="lead">Type its name and number into the box. You get the price people paid on eBay UK, and every sale behind it.</p>
+        <p className="lead">Real eBay UK sold prices, with every sale behind them.</p>
         {lanes.length > 0 && (
           <CardChart lanes={lanes}>
-            <h2>Where cards went this month</h2>
-            <p className="lead">Further right went up more, higher up costs more. The prices are what they sell for on eBay UK. Tap a card for the sales behind it.</p>
+            <H2 about="this chart" info={
+              <>
+                <span>Further right went up more. Higher up costs more. Tap a card for the sales behind it.</span>
+                <span>Prices are eBay UK sold prices, looked up {sold.from === sold.to ? `on ${longDate(sold.to)}` : `between ${longDate(sold.from)} and ${longDate(sold.to)}`}. A move is the middle sale of the last 30 days against the 60 before, and a card needs eight UK sales each side to be here.</span>
+              </>}>Where cards went this month</H2>
           </CardChart>
         )}
 
@@ -70,7 +74,7 @@ export default async function Home() {
               <Movers title="Down most" rows={month.down} />
               {s?.refused.length > 0 && (
                 <section>
-                  <h2>Moves we don&rsquo;t believe</h2>
+                  <H2 about="these moves" info="Jumps in Cardmarket’s European averages this week that the rest of the numbers don’t back up.">Moves we don&rsquo;t believe</H2>
                   {s.refused.slice(0, 3).map((r) => (
                     <Link className="doubt" key={r.id} href={cardPath(r.q)}>
                       <CardArt src={r.image} alt={r.name} className="xs" />
@@ -80,22 +84,18 @@ export default async function Home() {
                 </section>
               )}
             </div>
-            <p className="micro" style={{ marginTop: 18 }}>
-              Prices are eBay UK sold prices, last looked up {sold.from === sold.to ? `on ${longDate(sold.to)}` : `between ${longDate(sold.from)} and ${longDate(sold.to)}`}. A move is the middle sale of the last 30 days against the 60 before, and a card needs eight UK sales on each side to be here.
-              {s?.refused.length > 0 && " The moves we don’t believe are in Cardmarket’s European averages for the week."}{" "}
-              <Link className="link" href="/market">See the whole market</Link>
-            </p>
+            <p style={{ marginTop: 22 }}><Link className="link" href="/market">See the whole market</Link></p>
           </>
         )}
 
         <div className="points">
-          {POINTS.map(([lead, rest]) => <div key={lead}><b>{lead}</b><p>{rest}</p></div>)}
+          {POINTS.map(([lead, rest]) => <div key={lead}><b>{lead}</b> <Info about={lead.toLowerCase()}>{rest}</Info></div>)}
         </div>
 
         <section className="own">
           <div>
             <h2>What does your collection come to?</h2>
-            <p>Add the cards you own and what you paid. It stays on your device and there&rsquo;s no account to make.</p>
+            <p>No account. It stays on your device.</p>
           </div>
           <Link className="btn" href="/collection">Start a collection</Link>
         </section>
@@ -103,17 +103,15 @@ export default async function Home() {
         <footer className="foot">
           {/* The only way to BROWSE: the search box asks you to know the card. */}
           <p className="body">
-            Just looking? <a className="link" href="/sets">See what each set is worth</a>, browse <Link className="link" href="/sealed">sealed boxes</Link> or <Link className="link" href="/japanese">Japanese cards</Link>, look up <Link className="link" href="/pokemon">every card of one Pokémon</Link>, or keep a <Link className="link" href="/wishlist">wishlist</Link> with the price you&rsquo;d pay. Think you know your prices? <Link className="link" href="/play">Play today&rsquo;s Higher or Lower</Link>.
+            <span className="links"><a className="link" href="/sets">Sets</a><Link className="link" href="/pokemon">By Pokémon</Link><Link className="link" href="/sealed">Sealed</Link><Link className="link" href="/japanese">Japanese</Link><Link className="link" href="/wishlist">Wishlist</Link><Link className="link" href="/play">Higher or Lower</Link></span>
           </p>
           <p className="micro">
-            Card prices come from real eBay UK sold listings, and market moves from Cardmarket&rsquo;s price guide. Card images from{" "}
-            <a className="link" href="https://tcgdex.dev" rel="noopener noreferrer nofollow" target="_blank">TCGdex</a>.
-            Not affiliated with eBay, Cardmarket, Nintendo, Creatures or The Pok&eacute;mon Company.
-            {" "}eBay pays us commission if you buy through our eBay links, which are marked as ads. It costs you nothing
-            extra and never changes the prices shown.{" "}
+            eBay pays us commission if you buy through our eBay links, which are marked as ads. It never changes a price.
+            Not affiliated with eBay, Cardmarket, Nintendo, Creatures or The Pok&eacute;mon Company. Card images from{" "}
+            <a className="link" href="https://tcgdex.dev" rel="noopener noreferrer nofollow" target="_blank">TCGdex</a>.{" "}
             <a className="link" href="/privacy">Privacy</a> &middot;{" "}
             <a className="link" href="/privacy#affiliate">How we make money</a> &middot;{" "}
-            <a className="link" href="/receipts">The receipts</a>
+            <a className="link" href="/receipts">The receipts</a> &middot;{" "}
             <a className="link" href="/changelog">What&rsquo;s changed</a>
           </p>
         </footer>

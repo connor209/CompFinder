@@ -3,6 +3,7 @@
  * can spend a SoldComps request.
  */
 import { cardFromRow, queryForCard } from "./card-query.js";
+import { cardsOfSet } from "./set-cards.js";
 import { versionsOf } from "./printings.js";
 import { weeklyFrom } from "./sold-weekly.js";
 import { createServiceClient } from "./supabase.js";
@@ -44,20 +45,23 @@ async function sweptAs(db, cards) {
 }
 const byPrinting = (list) => Object.fromEntries(list.map((r) => [r.printing, { pence: r.pence, used: r.used }]));
 
-/** Every card of a set with its versions, in number order, or null when the set hasn't been swept. Throws when it can't be read. */
+/**
+ * Every card of a set, in number order, with what the sweeps found where the set
+ * has been swept (`to` is null where it hasn't). Null when we hold no cards by
+ * that name. Throws when it can't be read.
+ */
 export async function loadSetVersions(set) {
   const db = createServiceClient();
-  const cards = ordinary(rows(await db.from("card_catalog").select(COLUMNS).eq("game", "pokemon").eq("expansion", set).order("cardmarket_id").limit(1000)));
-  if (!cards.size) return null;
-  const list = [...cards.entries()].sort((a, b) => a[0] - b[0]).map(([, r]) => r);
-  const ids = list.map((r) => r.cardmarket_id);
-  const [prices, guides, gauges] = await Promise.all([pricesFor(db, ids), db.from("post_items").select("id,pence").eq("kind", "card").eq("lang", "en").eq("set_name", set).limit(1000).then(rows), db.from("swept_gauges").select("printing,low_pence,high_pence,lists").eq("set_name", set).then(rows)]);
-  if (!prices.length) return null;
-  const guideOf = new Map(guides.map((r) => [Number(r.id), r.pence]));
-  const mine = Map.groupBy(prices, (r) => Number(r.card_id));
+  const listed = rows(await db.from("card_catalog").select(COLUMNS).eq("game", "pokemon").eq("expansion", set).order("cardmarket_id").limit(1000));
+  const cards = cardsOfSet(listed);
+  if (!cards.length) return null;
+  const filed = new Map([...ordinary(listed).values()].map((r) => [queryForCard(cardFromRow(r)), Number(r.cardmarket_id)]));
+  const [prices, items, gauges] = await Promise.all([pricesFor(db, [...filed.values()]), db.from("post_items").select("id,pence,image").eq("kind", "card").eq("lang", "en").eq("set_name", set).limit(1000).then(rows), db.from("swept_gauges").select("printing,low_pence,high_pence,lists").eq("set_name", set).then(rows)]);
+  const itemOf = new Map(items.map((r) => [Number(r.id), r])), mine = Map.groupBy(prices, (r) => Number(r.card_id));
   return {
     to: newest(prices), gauges: gauges.map((g) => ({ printing: g.printing, low: g.low_pence, high: g.high_pence, lists: g.lists })),
-    cards: list.map((r) => { const c = cardFromRow(r); return { id: Number(c.id), name: c.name, number: c.number, rarity: c.rarity, q: queryForCard(c), guide: guideOf.get(Number(c.id)) ?? null, found: byPrinting(mine.get(Number(c.id)) || []) }; })
+    // The ordinary one's guide or none: a stamped promo's average isn't this card's.
+    cards: cards.map(({ ids, ...c }) => ({ ...c, image: c.image || ids.map((id) => itemOf.get(id)?.image).find(Boolean) || null, guide: itemOf.get(c.id)?.pence ?? null, found: byPrinting(mine.get(filed.get(c.q)) || []) }))
   };
 }
 

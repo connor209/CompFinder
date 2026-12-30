@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { CardArt } from "../ui";
+import { Info } from "../Info";
 import LineChart from "../LineChart";
 import { Note, PageHead } from "../Brand";
 import { LANES } from "@/lib/market/facts";
@@ -64,9 +65,10 @@ export function MarketTabs({ on }) {
 export function Basis({ s }) {
   return (
     <p className="micro basis">
-      Market figures are Cardmarket&rsquo;s European averages for English cards, all conditions together, turned into
-      pounds at €1 = £{s.rate.toFixed(3)}. They show which way a card is going. For what one sells for on eBay UK, tap it.
-      Data to {longDate(s.asOf)}. Past prices, not a prediction or advice.
+      European averages to {longDate(s.asOf)}. Not advice. <Info about="these figures">
+        <span>Cardmarket&rsquo;s averages for English cards, all conditions together, in pounds at €1 = £{s.rate.toFixed(3)}. They show which way a card is going.</span>
+        <span>For what one sells for on eBay UK, tap it.</span>
+      </Info>
     </p>
   );
 }
@@ -75,7 +77,7 @@ export function NotYet({ title }) {
   return (
     <main>
       <PageHead title={title} />
-      <div className="sheet"><div className="screen"><Note>Today&rsquo;s market figures aren&rsquo;t ready yet. They are rebuilt every morning. In the meantime you can <Link className="link" href="/">price any card</Link> or <Link className="link" href="/sets">browse the sets</Link>.</Note></div></div>
+      <div className="sheet"><div className="screen"><Note>Today&rsquo;s figures aren&rsquo;t ready yet. Until then you can <Link className="link" href="/">price any card</Link> or <Link className="link" href="/sets">browse the sets</Link>.</Note></div></div>
     </main>
   );
 }

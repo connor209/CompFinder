@@ -9,6 +9,7 @@ import { DEFAULT_POSTAGE_PENCE, feeWords, netPence, privateNetPence } from "@/li
 import { PRINTINGS, labelOf } from "@/lib/printings";
 import { cardPath, money, pctText, tone } from "@/lib/market/format";
 import { gbp } from "@/lib/money";
+import { Info, H2 } from "../Info";
 import AddCard from "../AddCard";
 import LineChart from "../LineChart";
 import { Way } from "../Pct";
@@ -103,7 +104,12 @@ export default function Collection() {
 
   return (
     <main>
-      <PageHead title="Collection">What your cards are worth, in pounds. Kept on this device only, so save a copy now and then.</PageHead>
+      <PageHead title="Collection" info={
+        <>
+          <span><b>UK sold</b> is real eBay UK sales, postage included. <b>Guide price</b> is Cardmarket&rsquo;s European average, all conditions together. <b>Rough guide</b> is what &ldquo;pick your card&rdquo; listings charge for that kind of card.</span>
+          <span>None of them change with the condition you pick. If yours is played or graded, type your own figure under Worth.</span>
+          <span>Scarlet &amp; Violet cards have a Version, because a reverse holo or a Master Ball pattern sells for its own price.</span>
+        </>}>Kept on this device only, so save a copy now and then.</PageHead>
       <div className="sheet"><div className="screen">
 
       {holdings.length > 0 && (
@@ -112,22 +118,24 @@ export default function Collection() {
             <p className="price-l">Your collection is worth about</p>
             <b className="block">{state === "loading" && !live.size ? "…" : money(t.valuePence)}</b>
             {since && <p className="since">{since.flat ? "No real change" : <Way tone={since.deltaPence < 0 ? "down" : "up"}>{since.deltaPence < 0 ? "Down" : "Up"} £{Math.round(Math.abs(since.deltaPence) / 100).toLocaleString("en-GB")}</Way>} since {since.when}
-              {since.compared < since.total && <span>Counts {since.compared} of your {since.total} cards, the ones we can compare fairly.</span>}</p>}
+              {since.compared < since.total && <> <Info about="this change">Counts {since.compared} of your {since.total} cards, the ones we can compare fairly.</Info></>}</p>}
             <div className="ln"><span>{t.gainPence < 0 ? "Below" : "Above"} what you paid</span>
               <b>{t.costed ? <span className="pct" data-tone={tone(t.gainPct ?? t.gainPence)}>{money(Math.abs(t.gainPence))}{t.gainPct != null && ` (${pctText(t.gainPct)})`}</span> : "—"}</b></div>
-            <div className="ln"><span>In your pocket if you sold it all on eBay</span><b>{money(kept(privateNetPence))}</b></div>
+            <div className="ln"><span>In your pocket if you sold it all <Info about="what you’d keep">Each card sold by itself on eBay, with {money(DEFAULT_POSTAGE_PENCE)} spent on postage. eBay&rsquo;s Buyer Protection fee comes off too, because it&rsquo;s inside the price a buyer sees. A business pays {feeWords()} instead, VAT included.</Info></span><b>{money(kept(privateNetPence))}</b></div>
             <div className="ln"><span>The same, as a business seller</span><b>{money(kept(netPence))}</b></div>
-            <p className="micro">
+            {(!t.costed || t.costed < t.cards || t.unvalued > 0) && <p className="micro">
               {t.costed ? (t.costed < t.cards && `What you paid covers ${t.costed} of ${t.cards} cards. `) : "Add what you paid to see how far up you are. "}
-              {t.unvalued > 0 && `${t.unvalued} ${t.unvalued === 1 ? "has" : "have"} no price yet. `}
-              &ldquo;In your pocket&rdquo; sells each card by itself, with {money(DEFAULT_POSTAGE_PENCE)} spent on postage. eBay&rsquo;s Buyer Protection fee comes off too, because it&rsquo;s inside the price a buyer sees. A business pays {feeWords()} instead, VAT included.
-            </p>
+              {t.unvalued > 0 && `${t.unvalued} ${t.unvalued === 1 ? "has" : "have"} no price yet.`}
+            </p>}
           </div>
           {worth.points.length > 1 && (
             <div>
+              <H2 about="this line" info={<>
+                <span>The cards you have now, each at today&rsquo;s price and moved back the way its own sales went. A week with no sales keeps the price beside it.</span>
+                <span>{[worth.sales && `${worth.sales} ${worth.sales === 1 ? "follows" : "follow"} eBay UK sales of that version`, worth.guide && `${worth.guide} ${worth.guide === 1 ? "follows" : "follow"} the European guide price`, worth.level && `${worth.level} ${worth.level === 1 ? "has" : "have"} no history, so we hold ${worth.level === 1 ? "it" : "them"} level`].filter(Boolean).join("; ")}.</span>
+              </>}>Value over time</H2>
               <LineChart height={270} label="Value of the cards you hold now, week by week" series={[{ label: "Value", color: "#14161A", points: worth.points }]}
                 base={paidLine} />
-              <p className="micro">The cards you have now, each at today&rsquo;s price and moved back the way its own sales went. {[worth.sales && `${worth.sales} ${worth.sales === 1 ? "follows" : "follow"} eBay UK sales of that version`, worth.guide && `${worth.guide} ${worth.guide === 1 ? "follows" : "follow"} the European guide price`, worth.level && `${worth.level} ${worth.level === 1 ? "has" : "have"} no history, so we hold ${worth.level === 1 ? "it" : "them"} level`].filter(Boolean).join("; ")}. A week with no sales keeps the price beside it.</p>
             </div>
           )}
         </div>
@@ -135,7 +143,8 @@ export default function Collection() {
 
       {since?.movers.length > 0 && (
         <section className="moved">
-          <h2>What moved since {since.when}</h2>
+          <H2 about="what moved" info={<>Only cards you had both times, in the same number, condition and version, with the same kind of price. Adding a card never counts as a gain.
+            {since.doubted > 0 && ` ${since.doubted} moved too far to believe, so we left ${since.doubted === 1 ? "it" : "them"} out.`}</>}>What moved since {since.when}</H2>
           {since.movers.map((m) => (
             <Link className="mover" href={cardPath(m.q)} key={m.id}>
               <CardArt src={m.image} alt="" className="xs" />
@@ -143,21 +152,18 @@ export default function Collection() {
               <span className="fig"><Way tone={m.deltaPence < 0 ? "down" : "up"}>{m.deltaPence < 0 ? "−" : "+"}{gbp(Math.abs(m.deltaPence))}</Way><span>{gbp(m.wasPence)} to <b>{gbp(m.pence)}</b>{m.qty > 1 && " each"}</span><span>{m.source}</span></span>
             </Link>
           ))}
-          <p className="micro">Only cards you had both times, in the same number, condition and version, with the same kind of price. Adding a card never counts as a gain.
-            {since.doubted > 0 && ` ${since.doubted} moved too far to believe, so we left ${since.doubted === 1 ? "it" : "them"} out.`}</p>
         </section>
       )}
 
       <AddCard label="Add a card you own" onPick={(c) => save([{ ...c, key: `${c.id}-${Date.now()}`, qty: 1, condition: "NM", costPence: null, ownPence: null }, ...holdings])} />
       <div className="keep" style={{ marginTop: 10 }}>
-        <button type="button" className="btn ghost" onClick={() => file.current.click()}>Load a CSV</button>
+        <button type="button" className="btn ghost" onClick={() => file.current.click()}>Load a CSV</button><Info about="loading a CSV">A list saved from another app. It needs a Name column, and Number and Set make the match certain. Anything we can&rsquo;t be sure of is named for you to add by hand.</Info>
         {holdings.length > 0 && <button type="button" className="btn ghost" onClick={download}>Save as CSV</button>}
         <input ref={file} type="file" accept=".csv,text/csv" hidden onChange={(e) => { load(e.target.files[0]); e.target.value = ""; }} />
       </div>
       {note && <p className="notice" role="status">{note}</p>}
       {state === "error" && <p className="caveat" style={{ marginTop: 10 }}>Some prices couldn&rsquo;t be read just now, so the totals may be short. Reload to try again.</p>}
-      {list && !holdings.length && <div className="empty"><Note>Nothing here yet. Add a card above, press I own this on any card, or load a CSV from another app. It needs a Name column, and Number and Set make the match certain.</Note>
-        <ol className="steps"><li>Add your cards, and what you paid if you remember.</li><li>See what they come to, and what you&rsquo;d keep after eBay&rsquo;s fees.</li><li>Come back another day and it shows which ones moved.</li></ol></div>}
+      {list && !holdings.length && <div className="empty"><Note>Nothing here yet. Add a card above, or press I own this on any card.</Note></div>}
 
       {rows.length > 1 && <div className="boardhead" style={{ margin: "38px 0 8px" }}><h2>{t.cards} {t.cards === 1 ? "card" : "cards"}</h2><span className="seg">{[["value", "Value"], ["move", "Rising"], ["added", "Newest"]].map(([k, l]) => <button key={k} type="button" aria-pressed={sort === k} onClick={() => setSort(k)}>{l}</button>)}</span></div>}
       {rows.length > 0 && <div className="board wide">
@@ -183,7 +189,6 @@ export default function Collection() {
           );
         })}
       </div>}
-      {rows.length > 0 && <p className="micro basis">&ldquo;UK sold&rdquo; comes from real eBay UK sales, postage included. Scarlet &amp; Violet cards have a Version to pick, because a reverse holo or a Master Ball pattern sells for its own price. &ldquo;Rough guide&rdquo; means that version hardly sells by itself, so it&rsquo;s the middle of what &ldquo;pick your card&rdquo; listings charge for that kind of card. &ldquo;Guide price&rdquo; is Cardmarket&rsquo;s European average, all conditions together. Neither is adjusted for the condition you pick: if yours is played or graded, type your own figure under Worth and it is used instead.</p>}
     </div></div>
     </main>
   );

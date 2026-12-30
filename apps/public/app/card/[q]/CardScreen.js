@@ -25,6 +25,7 @@ import VersionsPanel from "./VersionsPanel";
 import SalesChart from "./SalesChart";
 import SaleLink, { hasListing } from "../../SaleLink";
 import GradingPanel from "./GradingPanel";
+import { Info, H2 } from "../../Info";
 import { AdNote, Note, PageHead } from "../../Brand";
 import { Pct } from "../../Pct";
 import { longDate, money } from "@/lib/market/format";
@@ -142,7 +143,7 @@ function WhichOne({ query, candidates, fuzzy }) {
           {fuzzy
             ? <>Nothing matched exactly. Tap the one that looks like your card.</>
             : !candidates.every((c) => c.number === number) ? <>There&rsquo;s more than one. Tap the one that matches your card.</>
-            : <>{spelled} sets print a {number}. Tap the one that matches your card&rsquo;s set symbol.</>}
+            : <>{spelled} sets print a {number}. Match your card&rsquo;s set symbol.</>}
       </PageHead>
       <div className="sheet"><div className="screen">
         <div className="gallery">
@@ -157,7 +158,7 @@ function WhichOne({ query, candidates, fuzzy }) {
         </div>
 
         <p className="micro" style={{ margin: "26px 0 0" }}>
-          Still stuck? Check the tiny number in the bottom corner of the card. That&rsquo;s the one we want.
+          Not sure? Match the tiny number in the bottom corner.
         </p>
       </div></div>
     </main>
@@ -230,7 +231,7 @@ function Answer({ query, card, d, set = null, siblings = [], pokemon = [], pendi
         <div className="cd-pic"><CardArt src={card.image} alt={card.name} className="lg" big /></div>
 
         <div className="cd-buy">
-          <AdNote>It never changes the price or which listing we show first.</AdNote>
+          <AdNote />
           {cheapest && cheapest.url ? (
             <a className="cta" href={epnLink(cheapest.url, { customId: tag("buy-hero") })}
                target="_blank" rel={relFor(cheapest.url, "noopener noreferrer")}>
@@ -251,9 +252,8 @@ function Answer({ query, card, d, set = null, siblings = [], pokemon = [], pendi
           )}
           {(cheapest || pending) && <p className="disclosure">
             {!cheapest && <>Finding the cheapest one you can buy now&hellip;</>}
-            {cheapest?.read && <b>The seller says to read the description, so check it before you buy. </b>}
-            {cheapest && <>The cheapest of {d.buyNowCount} UK listing{d.buyNowCount === 1 ? "" : "s"} you can buy now,{" "}
-              {cheapest.postagePence ? <>with {gbp(cheapest.postagePence)} postage in the price</> : "with free postage"}. </>}
+            {cheapest?.read && <b>The seller says to read the description first. </b>}
+            {cheapest && <>Cheapest of {d.buyNowCount} in the UK, {cheapest.postagePence ? <>including {gbp(cheapest.postagePence)} postage</> : "with free postage"}. </>}
           </p>}
           <KeepButtons card={{ ...card, q: card.q || query }} />
           <TrayButton id={card.id} className="btn ghost tray-one" />
@@ -261,7 +261,7 @@ function Answer({ query, card, d, set = null, siblings = [], pokemon = [], pendi
 
         <div className="cd-side">
           <section>
-            <h2>Being offered one?</h2>
+            <H2 about="this" info="Type what they’re asking and we’ll tell you how it compares.">Being offered one?</H2>
             <div className="askrow">
               <label className="askbox">£
                 <input
@@ -274,11 +274,7 @@ function Answer({ query, card, d, set = null, siblings = [], pokemon = [], pendi
               </label>
               <span className="verdict" data-tone={verdict ? verdict.tone : undefined} aria-live="polite">{verdict ? verdict.call : ""}</span>
             </div>
-            <p className="micro">
-              {askPence
-                ? <>{d.listingsKnown && !pending ? onlineLine(askPence, cheapest) : null} {verdict ? verdict.notes[0] : null}</>
-                : <>Type what they&rsquo;re asking and we&rsquo;ll tell you how it compares.</>}
-            </p>
+            {askPence && <p className="micro">{d.listingsKnown && !pending ? onlineLine(askPence, cheapest) : null} {verdict ? verdict.notes[0] : null}</p>}
           </section>
           {d.marketPence != null && (
             <section>
@@ -310,40 +306,38 @@ function Answer({ query, card, d, set = null, siblings = [], pokemon = [], pendi
           {d.marketPence != null ? (
             <div className="price">
               <div>
-                <p className="price-l">{d.subjectGrade ? "This slab usually sells for" : "Usually sells for"}{d.ukLeads && " in the UK"}</p>
+                <p className="price-l">{d.subjectGrade ? "This slab usually sells for" : "Usually sells for"}{d.ukLeads && " in the UK"} <Info about="this price">
+                  <span>{d.subjectGrade ? "What slabs of this card" : "What this card"} sold for on eBay in the last {days} days, postage included. Newer sales count for more. Bundles, fakes, damaged copies{d.subjectGrade ? " and raw ones" : " and slabs"} are left out.</span>
+                  {d.ukLeads && d.wideUsed > d.used && d.widePence != null && <span>With overseas sellers too, <b>{gbp(d.widePence)}</b> from {d.wideUsed} sales.</span>}
+                  {!d.ukLeads && d.ukPence != null && d.used > d.marketUsed && <span>UK sellers alone, <b>{gbp(d.ukPence)}</b> from {d.marketUsed} sale{d.marketUsed === 1 ? "" : "s"}.</span>}
+                </Info></p>
                 <b className="block">{gbp(d.marketPence)}</b>
               </div>
               <div className="price-r">
-                {move && Math.abs(move.pct) >= 0.01 && <p>Middle sale, last 30 days: {money(move.is)}, <Pct value={move.pct} /> on {money(move.was)} before</p>}
+                {move && Math.abs(move.pct) >= 0.01 && <p><Pct value={move.pct} /> in 30 days <Info about="this move">The middle sale of the last 30 days was {money(move.is)}. In the 60 days before it was {money(move.was)}.</Info></p>}
                 <p><b>{d.used}</b> {d.ukLeads && "UK "}sale{d.used === 1 ? "" : "s"} counted{d.excludedCount > 0 && <>, <b>{d.excludedCount}</b> left out</>}{d.since && <>, all since {longDate(String(d.since).slice(0, 10))}</>}</p>
                 {paid && <p>Most people paid <b>{money(paid.lo)} to {money(paid.hi)}</b></p>}
-                {lookedUp && <p>Sales looked up {longDate(String(lookedUp).slice(0, 10))}</p>}
-                {d.ukLeads && d.wideUsed > d.used && d.widePence != null && (
-                  <p>With overseas sellers too, <b>{gbp(d.widePence)}</b> from {d.wideUsed} sales</p>
-                )}
-                {!d.ukLeads && d.ukPence != null && d.used > d.marketUsed && (
-                  <p>UK sellers alone, <b>{gbp(d.ukPence)}</b> from {d.marketUsed} sale{d.marketUsed === 1 ? "" : "s"}</p>
-                )}
+                {lookedUp && <p>Looked up {longDate(String(lookedUp).slice(0, 10))}</p>}
               </div>
             </div>
           ) : (
             <p className="says">We couldn&rsquo;t find enough good sales in the last {days} days to put a price on this one.</p>
           )}
-          {d.caveats.map((c, i) => <p className="caveat" data-tone={c.tone} key={i}>{c.text}</p>)}
+          {d.caveats.map((c, i) => <p className="caveat" data-tone={c.tone} key={i}>{c.text}{c.more && <> <Info about="this">{c.more}</Info></>}</p>)}
           <SalesChart sales={d.sales} leftOut={d.leftOut} windowDays={days} />
         </section>
 
         <div className="cd-rest">
           {kinds.length > 0 && (
             <section className="kinds-w">
+              <H2 about="these prices" info={<>
+                {d.bands && <span>Condition only counts sellers who stated one.</span>}
+                {d.graded.length > 0 && !d.subjectGrade && <span>Slabs are a different market, and none of them are in the price above.{d.ukLeads && !d.rawSide.uk && " Too few sold from the UK, so slab prices count overseas sellers too."}</span>}
+                {d.subjectGrade && <span>What other grades sold for. They aren&rsquo;t in the price above.</span>}
+              </>}>{d.graded.length > 0 ? "By condition and grade" : "By condition"}</H2>
               <div className="kinds">
                 {kinds.map((k) => <div key={k.label}><span>{k.label}</span><b>{gbp(k.pence)}</b><span>{k.n} sale{k.n === 1 ? "" : "s"}</span></div>)}
               </div>
-              <p className="micro">
-                {d.bands && <>Condition only counts sellers who stated one. </>}
-                {d.graded.length > 0 && !d.subjectGrade && "Slabs are a different market, and none of them are in the price above."}
-                {d.graded.length > 0 && d.ukLeads && !d.rawSide.uk && " Too few sold from the UK, so slab prices count overseas sellers too."}
-              </p>
             </section>
           )}
 
@@ -353,7 +347,7 @@ function Answer({ query, card, d, set = null, siblings = [], pokemon = [], pendi
             <section>
               <h2>The sales we counted</h2>
               {listedSales.length === 0 && <p className="body">None in the last {days} days.</p>}
-              {listedSales.some(hasListing) && <AdNote>Tap a sale to see it on eBay.</AdNote>}
+              {listedSales.some(hasListing) && <AdNote />}
               {listedSales.map((x, i) => (
                 <SaleLink className="ln" key={x.url || i} sale={x} customId={tag("sold-row")}><span className="when">{(x.endedAt && when(x.endedAt)) || "Sold"}</span><span className="title">{x.title}</span><b>{gbp(x.pence)}</b></SaleLink>
               ))}
@@ -369,8 +363,7 @@ function Answer({ query, card, d, set = null, siblings = [], pokemon = [], pendi
 
           <div className="counted even">
             <section>
-              <h2>How sure are we? <em>{d.confidence.tier}</em></h2>
-              <p className="body">{d.confidence.prose}</p>
+              <H2 about="how sure we are" info={d.confidence.prose}>How sure are we? <em>{d.confidence.tier}</em></H2>
             </section>
             <section>
               <h2>Does it sell? <em>{d.liquidity.label}</em></h2>
@@ -382,18 +375,14 @@ function Answer({ query, card, d, set = null, siblings = [], pokemon = [], pendi
 
           {d.listings.length > 0 && (
             <section>
-              <h2>Cheapest for sale now</h2>
+              <H2 about="these listings" info={(d.suppressedListings > 0 || d.hiddenAuctions > 0 || d.listings.slice(0, 4).some((l) => l.auction)) && <>
+                {/* Said rather than quietly dropped: a count that shrinks with no reason reads as having found less than we did. */}
+                {d.suppressedListings > 0 && <span>We&rsquo;ve hidden {d.suppressedListings} cheaper {d.suppressedListings === 1 ? "listing" : "listings"}{d.listingFloorPence ? <> under {gbp(d.listingFloorPence)}</> : null}. That&rsquo;s too far below what this card sells for to be the same card. Fakes and wrong printings collect down there.</span>}
+                {d.hiddenAuctions > 0 && <span>{d.hiddenAuctions === 1 ? "One auction isn’t" : `${d.hiddenAuctions} auctions aren’t`} here because the bids are still low.</span>}
+                {d.listings.slice(0, 4).some((l) => l.auction) && <span>An auction&rsquo;s price is the bid when we last looked, up to two hours ago. It will probably end higher.</span>}
+              </>}>Cheapest for sale now</H2>
+              {d.suppressedListings > 0 && <p className="micro">{d.suppressedListings} hidden as too cheap to be this card</p>}
               <AdNote />
-              {/* Said out loud rather than quietly dropped: a count that shrinks
-                  with no explanation reads as having found less than we did. */}
-              {d.suppressedListings > 0 && (
-                <p className="body" style={{ marginTop: 8 }}>
-                  We&rsquo;ve hidden {d.suppressedListings} cheaper {d.suppressedListings === 1 ? "listing" : "listings"}
-                  {d.listingFloorPence ? <> under {gbp(d.listingFloorPence)}</> : null}. That is too far below what this
-                  card sells for to be the same card. Fakes and wrong printings collect at the bottom of the list.
-                </p>
-              )}
-              {d.hiddenAuctions > 0 && <p className="body" style={{ marginTop: 8 }}>{d.hiddenAuctions === 1 ? "One auction isn’t" : `${d.hiddenAuctions} auctions aren’t`} here because the bids are still low.</p>}
               {d.listings.slice(0, 4).map((l, i) => (
                 <a key={l.url || i} className="ln" href={epnLink(l.url, { customId: tag("buy-row") })}
                    target="_blank" rel={relFor(l.url, "noopener noreferrer")}>
@@ -404,7 +393,6 @@ function Answer({ query, card, d, set = null, siblings = [], pokemon = [], pendi
                   <b>{gbp(l.totalPence)}</b>
                 </a>
               ))}
-              {d.listings.slice(0, 4).some((l) => l.auction) && <p className="micro" style={{ marginTop: 10 }}>An auction&rsquo;s price is the bid when we last looked, up to two hours ago. It will probably end higher.</p>}
               <p style={{ marginTop: 14 }}><a className="link" href={searchUrl} target="_blank"
                  rel={relFor("https://www.ebay.co.uk/", "noopener noreferrer")}>
                 {d.listings.length === 1 ? "See it on eBay" : `See all ${d.listings.length} on eBay`}
@@ -450,7 +438,7 @@ function Answer({ query, card, d, set = null, siblings = [], pokemon = [], pendi
                   </a>
                 ))}
               </div>
-              <p style={{ margin: "14px 0 0" }}><a className="link" href={`/set/${set.slug}`}>See the most expensive cards in {set.name}</a></p>
+              <p style={{ margin: "14px 0 0" }}><a className="link" href={`/set/${set.slug}`}>See every card in {set.name}</a></p>
             </section>
           )}
           {pokemon.length > 0 && (

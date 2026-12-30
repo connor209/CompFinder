@@ -47,7 +47,8 @@ export function plainWarning(text) {
 }
 
 /**
- * @returns {Array<{ tone: "warn"|"info", text: string }>}
+ * `more` goes behind the "i" beside it. The warning itself never does.
+ * @returns {Array<{ tone: "warn"|"info", text: string, more?: string }>}
  */
 export function caveatsFor({ rec, derived, card }) {
   const out = [];
@@ -62,7 +63,8 @@ export function caveatsFor({ rec, derived, card }) {
   if (reprints.length) {
     out.push({
       tone: "info",
-      text: `We left out ${reprints.length} cheaper sale${reprints.length === 1 ? "" : "s"}, ${gbp(Math.max(...reprints))} or less, because that's what copies marked as an anniversary reprint sell for. If yours has an anniversary logo on it, or a different number, this isn't its price.`
+      text: `If yours has an anniversary logo on it, this isn't its price.`,
+      more: `We left out ${reprints.length} cheaper sale${reprints.length === 1 ? "" : "s"}, ${gbp(Math.max(...reprints))} or less, because that's what copies marked as an anniversary reprint sell for.`
     });
   }
 
@@ -70,14 +72,14 @@ export function caveatsFor({ rec, derived, card }) {
   if (derived.viaName) {
     out.push({
       tone: "warn",
-      text: `No sale matched collector number ${card.number}, so this is priced on the card name alone. Check you have the right number.`
+      text: `No sale has the number ${card.number}, so this is priced on the name alone. Check yours.`
     });
   }
 
   if (used.length === 1) {
     out.push({
       tone: "warn",
-      text: "One sale is not a market. Treat this as a rough indication rather than a price."
+      text: "Only one sale, so this is a rough guide."
     });
   }
 
@@ -85,26 +87,26 @@ export function caveatsFor({ rec, derived, card }) {
     && !engineWarnings(rec).some((w) => /wide price range/i.test(w))) {
     out.push({
       tone: "warn",
-      text: `The sales counted run ${gbp(derived.lo)} to ${gbp(derived.hi)}. That is wide enough that our price is a guide, not a going rate.`
+      text: `Sales ran from ${gbp(derived.lo)} to ${gbp(derived.hi)}, so this is only a guide.`
     });
   }
 
   if (derived.marketUsed === 0 && used.length > 0) {
     out.push({
       tone: "info",
-      text: "No UK-seller sales in the window, so this is priced from the wider market."
+      text: "No UK sales, so this is priced from overseas sellers."
     });
   } else if (derived.marketUsed > 0 && !derived.ukLeads && used.length > derived.marketUsed) {
     out.push({
       tone: "info",
-      text: `Only ${derived.marketUsed} of these ${used.length} sales came from UK sellers, so the price counts overseas sellers too.`
+      text: `Only ${derived.marketUsed} of these ${used.length} sales were from the UK, so overseas ones count too.`
     });
   }
 
   if (derived.gradedTiers > 0 && used.length === 0 && !derived.subjectGrade) {
     out.push({
       tone: "info",
-      text: "Every sale found was a graded slab. Those are a different market from a raw card."
+      text: "Only graded slabs have sold, and those are priced differently."
     });
   }
 
@@ -116,8 +118,9 @@ export function caveatsFor({ rec, derived, card }) {
     out.push({
       tone: "info",
       text: grade != null
-        ? `You searched for a graded card, so this is priced from sales of slabs at grade ${grade}. Raw copies are left out, and grading companies are counted together.`
-        : "You searched for a graded card, so this is priced from sales of slabs. Raw copies are left out."
+        ? `This is the price of a slab at grade ${grade}, not a raw card.`
+        : "This is the price of a graded slab, not a raw card.",
+      more: "You searched for a graded card. Raw copies are left out, and grading companies are counted together."
     });
   }
 

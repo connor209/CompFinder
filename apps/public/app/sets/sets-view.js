@@ -1,10 +1,18 @@
 import { unstable_cache } from "next/cache";
 import { hubView, setsFromManifest } from "@/lib/card-page";
 import { loadSetIndex } from "@/lib/set-board-store";
+import { loadFacets } from "@/lib/market/items";
 import { withUpcoming } from "@/lib/upcoming";
 import { cachedAllSets } from "./cached-sets";
 
 const index = unstable_cache(async () => { const v = await loadSetIndex(); if (!v) throw new Error("no set list yet"); return v; }, ["set-index"], { revalidate: 3600, tags: ["soldcomps-cache"] });
+
+const facets = unstable_cache(async () => {
+  const f = await loadFacets();
+  if (!f?.sets?.length) throw new Error("no menus yet");
+  return f.sets.filter((s) => s.kind === "card" && s.lang === "en").map(({ slug, name, released }) => ({ slug, name, released: released || null }))
+    .sort((a, b) => String(b.released || "").localeCompare(String(a.released || "")) || a.name.localeCompare(b.name, "en"));
+}, ["set-rest-1"], { revalidate: 3600, tags: ["soldcomps-cache"] });
 
 /**
  * The sets, for /sets and its picture. The morning job's list where there is
@@ -13,11 +21,13 @@ const index = unstable_cache(async () => { const v = await loadSetIndex(); if (!
  * `soon` is the sets with a page of facts instead: not out, or only just.
  */
 export async function setsView() {
-  const v = await everySet();
-  return { ...v, ...withUpcoming(v.sets) };
+  const [v, others] = await Promise.all([rankedSets(), facets().catch((err) => { console.error("/sets, the rest:", err?.message); return []; })]);
+  const seen = withUpcoming(v.sets), has = new Set([...v.sets, ...(seen.soon || [])].map((s) => s.slug));
+  // Every other English set we hold cards for. Each has a page listing them.
+  return { ...v, ...seen, rest: others.filter((s) => !has.has(s.slug)) };
 }
 
-async function everySet() {
+async function rankedSets() {
   let list = null;
   try { list = await index(); } catch (err) { console.error("/sets:", err?.message); }
   if (list) {

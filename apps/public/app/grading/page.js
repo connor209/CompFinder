@@ -39,8 +39,14 @@ export default async function GradingPage() {
   const b = await board();
   return (
     <main>
-      <PageHead title="Worth grading?">
-        {b.ready ? <>Where a slab has sold for most over a raw copy, after eBay&rsquo;s cut and £{EXAMPLE_FEE.pence / 100} for grading. Sales read {b.from === b.to ? `on ${longDate(b.to)}` : `between ${longDate(b.from)} and ${longDate(b.to)}`}.</>
+      <PageHead title="Worth grading?" info={b.ready && (
+        <>
+          <span>What a slab has sold for, less eBay&rsquo;s cut and £{EXAMPLE_FEE.pence / 100} for grading, against selling the same card raw. Postage isn&rsquo;t taken off.</span>
+          <span>£{EXAMPLE_FEE.pence / 100} is {EXAMPLE_FEE.who}&rsquo;s {EXAMPLE_FEE.service} price on {longDate(EXAMPLE_FEE.asOf)} and only an example. eBay&rsquo;s cut is a business seller&rsquo;s {feeWords()}. Tap a card to put in your own costs.</span>
+          <span>Most raw prices here cover every condition, and a copy good enough to grade usually sells for more than that, so the real gap is smaller.</span>
+          <span>From {b.compared} cards with enough raw and graded sales over 90 days, looked up {b.from === b.to ? `on ${longDate(b.to)}` : `between ${longDate(b.from)} and ${longDate(b.to)}`}. A grade needs {BOARD_SALES} sales to be here.{b.behind > 0 && ` ${b.behind} came out behind even at the top grade.`}</span>
+        </>)}>
+        {b.ready ? "How much better off you’d be than selling it raw, if it comes back at that grade. Nobody can tell you the odds of that."
           : "Raw prices against graded ones, after costs."}
       </PageHead>
       <div className="sheet"><div className="screen">
@@ -49,12 +55,6 @@ export default async function GradingPage() {
           <Note>There aren&rsquo;t enough cards with both raw and graded sales to make a list right now. Every card page still answers it for that card, so <Link className="link" href="/">look one up</Link>.</Note>
         ) : (
           <>
-            <p className="body listcount">
-              The figure is how much better off you&rsquo;d be at that grade than selling it raw. It&rsquo;s only
-              yours if the card comes back at that grade, and nobody can tell you the odds of that from sales. So look
-              at the grade below it too. Most raw prices here cover every condition, and a copy good enough to grade
-              would usually sell for more than that raw.
-            </p>
             <section className="panel board">
               {b.rows.map((r, i) => (
                 <Link className="mover" prefetch={false} href={cardPath(r.q)} key={r.id}>
@@ -73,13 +73,6 @@ export default async function GradingPage() {
                 </Link>
               ))}
             </section>
-            <p className="micro basis">
-              From eBay sales over 90 days for the {b.compared} cards we follow that have enough raw and graded sales to
-              compare. {b.behind > 0 && <>{b.behind} of them came out behind even at the top grade we could price, so they aren&rsquo;t here. </>}
-              A grade needs {BOARD_SALES} sales to be on this list. Each one is after a business seller&rsquo;s eBay fees of {feeWords()} and £{EXAMPLE_FEE.pence / 100} for
-              grading, which is {EXAMPLE_FEE.who}&rsquo;s {EXAMPLE_FEE.service} price on {longDate(EXAMPLE_FEE.asOf)} and only an example: other companies charge their own.
-              Postage isn&rsquo;t taken off. Tap a card to put in your own costs. Past prices, not advice.
-            </p>
           </>
         )}
       </div></div>

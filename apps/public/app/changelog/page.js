@@ -26,24 +26,18 @@ export default function ChangelogPage() {
   return (
     <main>
       <PageHead title="What's changed">
-          Newest first. The fixes are here as well as the features. If we get a price wrong, you
-          should be able to find out that we did, and when we stopped.
+          Newest first, mistakes included
       </PageHead>
       <div className="sheet narrow"><div className="screen">
 
-        {CHANGELOG.map((entry) => (
-          <section className="panel" key={entry.date}>
-            <h2><time dateTime={entry.date}>{when(entry.date)}</time></h2>
+        {CHANGELOG.map((entry, i) => (
+          <details className="panel changes" key={entry.date} open={i === 0}>
+            <summary><h2><time dateTime={entry.date}>{when(entry.date)}</time></h2></summary>
             <ul className="changelist">
-              {entry.changes.map((c, i) => <li className="body" key={i}>{c}</li>)}
+              {entry.changes.map((c, j) => <li className="body" key={j}>{c}</li>)}
             </ul>
-          </section>
+          </details>
         ))}
-
-        <p className="body soft" style={{ marginTop: 20 }}>
-          Prices come from real eBay UK sold listings, with the ones that would distort the answer taken out
-          first. <a className="link" href="/">Price a card</a>
-        </p>
       </div></div>
     </main>
   );

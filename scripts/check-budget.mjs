@@ -42,6 +42,6 @@ assert.match(route, /if \(held && sold && !trusted\)/, "the tracker is never han
 assert.match(read("apps/public/app/api/usage/route.js"), /if \(!isTrustedCaller\(request\)\) return NextResponse\.json\(\{ ok: false \}, \{ status: 401 \}\)/);
 const screen = read("apps/public/app/card/[q]/CardScreen.js");
 assert.match(screen, /pending \|\| !d\.listingsKnown \?/, "not having looked is never \"None for sale\"");
-assert.match(screen, /Sales looked up \{longDate/, "a price we've held says when it's from");
+assert.match(screen, /Looked up \{longDate/, "a price we've held says when it's from");
 for (const f of ["scripts/track-sold.mjs", "scripts/warm-cardpages.mjs"]) assert.match(read(f), /await lookups\(BASE\)/, `${f} asks what's left first`);
 console.log("check-budget: ok");

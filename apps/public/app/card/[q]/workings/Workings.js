@@ -6,12 +6,10 @@ import { useCard } from "@/lib/use-card";
 import { cardHref } from "@/lib/windows";
 import { noteFor } from "@/lib/sale-note";
 import { Crumb, gbp } from "../../../ui";
+import { Info } from "../../../Info";
 import { AdNote, Note, PageHead } from "../../../Brand";
 import SaleLink, { hasListing } from "../../../SaleLink";
 import { cardCustomId } from "@/lib/epn-tag";
-
-const COUNT_WORDS = ["No", "One", "Two", "Three", "Four", "Five", "Six", "Seven", "Eight", "Nine", "Ten", "Eleven", "Twelve"];
-const spell = (n) => COUNT_WORDS[n] || String(n);
 
 function when(iso) {
   if (!iso) return "—";
@@ -73,12 +71,11 @@ export default function Workings({ query, days }) {
     <main>
       <Crumb back={backToCard} label={label} />
       <PageHead title="Every sale we counted">
-          {spell(counted.length)} eBay UK sale{counted.length === 1 ? "" : "s"} in the last {days} days,
-          {d.ukLeads ? " all from UK sellers," : ""} newest first. The last comp is the one at the top.
+          {counted.length} in the last {days} days{d.ukLeads ? ", all from UK sellers" : ""}, newest first
       </PageHead>
       <div className="sheet narrow"><div className="screen">
 
-        {counted.some(hasListing) && <AdNote style={{ marginTop: 0 }}>Tap a sale to see it on eBay.</AdNote>}
+        {counted.some(hasListing) && <AdNote style={{ marginTop: 0 }} />}
         {counted.length > 0 ? (
           <div className="rows" style={{ marginTop: 0 }}>
             {counted.map((s, i) => (
@@ -97,11 +94,7 @@ export default function Workings({ query, days }) {
 
         {d.exclusions.length > 0 && (
           <>
-            <h3 className="sub-h">And what we threw out</h3>
-            <p className="body" style={{ marginTop: 8 }}>
-              {spell(d.excludedCount)} more sale{d.excludedCount === 1 ? "" : "s"} came up in the search
-              but didn&rsquo;t count towards the price.
-            </p>
+            <h3 className="sub-h">And the {d.excludedCount} we left out</h3>
             <div className="rows">
               {d.exclusions.map((x) => (
                 <div className="row" key={x.reason}>
@@ -117,19 +110,14 @@ export default function Workings({ query, days }) {
           <section className="panel">
             <h2>If you sold it yourself</h2>
             <b className="block md">{keeps(privateNetPence(base, postage))}</b>
-            <p className="body">in your pocket if you&rsquo;re selling your own cards, after postage</p>
-            <div className="ln"><span>If you sell as a business</span><b>{keeps(netPence(base, postage))}</b></div>
-            <p className="micro" style={{ marginTop: 10 }}>
+            <p className="body">in your pocket, after postage <Info about="this figure">
               Out of the {gbp(base)} the buyer pays, with {gbp(postage)} spent on postage. eBay charges private sellers no fee, but the
               price a buyer sees has a Buyer Protection fee in it, and that goes to eBay. A business pays {feeWords()}, VAT included.
-            </p>
+            </Info></p>
+            <div className="ln"><span>If you sell as a business</span><b>{keeps(netPence(base, postage))}</b></div>
           </section>
         )}
 
-        <p className="micro basis">
-          Data from eBay UK completed listings. We are not affiliated with
-          Nintendo, Creatures or The Pok&eacute;mon Company.
-        </p>
       </div></div>
     </main>
   );

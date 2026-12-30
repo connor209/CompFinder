@@ -4,6 +4,7 @@ import { Basis, Board, IndexChart, MarketTabs, Mover, NotYet, Pct } from "./part
 import { LANES } from "@/lib/market/facts";
 import { fourWeeks } from "@/lib/market/signals";
 import { longDate, money } from "@/lib/market/format";
+import { H2 } from "../Info";
 import { PageHead } from "../Brand";
 
 export const revalidate = 600;
@@ -22,7 +23,7 @@ export default async function MarketPage() {
   const all = s.boards.all.week;
   return (
     <main>
-      <PageHead title="The market">What moved in the week to {longDate(s.asOf)}. Only moves the numbers back up.</PageHead>
+      <PageHead title="The market" info="A jump only counts here when the rest of a card’s numbers back it up. The ones that don’t are listed at the bottom.">European averages, week to {longDate(s.asOf)}</PageHead>
       <div className="sheet"><div className="screen">
       <MarketTabs on="/market" />
 
@@ -33,15 +34,14 @@ export default async function MarketPage() {
             <Link className="stat" href={`/market/${l.key}`} key={l.key}>
               <span className="eyebrow">{l.label}, {l.span}</span>
               <span className="figure md">{month != null ? <Pct value={month} /> : "—"}</span>
-              <span className="micro">over four weeks. {l.blurb}</span>
+              <span className="micro">over four weeks</span>
             </Link>
           );
         })}
       </div>
 
       <section className="panel">
-        <h2>The three eras, side by side</h2>
-        <p className="body" style={{ marginTop: 6 }}>Each line starts at 100 and shows how a typical card worth more than about {money(Math.round(20 * s.rate) * 100)} has moved. A card only counts when the copies for sale back its price up, because one odd sale of a rare card can look like a whole market moving.</p>
+        <H2 about="this chart" info={<>Each line starts at 100 and shows how a typical card worth more than about {money(Math.round(20 * s.rate) * 100)} has moved. A card only counts when the copies for sale back its price up, because one odd sale of a rare card can look like a whole market moving.</>}>The three eras, side by side</H2>
         <IndexChart index={s.index} />
       </section>
 
@@ -65,10 +65,7 @@ export default async function MarketPage() {
 
       {s.refused.length > 0 && (
         <section className="panel board" id="not-counted">
-          <div className="boardhead"><h2>Moves we didn&rsquo;t count</h2></div>
-          <p className="micro" style={{ paddingBottom: 6 }}>
-            {s.counts.refused} cards over {money(s.floorPence)} look like they jumped or crashed this week. Something else in the numbers says otherwise, so they aren&rsquo;t on any board. The loudest:
-          </p>
+          <H2 about="these moves" info={<>{s.counts.refused} cards over {money(s.floorPence)} look like they jumped or crashed this week, but something else in the numbers says otherwise. These are the loudest.</>}>Moves we didn&rsquo;t count</H2>
           {s.refused.slice(0, 6).map((r) => <Mover key={r.id} row={r} note={r.why} doubt />)}
         </section>
       )}

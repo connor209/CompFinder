@@ -23,14 +23,14 @@ const LISTS = {
     path: "/sealed", where: { kind: "sealed" }, title: "Sealed Pokémon prices",
     metaTitle: "Sealed Pokémon prices: booster boxes, ETBs and tins",
     description: "What sealed Pokémon boxes, packs and tins go for, with pictures. European averages from Cardmarket in pounds, updated every morning.",
-    lead: "Unopened boxes, packs and tins. Prices are Cardmarket’s European averages in pounds, not UK sold prices.",
+    lead: "European averages, not UK sold prices.",
     count: "sealed products", none: "Nothing sealed matches that.", example: "Such as 151"
   },
   japanese: {
     path: "/japanese", where: { kind: "card", lang: "ja" }, title: "Japanese Pokémon card prices",
     metaTitle: "Japanese Pokémon card prices, searched in English",
     description: "Look up Japanese Pokémon cards by their English name. Pictures and prices for every set, from Cardmarket’s European averages in pounds.",
-    lead: "Search by the English name. Prices are Cardmarket’s European averages in pounds, all conditions together, not UK sold prices.",
+    lead: "Search by the English name. European averages, not UK sold prices.",
     count: "Japanese cards", none: "No Japanese cards match that.", example: "Such as Pikachu"
   }
 };
@@ -126,7 +126,11 @@ export async function ItemList({ which, searchParams }) {
   const pages = res ? Math.ceil(res.total / SIZE) : 0;
   return (
     <main>
-      <PageHead title={list.title}>{list.lead}</PageHead>
+      <PageHead title={list.title} info={
+        <>
+          <span>Prices are Cardmarket&rsquo;s averages {sealed ? "for unopened product" : "for Japanese cards, all conditions together"}, turned into pounds.{res?.rows?.[0]?.asOf && ` Data to ${longDate(res.rows[0].asOf)}.`} They aren&rsquo;t advice.</span>
+          <span>Pictures come from TCGplayer and TCGdex.</span>
+        </>}>{list.lead}</PageHead>
       <div className="sheet"><div className="screen">
         <MarketTabs on={list.path} />
         <form className={`panel filters${sealed ? " five" : ""}`} action={list.path}>
@@ -149,7 +153,7 @@ export async function ItemList({ which, searchParams }) {
         </form>
         {sealed && f.set && <p className="body listcount">Only {setName}. <Link className="link" href={list.path}>Show every set</Link></p>}
         {res && !res.rows.length && page > 1 ? <Note>There&rsquo;s nothing on this page. <Link className="link" href={href(1)}>Go to the first one</Link></Note>
-          : !res ? <Note>These prices aren&rsquo;t ready yet. They are rebuilt every morning. In the meantime you can <Link className="link" href="/">price any English card</Link>.</Note>
+          : !res ? <Note>These prices aren&rsquo;t ready yet. Until then you can <Link className="link" href="/">price any English card</Link>.</Note>
           : !res.rows.length ? <Note>{list.none} <Link className="link" href={list.path}>Show everything</Link></Note> : (
             <>
               <p className="micro listcount">{res.total === 1 ? `1 ${list.count.slice(0, -1)}` : `${res.total.toLocaleString("en-GB")} ${list.count}`}</p>
@@ -159,11 +163,6 @@ export async function ItemList({ which, searchParams }) {
                 <span className="micro">Page {page} of {pages}</span>
                 {page < pages ? <Link className="btn ghost" href={href(page + 1)}>Next</Link> : <span />}
               </div>
-              <p className="micro basis">
-                Prices are Cardmarket&rsquo;s European averages {sealed ? "for unopened product" : "for Japanese cards, all conditions together"}, turned
-                into pounds. Data to {longDate(res.rows[0].asOf)}. They aren&rsquo;t UK sold prices, and they aren&rsquo;t advice. Pictures come from TCGplayer
-                and TCGdex.
-              </p>
             </>
           )}
       </div></div>

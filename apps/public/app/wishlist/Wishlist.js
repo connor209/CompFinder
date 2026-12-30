@@ -29,20 +29,24 @@ export default function Wishlist() {
 
   return (
     <main>
-      <PageHead title="Wishlist">The cards you want, and what you&rsquo;d pay. Kept on this device only.</PageHead>
+      <PageHead title="Wishlist" info={
+        <>
+          <span>Type what you&rsquo;d pay for a card. When it sells for that on eBay UK, the front page tells you next time you visit.</span>
+          <span><b>UK</b> is what it sells for on eBay UK, from a search in the last five weeks. <b>Guide price</b> is Cardmarket&rsquo;s European average, all conditions together. Only a UK price counts as reaching yours.</span>
+        </>}>Kept on this device only.</PageHead>
       <div className="sheet"><div className="screen">
       <AddCard onPick={(c) => save([c, ...list.filter((w) => w.id !== c.id)])} label="Add a card you want" />
       {hits > 0 && <p className="notice">{hits === 1 ? "One card is" : `${hits} cards are`} at or under your price.</p>}
       {state === "error" && <p className="caveat" style={{ marginTop: 10 }}>Some prices couldn&rsquo;t be read just now. Reload to try again.</p>}
       {list && !list.length && <div className="empty"><Note>Nothing here yet. Search above, or press Add to wishlist on any card.</Note>
-        <ol className="steps"><li>Add a card you want, like <Link className="link" href={cardPath("Umbreon VMAX 215 Evolving Skies")}>Umbreon VMAX 215</Link>.</li><li>Type what you&rsquo;d pay for it.</li><li>When it sells for that on eBay UK, the front page tells you next time you visit.</li></ol></div>}
+</div>}
       {rows.length > 1 && (
         <div className="boardhead" style={{ margin: "38px 0 8px" }}>
           <h2>{rows.length} cards</h2>
           <span className="seg">{[["added", "Newest"], ["price", "Most expensive"], ["move", "Rising"]].map(([k, l]) => <button key={k} type="button" aria-pressed={sort === k} onClick={() => setSort(k)}>{l}</button>)}</span>
         </div>
       )}
-      {rows.length > 0 && <AdNote>It costs you nothing extra.</AdNote>}
+      {rows.length > 0 && <AdNote />}
       {rows.length > 0 && <div className="board wide wish">
         {rows.map((w) => {
           const c = live.get(w.id);
@@ -66,7 +70,6 @@ export default function Wishlist() {
           );
         })}
       </div>}
-      {rows.length > 0 && <p className="micro basis">&ldquo;UK&rdquo; is what it sells for on eBay UK, from a search in the last five weeks. &ldquo;Guide price&rdquo; is Cardmarket&rsquo;s European average, all conditions together. Only a UK price counts as reaching yours. Open a card for its latest one.</p>}
     </div></div>
     </main>
   );

@@ -33,7 +33,12 @@ export default async function ReceiptsPage() {
   const b = await board();
   return (
     <main>
-      <PageHead title="The receipts">
+      <PageHead title="The receipts" info={b.ready && (
+        <>
+          <span>Most of what eBay brings back for a card isn&rsquo;t that card, or isn&rsquo;t in the same state. A result left out isn&rsquo;t a bad sale. It just isn&rsquo;t that card on its own, ungraded.</span>
+          <span>From 90 days of results, looked up {b.from === b.to ? `on ${longDate(b.to)}` : `between ${longDate(b.from)} and ${longDate(b.to)}`}, for the cards we picked to follow, not every card on the site. A sale that comes up for two cards is counted in both.</span>
+          <span>Where a card has five or more UK sales, overseas sellers are left out.</span>
+        </>)}>
         {b.ready ? <>We looked at {n(b.looked)} eBay results for {n(b.cards)} cards. We counted {n(b.counted)}.</> : "What goes into a price, and what doesn’t."}
       </PageHead>
       <div className="sheet narrow"><div className="screen">
@@ -41,11 +46,7 @@ export default async function ReceiptsPage() {
           <Note>We can&rsquo;t add this up right now. Every card page still shows the sales behind its own price, so <Link className="link" href="/">look one up</Link>.</Note>
         ) : (
           <>
-            <p className="body">
-              Search eBay for a card and most of what comes back isn&rsquo;t that card, or isn&rsquo;t in the same state. Graded
-              copies sell for a different price. Bundles hide what each card went for. So we leave those out, and tell you.
-            </p>
-            <h2 style={{ marginTop: 34 }}>Why {n(b.left)} didn&rsquo;t count</h2>
+            <h2>Why {n(b.left)} didn&rsquo;t count</h2>
             <div className="rows">
               {b.reasons.map((r) => (
                 <div className="row" key={r.label}>
@@ -65,12 +66,6 @@ export default async function ReceiptsPage() {
                 </Link>
               ))}
             </section>
-            <p className="micro basis">
-              eBay results over 90 days, looked up {b.from === b.to ? `on ${longDate(b.to)}` : `between ${longDate(b.from)} and ${longDate(b.to)}`}. This
-              covers the {n(b.cards)} cards we have sales for out of the ones we picked to follow, not every card on the site. One sale
-              can come up in the search for two cards, and it&rsquo;s counted in both. Where a card has five or more UK sales, overseas sellers are left out.
-              A result left out isn&rsquo;t a bad sale. It just isn&rsquo;t a sale of that card on its own, ungraded.
-            </p>
           </>
         )}
       </div></div>

@@ -61,7 +61,8 @@ assert.equal(board(rows, { ...five, 1: look(5000, 40, { uk_pence: 5000, uk_used:
 
 const read = (f) => readFileSync(new URL(`../apps/public/${f}`, import.meta.url), "utf8"), page = read("app/set/[slug]/page.js"), view = read("app/set/[slug]/view.js");
 for (const f of ["app/set/[slug]/page.js", "app/set/[slug]/view.js", "app/sets/sets-view.js", "lib/set-board-store.js", "app/set/[slug]/share.png/route.js"]) assert.ok(!/api\/price|fetchSold|soldcomps\.js/.test(read(f)), `${f} could spend a lookup`);
-assert.match(page, /Cardmarket&rsquo;s European averages/, "the other kind of price has to say so");
+assert.match(page, /<b>European average<\/b> is Cardmarket&rsquo;s/, "the other kind of price has to say so");
+assert.match(read("app/set/[slug]/SetCards.js"), /guide: \(\) => "European average"/, "and on the card itself, not only behind the i");
 assert.match(view, /if \(!ours\) throw err/, "a failed read must never be a 404");
 for (const f of ["app/set/[slug]/page.js", "app/sets/page.js", "lib/set-share.js", "app/ItemPages.js", "app/pokemon/page.js", "app/artist/[slug]/page.js", "app/wishlist/Wishlist.js", "app/market/cards/page.js", "lib/market/posts.js"]) assert.ok(!/dearest/i.test(read(f).replace(/\/\*[\s\S]*?\*\/|\/\/.*/g, "")), `${f}: say "most expensive"`);
 assert.match(read("app/sitemap.js"), /loadSetIndex/);

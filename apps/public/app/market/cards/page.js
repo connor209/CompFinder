@@ -37,7 +37,7 @@ export default async function CardsPage({ searchParams }) {
         <button className="btn">Show</button>
       </form>
       {(f.artist || f.set) && <p className="body" style={{ margin: "10px 0" }}>Only {words(f.artist || f.set)}. <Link className="link" href="/market/cards">Clear</Link></p>}
-      {!res ? <p className="body">Card figures aren&rsquo;t ready yet. They are rebuilt every morning.</p>
+      {!res ? <p className="body">Card figures aren&rsquo;t ready yet. Try again later.</p>
         : !res.rows.length ? <p className="body">No cards match that.</p> : (
           <>
             <p className="micro" style={{ margin: "10px 0" }}>{res.total.toLocaleString("en-GB")} cards</p>

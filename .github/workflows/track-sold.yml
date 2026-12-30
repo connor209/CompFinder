@@ -96,15 +96,26 @@ jobs:
           NEXT_PUBLIC_SUPABASE_URL: ${{ secrets.NEXT_PUBLIC_SUPABASE_URL }}
           SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
         run: node scripts/build-set-boards.mjs ${{ inputs.dry_run && '--dry-run 151 base-set jungle surging-sparks team-rocket celebrations skyridge' || '' }}
+      # The slabs those searches brought back, filed by company and grade. Spends nothing.
+      - name: Keep graded sales
+        id: slabs
+        if: ${{ !cancelled() }}
+        continue-on-error: true
+        env:
+          NEXT_PUBLIC_SUPABASE_URL: ${{ secrets.NEXT_PUBLIC_SUPABASE_URL }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+        run: |
+          set -o pipefail
+          node scripts/keep-slabs.mjs ${{ inputs.dry_run && '--dry-run' || '' }} | tee slabs.log
       - name: Summary
         if: always()
         run: |
-          { echo '```'; cat sweep.log run.log 2>/dev/null || echo "(no output)"; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+          { echo '```'; cat sweep.log run.log slabs.log 2>/dev/null || echo "(no output)"; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
       # Not on a dry run, which loses nothing and is watched by whoever pressed it.
-      - if: ${{ (failure() || cancelled() || steps.rework.outcome == 'failure' || steps.sweep.outcome == 'failure') && !inputs.dry_run }}
+      - if: ${{ (failure() || cancelled() || steps.rework.outcome == 'failure' || steps.sweep.outcome == 'failure' || steps.slabs.outcome == 'failure') && !inputs.dry_run }}
         env:
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
-          WHAT: ${{ steps.track.outcome == 'success' && job.status == 'success' && steps.sweep.outcome == 'failure' && 'Sweeping whole sets for eBay prices on Last Comp stopped early. The daily tracker still ran.' || steps.track.outcome == 'success' && job.status == 'success' && 'Old eBay prices on Last Comp could not be worked out again, so some set pages may differ from the card pages.' || steps.track.outcome == 'success' && 'The eBay prices were looked up, but the list of sets on Last Comp was not refreshed.' || 'The sold tracker stopped early. Some eBay prices were not looked up.' }}
+          WHAT: ${{ steps.track.outcome == 'success' && job.status == 'success' && steps.sweep.outcome == 'failure' && 'Sweeping whole sets for eBay prices on Last Comp stopped early. The daily tracker still ran.' || steps.track.outcome == 'success' && job.status == 'success' && steps.rework.outcome != 'failure' && 'The graded sales found on eBay were not saved this morning. Prices are fine, and it tries again tomorrow.' || steps.track.outcome == 'success' && job.status == 'success' && 'Old eBay prices on Last Comp could not be worked out again, so some set pages may differ from the card pages.' || steps.track.outcome == 'success' && 'The eBay prices were looked up, but the list of sets on Last Comp was not refreshed.' || 'The sold tracker stopped early. Some eBay prices were not looked up.' }}
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
         run: node scripts/tell-social.mjs "$WHAT"

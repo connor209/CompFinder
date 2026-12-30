@@ -1,9 +1,9 @@
 import { notFound } from "next/navigation";
 import { everyCard, setView } from "./view";
-import EveryCard from "./EveryCard";
+import SetCards from "./SetCards";
 import { Upcoming } from "./Upcoming";
 import { upcomingMeta, upcomingPicture } from "@/lib/upcoming";
-import { Crumb, CardArt } from "../../ui";
+import { Crumb } from "../../ui";
 import { ebaySearchUrl } from "@compfinder/core/marketplace.js";
 import { relFor } from "@compfinder/core/epn.js";
 import { cardCustomId } from "@/lib/epn-tag";
@@ -13,22 +13,23 @@ import { AdNote, PageHead } from "../../Brand";
 // that, and only once the cards had prices to format.
 import { gbp } from "@/lib/money";
 import { totalGbp } from "@/lib/set-share";
-import { cardPath, longDate } from "@/lib/market/format";
+import { longDate } from "@/lib/market/format";
+import { figureOf } from "@/lib/set-cards";
 
 /**
- * A set's most expensive cards, off the eBay UK prices we keep (lib/set-board).
+ * Every card in a set, most expensive first, off the eBay UK prices we keep
+ * (lib/set-board) and Cardmarket's average, labelled, where we have none.
  *
  * Two jobs. "Most expensive cards in 151" is a query with real volume and the
  * kind of page someone links to, which an individual card page is not. And it
  * is the internal linking: every card with a page of its own is linked from
- * here, ranked or not.
+ * here.
  *
  * Costs no SoldComps requests.
  */
 export const revalidate = 600;
 
 const label = (c) => [c.name, c.number].filter(Boolean).join(" ");
-const sales = (n) => `${n} ${n === 1 ? "sale" : "sales"}`;
 
 export async function generateMetadata({ params }) {
   const { slug } = await params;
@@ -39,9 +40,9 @@ export async function generateMetadata({ params }) {
     return { ...m, alternates: { canonical: `/set/${slug}` }, openGraph: { ...m, type: "website", images }, twitter: { card: "summary_large_image", ...m, images: [images[0].url] } };
   }
   const top = set.cards.find((c) => c.pence != null);
-  const title = set.ranked ? `Most expensive ${set.name} cards: top ${set.cards.length}` : `${set.name} card values`;
+  const title = `${set.name} card list and prices, most expensive first`;
   const description = set.ranked
-    ? `${label(top)} leads ${set.name} at about ${gbp(top.pence)}. The top ${set.cards.length} by what they really sell for on eBay UK, with every sale behind each price.`
+    ? `${label(top)} leads ${set.name} at about ${gbp(top.pence)}. Every card in the set, with what they really sell for on eBay UK.`
     : top
       ? `What ${set.name} cards sell for on eBay UK, such as ${top.name} at about ${gbp(top.pence)}. From real sold listings, with the junk left out and every sale there to see.`
       : `What the ${set.name} cards are worth on eBay UK, from real sold listings.`;
@@ -71,80 +72,33 @@ export default async function SetPage({ params }) {
   const set = await setView(slug);
   if (!set) notFound();
   if (set.upcoming) return <Upcoming set={set} />;
-  const every = await everyCard(set);
-  const { cards, ranked } = set, priced = cards.filter((c) => c.pence != null), first = cards[0];
+  const all = await everyCard(set);
+  // Only what the list draws: this goes to the browser once as a page and once as data.
+  const cards = all
+    ? all.cards.map((c) => ({ id: c.id, q: c.q, name: c.name, number: c.number, rarity: c.rarity, image: c.image, page: c.page, fig: figureOf(c),
+        others: c.versions.filter((v) => v.printing !== "plain" && v.pence).map((v) => ({ label: v.label, pence: v.pence })) }))
+    : [...set.cards, ...set.more, ...set.waiting].map((c) => ({ q: c.q, name: c.name, number: c.number, rarity: c.rarity, image: c.image, page: true, others: [],
+        fig: c.pence ? { kind: "sold", pence: c.pence, used: c.used } : { kind: "none", pence: 0 } }));
+  const sold = cards.filter((c) => c.fig.kind === "sold").length, has = (kind) => cards.some((c) => c.fig.kind === kind);
 
   return (
     <main>
-      <Crumb back="/sets" label="All sets" scope={ranked ? `Top ${cards.length}` : `${cards.length} ${cards.length === 1 ? "card" : "cards"}`} />
-
-      {ranked ? (
-        <PageHead title={`Most expensive ${set.name} cards`}>
-          {label(first)} is {set.unsure ? "the most expensive we can price" : "top"}, at about {gbp(first.pence)} from {sales(first.used)}. These {cards.length} are in order of what they really
-          sell for on eBay UK, and come to about {totalGbp(set.totalPence)} together. Tap one for every sale behind its price.
-          {every && <> Or see <a className="link" href="#every-card">every card in the set</a>.</>}
-        </PageHead>
-      ) : (
-        <PageHead title={`${set.name} card values`}>
-          Priced from real eBay UK sold listings. This isn&rsquo;t every card in the set, and some of the most expensive may be missing. Search for any other.
-          {priced.length < cards.length
-            ? ` ${priced.length} of ${cards.length} have a current price. The rest are waiting on their next refresh.`
-            : ""}
-        </PageHead>
-      )}
+      <Crumb back="/sets" label="All sets" scope={`${cards.length} ${cards.length === 1 ? "card" : "cards"}`} />
+      <PageHead title={`${set.name} cards`} info={
+        <>
+          <span><b>A price with sales under it</b> is what the card sold for on eBay UK, postage included. Graded, damaged, fake and bundled copies aren&rsquo;t counted.{set.ranked && <> Looked up {set.from === set.to ? `on ${longDate(set.to)}` : `between ${longDate(set.from)} and ${longDate(set.to)}`}.</>}</span>
+          {has("guide") && <span><b>European average</b> is Cardmarket&rsquo;s, for every condition together. We use it where too few have sold here to say.</span>}
+          {has("range") && <span><b>Rough guide</b> is what &ldquo;pick your card&rdquo; listings usually charge for that kind of card in this set.</span>}
+          <span>Tap a card for every sale behind its price.</span>
+        </>}>
+        {sold} of {cards.length} have an eBay UK sold price.{set.ranked && <> The top {set.cards.length} of those come to about {totalGbp(set.totalPence)}.</>}
+      </PageHead>
       <div className="sheet"><div className="screen">
-        <div className="gallery">
-          {cards.map((c, i) => (
-            <a className="shelf" href={cardPath(c.q)} key={c.q}>
-              <span className="stand"><CardArt src={c.image} alt={c.name} /></span>
-              {c.pence != null && <b className="amount">{gbp(c.pence)}</b>}
-              <b>{ranked ? `${i + 1}. ` : ""}{c.name}</b>
-              <span>{[c.number, c.rarity].filter(Boolean).join(", ")}</span>
-              <span>{c.used ? `${sales(c.used)} counted` : "Not priced yet"}</span>
-            </a>
-          ))}
-        </div>
-
-        <AdNote style={{ marginTop: 26 }} />
+        <SetCards cards={cards} />
+        <AdNote style={{ marginTop: 34 }} />
         <p><a className="link" href={ebaySearchUrl(`Pokemon ${set.name}`, { sold: false, customId: cardCustomId("set-browse", { set: set.name }) })}
               target="_blank" rel={relFor("https://www.ebay.co.uk/", "noopener noreferrer")}>See {set.name} cards for sale on eBay</a></p>
-
-        {set.waiting.length > 0 && (
-          <section className="setlist">
-            <h2>Might belong in the list</h2>
-            <p className="body soft">Too few sales we trust to say what these sell for on eBay UK, so they have no place above. The prices here are Cardmarket&rsquo;s European averages, which aren&rsquo;t the same thing.</p>
-            <CardLinks cards={set.waiting} price={(c) => c.guidePence} />
-          </section>
-        )}
-        {set.more.length > 0 && (
-          <section className="setlist">
-            <h2>More {set.name} cards we price</h2>
-            <CardLinks cards={set.more} price={(c) => c.pence} />
-          </section>
-        )}
-
-        <p className="body soft" style={{ marginTop: 22 }}>
-          {ranked && <>We look up the {set.name} cards with the highest Cardmarket averages, then put them in order of what they sell for on eBay UK, so a card Cardmarket rates low can be missing. Looked up {set.from === set.to ? `on ${longDate(set.to)}` : `between ${longDate(set.from)} and ${longDate(set.to)}`}. </>}
-          Every price comes from real {set.name} sales on eBay UK, with the listings that would distort the
-          answer taken out first: bundles and job lots, &ldquo;choose your card&rdquo; pick-lists, proxies and
-          customs, damaged copies, and graded slabs, which trade as a different product. Click any card for the
-          sales behind its number, including the ones we didn&rsquo;t count.
-        </p>
-        {every && <EveryCard name={set.name} every={every} />}
-        <p className="body" style={{ marginTop: 22 }}>
-          <a className="link" href="/sets">All sets</a>
-          {" · "}
-          <a className="link" href="/">Price a card that isn&rsquo;t listed here</a>
-        </p>
       </div></div>
     </main>
-  );
-}
-
-function CardLinks({ cards, price }) {
-  return (
-    <div className="pills">
-      {cards.map((c) => <a className="pill" key={c.q} href={cardPath(c.q)}><b>{c.name}</b><span>{[c.number, price(c) != null && gbp(price(c))].filter(Boolean).join(", ")}</span></a>)}
-    </div>
   );
 }

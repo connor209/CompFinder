@@ -30,12 +30,13 @@ eq("an ex never gets a guide", say({ number: "006", rarity: "Double Rare" }, {})
 eq("a number is read by its first ordinary product", [...ordinary([{ cardmarket_id: 9, collector_number: "004", rarity: "Common" }, { cardmarket_id: 3, collector_number: "004", rarity: "Promo" }, { cardmarket_id: 5, collector_number: "004", rarity: "Common" }, { cardmarket_id: 1, collector_number: "SV1", rarity: "Common" }]).values()].map((r) => r.cardmarket_id), [5]);
 
 const read = (p) => readFileSync(new URL(`../apps/public/${p}`, import.meta.url), "utf8");
-const files = ["lib/printings.js", "lib/printings-store.js", "app/api/versions/route.js", "app/set/[slug]/EveryCard.js", "app/set/[slug]/view.js"].map(read);
+const files = ["lib/printings.js", "lib/printings-store.js", "app/api/versions/route.js", "app/set/[slug]/SetCards.js", "app/set/[slug]/view.js"].map(read);
 eq("nothing here can spend a lookup", files.filter((f) => /api\/price|soldcomps\.js|SOLDCOMPS|fetchSold/.test(f)).length, 0);
 eq("the set page still opens when these can't be read", /try \{ all = await versions\(view\.name\); \} catch/.test(files[4]), true);
-eq("the set list is drawn on the server", /"use client"/.test(files[3]), false);
+const setPage = read("app/set/[slug]/page.js");
+eq("the set list is in the page, and not fetched after it", [/<SetCards cards=\{cards\} \/>/.test(setPage), /fetch\(|useEffect/.test(files[3])], [true, false]);
 eq("a card with no page of its own is nofollow", /rel=\{c\.page \? undefined : "nofollow"\}/.test(files[3]), true);
-eq("both screens call a guide a guide", [files[3], read("app/card/[q]/VersionsPanel.js")].every((f) => /guide/.test(f) && /own price/.test(f) && /pick your card/.test(f)), true);
+eq("both screens call a guide a guide", [/rough guide/.test(files[3]), ...[setPage, read("app/card/[q]/VersionsPanel.js")].map((f) => /guide/i.test(f) && /pick your card/.test(f))], [true, true, true]);
 eq("the card page's own price is the ordinary one's", /headline=\{ordinary && d\.marketPence != null/.test(read("app/card/[q]/CardScreen.js")), true);
 
 if (bad) { console.error(`${bad} of ${n} failed`); process.exit(1); }

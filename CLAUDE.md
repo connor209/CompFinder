@@ -576,6 +576,13 @@ stream` (the relay, only while streaming).
 - `scripts/check-printings.mjs` — each version of a card on set and card pages: which prices
   show, when a guide stands in, and that it spends no lookup.
 
+- `scripts/check-setcards.mjs` — every card in a set, one line a card, that an average is
+  never called a sold price, and that the "i" buttons work by keyboard, hold only spans and
+  never hide the ad line.
+
+- `scripts/check-slabsales.mjs` — the graded sales we keep: company and grade off real
+  titles, mostly the refusals, that only this card's are filed, and that it spends no lookup.
+
 - `scripts/check-bulksold.mjs` — one search shared by a dozen cards of a set
   (`scripts/lib/bulk-sold.mjs`): every card in exactly one search, a sale only ever
   filed under the number it prints, which printing it is off real titles, that UK-only
@@ -1413,6 +1420,11 @@ cards sitting at an angle. `apps/public/app/globals.css` holds the tokens.
 - **The front page is a chart made of cards** (`app/CardChart.js`, placed by
   `lib/market/plot.js`): across is the month's move, up is the price. A card's
   place is a fact, so one that would land on another is left off, never nudged.
+- **Explanations go behind the "i"** (`app/Info.js`, 2026-12-30: "very very heavy on
+  explanations"). `<Info about>` beside a figure, `<H2 info>` or `<PageHead info>` beside a
+  heading. The page keeps the figure, a few words saying what kind of price it is, any warning
+  about it and the ad line; never those behind the "i". Only spans inside one, because it can sit
+  in a paragraph. New copy: one short line, and the rest in there.
 - **`app/Brand.js` is server-safe** (no `"use client"`): `Mark`, `Lockup` for
   the PNG routes, `Note`, `PageHead`. So is `app/Pct.js`.
 - **Every sale is a dot** on the card page (`SalesChart.js`), with a bar a day
@@ -1878,14 +1890,16 @@ the tracker keeps (`sold_cards`), so it costs no lookups. `lib/set-board.js`
 decides, `lib/set-board-store.js` reads, `set/[slug]/view.js` is shared by the
 page and its picture.
 
-- **Cardmarket picks who gets looked up, eBay sets the order.** The page says so.
+- **The page lists every card in the set** (2026-12-30, `lib/set-cards.js`, `SetCards.js`), all 226
+  English sets, not just the ranked ones. A card with no UK sold price sits in the order on
+  Cardmarket's average, grey and labelled "European average", never as a sold price. The ranking
+  below still decides the share picture, the total, `/sets` and which cards get a page for Google.
+- **Cardmarket picks who gets looked up, eBay sets the order of the ranking.**
 - **Not ranked**: under 3 sales, under 5 when it is over 3x off Cardmarket's
   average (a Treecko at £1,560 on 3), matched on the name alone, over 60 days old.
 - **The list stops where a card never looked up is likelier to belong**, guessed
   from that set's own gap between the two prices. £1.96 had come 20th in Surging
   Sparks. Base Set's averages hold 1st Editions, so a fixed rule would empty it.
-- **A card that might belong but can't be priced is named under the list**, on
-  Cardmarket's average, labelled.
 - **Five ranked cards make a ranking.** 113 sets had one on the day, 45 of them
   with no page before. A published set without one keeps its old page.
 - **A ranked card gets a page for Google** (`lib/ranked-cards.js`, row 4 of
@@ -1896,6 +1910,20 @@ page and its picture.
 - **`/sets` and the sitemap read row 3 of `post_facets`**, written by
   `build-set-boards.mjs` at the end of the tracker's run. Until it has run,
   `/sets` is what it was. `loadAllSets()` is now `/grading`'s.
+
+## Graded sales are kept, not thrown away (Last Comp, 2026-12-30)
+
+About a third of what a search brings back is slabs, and the price leaves them all out.
+`scripts/keep-slabs.mjs` runs last in the tracker's workflow and files each one: card, company,
+grade, price, day, UK or not (`slab_sales`, migration 068). `slab_prices` is the 90-day middle for
+each grade of each card. It reads saved searches only, visitors' ones included, so it costs no lookups.
+
+- **`lib/slab-sales.js` reads a title strictly.** No company or no grade written means null, two
+  companies means null, and a sale that isn't plainly the card is nobody's. eBay's own "ungraded"
+  beats a title saying PSA 10. Pristine and Black Label are `special`; 1st Edition is `first`.
+- **Nothing on the site reads it yet.** The card page's grades still come from its own search.
+- The shared searches leave PSA and CGC out for cards numbered past the set's total, so for
+  those the slabs come from the tracker's and visitors' searches.
 
 ## Higher or Lower is written ahead, never picked on a visit (Last Comp, 2026-12-28)
 

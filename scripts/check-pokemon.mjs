@@ -139,7 +139,7 @@ for (const [name, src] of Object.entries({ page, list, cached, parts })) {
   ok(`${name} has no em dash`, !src.includes("—"));
   ok(`${name} writes no eBay link of its own`, !/ebay\.(co\.uk|com)|ebaySearchUrl/.test(src));
 }
-for (const [name, src] of Object.entries({ page, list })) ok(`${name} says whose prices they are, above them and below`, (src.match(/Cardmarket&rsquo;s European averages/g) || []).length === 2 && (src.match(/UK sold prices/g) || []).length >= 2);
+for (const [name, src] of Object.entries({ page, list })) ok(`${name} says whose prices they are above them, and Cardmarket's behind the i`, /European averages, not UK sold prices\.\s*<\/PageHead>/.test(src) && /info=\{[\s\S]*Cardmarket&rsquo;s averages/.test(src));
 ok("a Pokémon we don't know, or with nothing priced, is a 404", /if \(!species \|\| cards\?\.length === 0\) notFound\(\)/.test(page));
 ok("the page takes its directives from the one place", /pokemonDirectives\(/.test(page) && !/canonical/.test(page));
 ok("so does the sitemap", /pokemonDirectives\(/.test(sitemap));

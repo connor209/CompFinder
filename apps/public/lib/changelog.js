@@ -25,6 +25,13 @@
  */
 export const CHANGELOG = [
   {
+    date: "2026-12-30",
+    changes: [
+      "Set pages now list every card in the set. You can search them, and put them in order of price or card number. Where too few have sold on eBay UK to say what a card goes for, you'll see its European average instead, and it says so.",
+      "There was too much to read. Most of the explaining is now behind a small i beside the thing it's about. Hover over it or tap it."
+    ]
+  },
+  {
     date: "2026-12-29",
     changes: [
       "Some old cards were showing the price of their anniversary reprint, which has the same number on it. Gengar 94 from Triumphant said about £32, and Luxray LV.X from Rising Rivals about £38. We've gone through the 24 old cards worth far more than their reprint, and their prices now come from the original only. If hardly any originals have sold, we say so rather than guess.",

@@ -87,7 +87,7 @@ ok("nothing says overseas sales are in it", !a.caveats.some((c) => /overseas|wid
 
 const b = page([...many(4, Q, 100), ...many(9, Q, 150, US)]);
 eq("four aren't enough, so everyone counts", [b.ukLeads, b.marketPence === b.widePence && b.marketPence > 12000, b.used, b.ukPence, b.marketUsed], [false, true, 13, 10000, 4]);
-ok("and the page says so", b.caveats.some((c) => c.text === "Only 4 of these 13 sales came from UK sellers, so the price counts overseas sellers too."));
+ok("and the page says so", b.caveats.some((c) => c.text === "Only 4 of these 13 sales were from the UK, so overseas ones count too."));
 eq("a UK sale that doesn't count doesn't help reach five", page([...many(4, Q, 100), comp(Q + " proxy", 100), ...many(9, Q, 150, US)]).ukLeads, false);
 const c = page(many(9, Q, 150, US));
 eq("no UK sales at all still has a price", [c.ukLeads, c.marketPence, c.ukPence], [false, 15000, null]);
@@ -127,7 +127,7 @@ eq("the pooled figure leaves the same ones out", s.wide.rec.included.some((x) =>
 const why = (r) => s.excludedComps.filter((x) => x.exclusionReason === r).length;
 eq("each is left out once, with its reason, and it all adds up", [why("reprint"), why("likelyReprint"), why("nonUkLocation"), s.used + s.excluded], [3, 6, 4, two.length]);
 const sp = derive(syl, syl.q, { comps: two, hasNextPage: false }, { comps: [] }, 90);
-ok("and the page says so", sp.caveats.some((x) => /^We left out 5 cheaper sales, £55\.00 or less/.test(x.text)));
+ok("and the page says so", sp.caveats.some((x) => /anniversary logo/.test(x.text) && /^We left out 5 cheaper sales, £55\.00 or less/.test(x.more)));
 const worn = priceCard(syl, two.filter((x) => !/30th/.test(x.title)));
 eq("the same sales with nothing labelled all count", worn.used, 12);
 // Luxray LV.X, 29 Dec 2026: nearly every UK sale is the Celebrations reprint and only two are the card.

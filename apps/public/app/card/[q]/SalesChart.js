@@ -1,6 +1,7 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
 import { dayOf, middleLine, mostPaid, splitOdd } from "@/lib/sold-stats";
+import { Info } from "../../Info";
 import { money } from "@/lib/market/format";
 
 const DAY = 86400000;
@@ -128,11 +129,14 @@ export default function SalesChart({ sales, leftOut = [], windowDays }) {
         )}
       </svg>
       <p className="micro">
-        Each dot is one sale.{paid && " The grey band is what most people paid."}
-        {bars.length > 0 && " The bars are how many we left out each day."}
-        {odd.length > 0 && ` ${odd.length} unusual ${odd.length === 1 ? "sale isn’t" : "sales aren’t"} drawn: ${amounts(odd)}. ${odd.length === 1 ? "It still counts" : "They still count"} and ${odd.length === 1 ? "is" : "are"} in the list of sales.`}
-        {early > 0 && ` ${early} older one${early === 1 ? " we left out isn’t" : "s we left out aren’t"} drawn.`}
-        {dots.length < 5 && " With this few, treat the price as a rough guide."}
+        {odd.length > 0 && `${odd.length} unusual ${odd.length === 1 ? "sale isn’t" : "sales aren’t"} drawn: ${amounts(odd)}. `}
+        {dots.length < 5 && "With this few sales, it’s a rough guide. "}
+        Each dot is a sale <Info about="this chart">
+          {paid && <span>The grey band is what most people paid.</span>}
+          {bars.length > 0 && <span>The bars are how many sales we left out each day.{early > 0 && ` ${early} older one${early === 1 ? " isn’t" : "s aren’t"} drawn.`}</span>}
+          {odd.length > 0 && <span>An unusual sale still counts, and is in the list of sales.</span>}
+          <span>Tap or hover a dot for its price and date.</span>
+        </Info>
       </p>
     </div>
   );

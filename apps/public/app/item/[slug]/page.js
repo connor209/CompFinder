@@ -6,6 +6,7 @@ import { relFor } from "@compfinder/core/epn.js";
 import { ItemArt, ItemShelf, SEALED_TYPE } from "../../ItemPages";
 import LineChart from "../../LineChart";
 import { Pct } from "../../Pct";
+import { Info } from "../../Info";
 import { AdNote, Note, PageHead } from "../../Brand";
 import { Crumb } from "../../ui";
 import { pokemonLinks } from "../../pokemon/cached";
@@ -68,7 +69,7 @@ export default async function ItemPage({ params }) {
     return (
       <main>
         <PageHead title="Not ready yet" />
-        <div className="sheet"><div className="screen"><Note>These prices aren&rsquo;t ready yet. They are rebuilt every morning. In the meantime you can <Link className="link" href="/">price any English card</Link>.</Note></div></div>
+        <div className="sheet"><div className="screen"><Note>These prices aren&rsquo;t ready yet. Until then you can <Link className="link" href="/">price any English card</Link>.</Note></div></div>
       </main>
     );
   }
@@ -100,7 +101,7 @@ export default async function ItemPage({ params }) {
         <div className="cd-left">
           <div className="cd-pic"><ItemArt item={it} big /></div>
           <div className="cd-buy">
-            <AdNote>It never changes the price.</AdNote>
+            <AdNote />
             <a className="cta" href={ebaySearchUrl(search, { sold: false, customId })} target="_blank" rel={rel}>See it on eBay</a>
             <a className="link" href={ebaySearchUrl(search, { sold: true, customId: soldId })} target="_blank" rel={rel}>See what they sold for</a>
           </div>
@@ -114,7 +115,7 @@ export default async function ItemPage({ params }) {
           <section className="cd-price">
             <div className="price">
               <div>
-                <p className="price-l">Cardmarket&rsquo;s European average</p>
+                <p className="price-l">European average</p>
                 <b className="block">{money(it.pence)}</b>
               </div>
               <div className="price-r">
@@ -124,8 +125,9 @@ export default async function ItemPage({ params }) {
               </div>
             </div>
             <p className="caveat" data-tone="info">
-              {sealed ? "For unopened ones" : "For all copies, every condition together"}, turned into pounds, to {longDate(it.asOf)}. This isn&rsquo;t
-              a UK sold price. We don&rsquo;t have those for {sealed ? "sealed product" : "Japanese cards"} yet, so check what they sold for on eBay before you buy or sell.
+              Not a UK sold price. Check eBay before you buy or sell. <Info about="this price">
+                Cardmarket&rsquo;s average {sealed ? "for unopened ones" : "for all copies, every condition together"}, turned into pounds, to {longDate(it.asOf)}. We don&rsquo;t have UK sold prices for {sealed ? "sealed product" : "Japanese cards"} yet.
+              </Info>
             </p>
           </section>
           <div className="cd-rest">

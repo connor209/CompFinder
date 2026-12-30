@@ -20,7 +20,7 @@ export default async function ArtistsPage() {
   if (!s) return <NotYet title="Artists" />;
   return (
     <main>
-      <PageHead title="Artists">{s.artists.length} illustrators with eight or more English cards worth over about £3. The move is their typical card over 30 days.</PageHead>
+      <PageHead title="Artists" info="Illustrators with eight or more English cards worth over about £3. The move is their typical card over 30 days.">{s.artists.length} illustrators, by what their cards are worth</PageHead>
       <div className="sheet"><div className="screen">
       <MarketTabs on="/market/artists" />
       <div className="gallery">

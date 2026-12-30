@@ -1,5 +1,6 @@
 import { Crumb } from "../../ui";
 import { PageHead } from "../../Brand";
+import { H2 } from "../../Info";
 import { gbp } from "@/lib/money";
 import { MIN_SALES } from "@/lib/set-board";
 import { fullDate, rowDate } from "@/lib/upcoming";
@@ -12,18 +13,17 @@ export function Upcoming({ set: s }) {
       <Crumb back="/sets" label="All sets" scope={s.out ? "Out now" : "Not out yet"} />
       <PageHead title={s.out ? `${s.name} card prices` : `${s.name} is out on ${fullDate(s.released)}`}>
         {s.out
-          ? <>{s.name} came out on {fullDate(s.released)}. We don&rsquo;t have enough eBay UK sales to rank its cards yet. The prices go here as soon as we do.</>
-          : <>The next set in Pokémon&rsquo;s {s.series} series. This is what has been confirmed. Card prices start here once the cards really sell.</>}
+          ? <>{s.name} came out on {fullDate(s.released)}. Not enough have sold on eBay UK to price them yet.</>
+          : <>The next {s.series} set. Card prices start here once the cards really sell.</>}
       </PageHead>
       <div className="sheet narrow"><div className="screen">
         <section>
-          <h2>Dates</h2>
+          <H2 about="prereleases" info="Prereleases are at participating Play! Pokémon shops, which can sell the Build & Battle Box from that day.">Dates</H2>
           <Rows rows={[
             [s.played ? "Prereleases began" : "Prereleases begin", rowDate(s.prerelease)],
             ["In Pokémon TCG Live", rowDate(s.online)],
             ["In UK shops", rowDate(s.released)]
           ]} />
-          <p className="body" style={{ marginTop: 12 }}>Prereleases are at participating Play! Pokémon shops, which can sell the Build &amp; Battle Box from that day.</p>
         </section>
 
         <section className="setlist">
@@ -33,29 +33,27 @@ export function Upcoming({ set: s }) {
         </section>
 
         <section className="setlist">
-          <h2>What it should cost</h2>
-          <p className="body" style={{ marginTop: 6 }}>The UK distributor&rsquo;s recommended prices. Shops can charge more or less.</p>
+          <H2 about="these prices" info="The UK distributor’s recommended prices. Shops can charge more or less.">What it should cost</H2>
           <Rows rows={s.rrp.map(([what, pence]) => [what, gbp(pence)])} />
         </section>
 
         <section className="setlist">
           <h2>What the cards are worth</h2>
           <p className="body" style={{ marginTop: 6 }}>
-            {s.out ? "It’s too soon to say." : "Nobody knows yet."} We only show what people have paid on eBay UK, and we want at least {MIN_SALES} sales of a card before we rank it.
-            {" "}{s.out ? "Until then we leave the space empty." : "We don’t show asking prices or guesses for a set that isn’t out."} The {s.name} cards that sell for most will be listed on this page.
+            {s.out ? "It’s too soon to say." : "Nobody knows yet."} We only show what people have paid on eBay UK, and a card needs {MIN_SALES} sales first.
           </p>
         </section>
 
         <section className="setlist">
           <h2>The Japanese set</h2>
           <p className="body" style={{ marginTop: 6 }}>
-            {s.japan.shared} came out in Japan first, on {fullDate(s.japan.released)}, in a set called {s.japan.name}. In English it is often called {s.japan.also}. Japanese cards sell at their own prices, so they don&rsquo;t tell you what the English ones will fetch. We have <a className="link" href="/japanese">Japanese card prices</a> too.
+            {s.japan.shared} came out in Japan first, on {fullDate(s.japan.released)}, in a set called {s.japan.name}. In English it is often called {s.japan.also}. Those sell at their own prices. We have <a className="link" href="/japanese">Japanese card prices</a> too.
           </p>
         </section>
 
         <section className="setlist">
           <h2>Where this comes from</h2>
-          <p className="body" style={{ marginTop: 6 }}>Read on {fullDate(s.read)}. If we couldn&rsquo;t confirm something, it isn&rsquo;t here.</p>
+          <p className="body" style={{ marginTop: 6 }}>Read on {fullDate(s.read)}.</p>
           <div className="pills">{s.sources.map(([what, url]) => <a className="pill" key={url} href={url} rel="noopener noreferrer" target="_blank"><b>{what}</b></a>)}</div>
         </section>
 

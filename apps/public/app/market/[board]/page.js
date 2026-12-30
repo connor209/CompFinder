@@ -8,11 +8,11 @@ import { PageHead } from "../../Brand";
 export const revalidate = 600;
 
 const PAGES = {
-  movers: { lane: "all", h: "Biggest movers", title: "Biggest Pokémon card price movers this week", post: "movers", p: "Every era together. Cards over £9 or so, two printings of a Pokémon at most." },
-  vintage: { lane: "vintage", h: "Vintage movers", title: "Vintage Pokémon card prices: Base Set to Skyridge", post: "vintage-up", p: "Wizards of the Coast cards, 1999 to 2003. Old cards sell in every condition, so more of their swings are noise and fewer make this page." },
+  movers: { lane: "all", h: "Biggest movers", title: "Biggest Pokémon card price movers this week", post: "movers", p: "Every era together.", more: "Cards over £9 or so, with two printings of a Pokémon at most." },
+  vintage: { lane: "vintage", h: "Vintage movers", title: "Vintage Pokémon card prices: Base Set to Skyridge", post: "vintage-up", p: "Wizards of the Coast cards, 1999 to 2003.", more: "Old cards sell in every condition, so more of their swings are noise and fewer make this page." },
   "mid-era": { lane: "mid-era", h: "Mid-era movers", title: "Mid-era Pokémon card prices: EX to XY", post: "mid-era-up", p: "EX Ruby & Sapphire in 2003 to XY Evolutions in 2016." },
   modern: { lane: "modern", h: "Modern movers", title: "Modern Pokémon card prices: Sun & Moon to now", post: "modern-up", p: "Sun & Moon in 2017 up to this month's set." },
-  sleepers: { h: "Sleepers", title: "Pokémon sleeper cards: quiet climbers", post: "sleepers", p: "Cards that have gone up at every step for three months, without ever jumping enough to make a movers list. It's what has happened, not a tip." }
+  sleepers: { h: "Sleepers", title: "Pokémon sleeper cards: quiet climbers", post: "sleepers", p: "Cards that have climbed steadily for three months.", more: "Up at every step, without ever jumping enough to make a movers list. It's what has happened, not a tip." }
 };
 
 export function generateStaticParams() { return []; }
@@ -36,7 +36,7 @@ export default async function BoardPage({ params }) {
   const b = page.lane && s.boards[page.lane];
   return (
     <main>
-      <PageHead title={page.h}>{page.p} Data to {longDate(s.asOf)}.</PageHead>
+      <PageHead title={page.h} info={page.more}>{page.p} Data to {longDate(s.asOf)}.</PageHead>
       <div className="sheet"><div className="screen">
       <MarketTabs on={`/market/${board}`} />
       {b ? (

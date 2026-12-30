@@ -60,9 +60,7 @@ function Language({ species, lang, cards, page }) {
   return (
     <section className="pk-lang" id={lang}>
       <h2>{LANGUAGES[lang]} {species.name} cards</h2>
-      <p className="micro listcount">
-        {many(cards.length, "card")}, Cardmarket averages. {lang === "en" ? "Tap one for what it sells for on eBay UK." : "We don’t have UK sold prices for Japanese cards yet."}
-      </p>
+      <p className="micro listcount">{many(cards.length, "card")}</p>
       <ItemShelf items={shown} />
       {!page && cards.length > FIRST && <p className="pk-more"><Link className="btn ghost" href={href(1)} prefetch={false}>See all {cards.length} {LANGUAGES[lang]} cards</Link></p>}
       {page && pages > 1 && (
@@ -85,7 +83,7 @@ export default async function PokemonPage({ params, searchParams }) {
       <main>
         <Crumb back="/pokemon" label="All Pokémon" />
         <PageHead title={`${species.name} card prices`} />
-        <div className="sheet"><div className="screen"><Note>These prices aren&rsquo;t ready yet. They are rebuilt every morning. In the meantime you can <Link className="link" href="/">price any English card</Link>.</Note></div></div>
+        <div className="sheet"><div className="screen"><Note>These prices aren&rsquo;t ready yet. Until then you can <Link className="link" href="/">price any English card</Link>.</Note></div></div>
       </main>
     );
   }
@@ -100,8 +98,12 @@ export default async function PokemonPage({ params, searchParams }) {
   return (
     <main>
       <Crumb back="/pokemon" label="All Pokémon" />
-      <PageHead title={`${species.name} card prices`}>
-        What {species.name} cards go for, most expensive first. Prices are Cardmarket&rsquo;s European averages in pounds, all conditions together, not UK sold prices.
+      <PageHead title={`${species.name} card prices`} info={
+        <>
+          <span>Prices are Cardmarket&rsquo;s averages, all conditions together, turned into pounds. Data to {longDate(top.asOf)}.{by.en.length > 0 && " Tap an English card for what it sells for on eBay UK."}{by.ja.length > 0 && " We don’t have UK sold prices for Japanese cards yet."}</span>
+          <span>A card with two Pokémon on it is on both their pages. Cards averaging under about £1 aren&rsquo;t listed. They aren&rsquo;t advice. Pictures come from TCGplayer and TCGdex.</span>
+        </>}>
+        European averages, not UK sold prices.
       </PageHead>
       <div className="sheet"><div className="screen">
         {lang ? (
@@ -134,11 +136,6 @@ export default async function PokemonPage({ params, searchParams }) {
             <PokemonShelf list={near} six />
           </section>
         )}
-        <p className="micro basis">
-          Prices are Cardmarket&rsquo;s European averages, all conditions together, turned into pounds. Data to {longDate(top.asOf)}. They
-          aren&rsquo;t UK sold prices, and they aren&rsquo;t advice. Cards averaging under about £1 aren&rsquo;t listed, so a common one can cost less.
-          A card with two Pokémon on it is on both their pages. Pictures come from TCGplayer and TCGdex.
-        </p>
       </div></div>
     </main>
   );

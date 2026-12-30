@@ -42,11 +42,11 @@ for (const [name, src] of Object.entries(pages)) {
   ok(`${name} is drawn on the server`, !/^\s*["']use client/.test(src));
   ok(`${name} has no em dash`, !src.includes("—"));
 }
-ok("both lists name Cardmarket's average before any price", (shared.match(/lead: ".*Cardmarket’s European averages in pounds.*not UK sold prices/g) || []).length === 2);
-ok("and again under them", /Cardmarket&rsquo;s European averages/.test(shared) && /aren&rsquo;t UK sold prices/.test(shared));
-ok("the item page's price is labelled where it stands", /Cardmarket&rsquo;s European average<\/p>\s*<b className="block">/.test(item));
-ok("and says it isn't a UK sold price", /This isn&rsquo;t\s+a UK sold price/.test(item));
-ok("the item page discloses the affiliate link", item.indexOf("<AdNote>") > 0 && item.indexOf("<AdNote>") < item.indexOf("ebaySearchUrl(search"));
+ok("both lists say whose prices they are before any price, without pressing anything", (shared.match(/lead: ".*European averages, not UK sold prices/g) || []).length === 2);
+ok("and name Cardmarket behind the i", /info=\{[\s\S]*Cardmarket&rsquo;s averages/.test(shared));
+ok("the item page's price is labelled where it stands", /European average<\/p>\s*<b className="block">/.test(item));
+ok("and says it isn't a UK sold price", /<p className="caveat" data-tone="info">\s*Not a UK sold price/.test(item));
+ok("the item page discloses the affiliate link", item.indexOf("<AdNote") > 0 && item.indexOf("<AdNote") < item.indexOf("ebaySearchUrl(search"));
 eq("both eBay links are tagged and marked", (item.match(/ebaySearchUrl\(search, \{ sold: (true|false), customId(?:: soldId)? \}\)\} target="_blank" rel=\{rel\}/g) || []).length, 2);
 ok("an unknown item is a 404", /notFound\(\)/.test(item));
 for (const type of Object.keys(SEALED_TYPES)) ok(`${type} has a name for one of them`, new RegExp(`["\\s]${type}"?: "`).test(shared));

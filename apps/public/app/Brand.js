@@ -6,6 +6,7 @@
  * paths only in Mark and Lockup, because Satori (which draws the PNGs) knows
  * no CSS classes.
  */
+import { Info } from "./Info";
 import { INK, MARK_CARD, POUND, POUND_AT } from "@/lib/mark";
 
 export { INK };
@@ -37,16 +38,21 @@ export function Note({ children }) {
   return <p className="says">{children}</p>;
 }
 
-/** The top of an inside page. */
-export function PageHead({ title, children }) {
-  return <header className="phead"><h1>{title}</h1>{children && <p>{children}</p>}</header>;
+/** The top of an inside page: a title, a line if it needs one, and the rest behind the "i". */
+export function PageHead({ title, info, children }) {
+  return (
+    <header className="phead">
+      {info ? <div className="h-i"><h1>{title}</h1><Info about="this page">{info}</Info></div> : <h1>{title}</h1>}
+      {children && <p>{children}</p>}
+    </header>
+  );
 }
 
 /**
- * Goes ABOVE the eBay links it is about. eBay's own list of wording it accepts
- * has "Ad:" on it and "Affiliate link" on the list it doesn't, and "may earn"
- * is what the ASA calls ambiguous.
+ * Goes ABOVE the eBay links it is about, and never behind an "i". eBay's own
+ * list of wording it accepts has "Ad:" on it and "Affiliate link" on the list
+ * it doesn't, and "may earn" is what the ASA calls ambiguous.
  */
-export function AdNote({ children, style }) {
-  return <p className="disclosure" style={style}><b>Ad:</b> eBay pays us commission if you buy through our eBay links. {children}</p>;
+export function AdNote({ style }) {
+  return <p className="disclosure" style={style}><b>Ad:</b> eBay pays us commission if you buy through our eBay links.</p>;
 }

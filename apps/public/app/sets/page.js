@@ -69,18 +69,18 @@ export default async function SetsPage() {
   // visitor an error with nowhere to go.
   //
   // So setsView never throws: with no database at all it still lists the sets.
-  const { sets, soon, complete, priced: hasPrices, ranked } = await setsView();
+  const { sets, soon, complete, ranked, rest } = await setsView();
 
   const priced = sets.filter((s) => s.totalPence != null);
-  const cards = sets.reduce((n, s) => n + s.cards, 0);
 
   return (
     <main>
-      <PageHead title="Pokémon set values">
-          {ranked ? `The most expensive cards in ${sets.length} sets` : `${cards} chase cards from ${sets.length} sets`}, priced from real eBay UK sold
-          listings, {hasPrices ? "most valuable set first" : "with prices refreshing right now"}. Tap a
-          set for its cards.
-      </PageHead>
+      <PageHead title="Pokémon sets" info={
+        <>
+          <span>The figure on a set is what its {ranked ? "most expensive cards" : "cards"} come to together, from what each really sold for on eBay UK. It isn&rsquo;t the price of a sealed box.</span>
+          <span>Graded, damaged, fake and bundled copies aren&rsquo;t counted.</span>
+          {!ranked && priced.length < sets.length && <span>{sets.length - priced.length} {sets.length - priced.length === 1 ? "set is" : "sets are"} waiting on their next refresh{complete ? "" : ", so check back shortly"}.</span>}
+        </>}>Tap one to see every card in it.</PageHead>
       <div className="sheet"><div className="screen">
         {soon.map((s) => (
           <p className="body" key={s.slug} style={{ marginBottom: 24 }}>
@@ -107,16 +107,14 @@ export default async function SetsPage() {
           ))}
         </div>
 
-        <p className="body soft" style={{ marginTop: 22 }}>
-          Each figure is what {ranked ? <>that set&rsquo;s most expensive cards come</> : <>that set&rsquo;s cards come</>} to together, added up from what each one
-          actually sold for on eBay UK. That isn&rsquo;t a catalogue value, or what a sealed box costs.
-          Bundles, &ldquo;choose your card&rdquo; pick-lists, proxies, damaged copies and graded slabs are
-          taken out before anything is counted. {!ranked && priced.length < sets.length
-            ? `${sets.length - priced.length} ${sets.length - priced.length === 1 ? "set is" : "sets are"} waiting on their next refresh${complete ? "" : ", so check back shortly"}.`
-            : ""}
-        </p>
-        <p className="body">
-          <a className="link" href="/">Price a single card</a>, or browse <a className="link" href="/pokemon">cards by Pokémon</a>, <a className="link" href="/sealed">sealed boxes</a> and <a className="link" href="/japanese">Japanese cards</a>
+        {rest.length > 0 && (
+          <section className="setlist">
+            <h2>Every other set</h2>
+            <div className="pills">{rest.map((s) => <a className="pill" key={s.slug} href={`/set/${s.slug}`}><b>{s.name}</b>{s.released && <span>{s.released.slice(0, 4)}</span>}</a>)}</div>
+          </section>
+        )}
+        <p className="body" style={{ marginTop: 26 }}>
+          Or browse <a className="link" href="/pokemon">cards by Pokémon</a>, <a className="link" href="/sealed">sealed boxes</a> and <a className="link" href="/japanese">Japanese cards</a>
         </p>
       </div></div>
     </main>

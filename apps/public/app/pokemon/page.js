@@ -47,7 +47,11 @@ export default async function PokemonIndexPage({ searchParams }) {
   };
   return (
     <main>
-      <PageHead title="Card prices by Pokémon">Pick one to see what its cards go for. Prices are Cardmarket&rsquo;s European averages in pounds, not UK sold prices.</PageHead>
+      <PageHead title="Card prices by Pokémon" info={
+        <>
+          <span>Prices are Cardmarket&rsquo;s averages, all conditions together, turned into pounds.{index && ` Data to ${longDate(index.asOf)}.`}</span>
+          <span>Cards averaging under about £1 aren&rsquo;t counted. They aren&rsquo;t advice. Pictures come from TCGplayer and TCGdex.</span>
+        </>}>European averages, not UK sold prices.</PageHead>
       <div className="sheet"><div className="screen">
         <MarketTabs on="/pokemon" />
         <form className="panel filters four" action="/pokemon">
@@ -56,7 +60,7 @@ export default async function PokemonIndexPage({ searchParams }) {
           <label>Order<select name="sort" defaultValue={sort}>{Object.entries(ORDERS).map(([k, [l]]) => <option key={k} value={k}>{l}</option>)}</select></label>
           <button className="btn">Show</button>
         </form>
-        {!index ? <Note>These prices aren&rsquo;t ready yet. They are rebuilt every morning. In the meantime you can <Link className="link" href="/">price any English card</Link>.</Note>
+        {!index ? <Note>These prices aren&rsquo;t ready yet. Until then you can <Link className="link" href="/">price any English card</Link>.</Note>
           : !list.length ? <Note>No Pokémon with a priced card matches that. <Link className="link" href="/pokemon">Show them all</Link></Note> : (
             <>
               <p className="micro listcount">{list.length === 1 ? "1 Pokémon" : `${list.length.toLocaleString("en-GB")} Pokémon`}, each shown on its most expensive card</p>
@@ -68,10 +72,6 @@ export default async function PokemonIndexPage({ searchParams }) {
                   {page < pages ? <Link className="btn ghost" href={href(page + 1)} prefetch={false}>Next</Link> : <span />}
                 </div>
               )}
-              <p className="micro basis">
-                Prices are Cardmarket&rsquo;s European averages, all conditions together, turned into pounds. Data to {longDate(index.asOf)}. They aren&rsquo;t UK sold prices,
-                and they aren&rsquo;t advice. Cards averaging under about £1 aren&rsquo;t counted. Pictures come from TCGplayer and TCGdex.
-              </p>
             </>
           )}
       </div></div>
