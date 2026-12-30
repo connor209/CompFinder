@@ -40,5 +40,6 @@ for (const p of ["app/articles/page.js", "app/articles/[slug]/page.js", "app/art
   assert.match(src(p), /drafts: await signedIn\(\)/, `${p}: a draft needs the Studio's password`);
   assert.doesNotMatch(src(p) + src("app/articles/parts.js"), /api\/price|serverCard|soldcomps/i, `${p} spends no lookup`);
 }
+assert.match(src("app/studio/page.js"), /listArticles\(\{ drafts: true \}\)/, "the Studio lists drafts, or nobody can find one to read");
 assert.ok(!existsSync(new URL("../docs/articles", import.meta.url)), "one copy of an article, the one the page reads");
 console.log(`articles: ${ALL.length} written, ${ALL.filter((a) => isLive(a)).length} live. Named, read by a person and on its day, or nobody sees it.`);

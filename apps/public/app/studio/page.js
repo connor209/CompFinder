@@ -8,6 +8,8 @@ import { signedIn, studioReady } from "@/lib/studio/gate";
 import { ideasFor } from "@/lib/studio/ideas";
 import { isCode } from "@/lib/studio/post";
 import { listPosts, readPost } from "@/lib/studio/store";
+import { articlePath, isLive, listArticles } from "@/lib/articles";
+import { fullDate } from "@/lib/upcoming";
 import { siteUrl } from "@/lib/indexing";
 import { PageHead } from "../Brand";
 import PostCard from "./PostCard";
@@ -23,7 +25,7 @@ import { loadPictures } from "@/lib/studio/pictures-store";
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Studio", robots: { index: false, follow: false } };
 
-const TABS = [["", "Make a post"], ["saved", "Saved posts"], ["daily", "Daily posts"], ["builds", "Price builds"], ["pictures", "Pictures"]];
+const TABS = [["", "Make a post"], ["saved", "Saved posts"], ["daily", "Daily posts"], ["builds", "Price builds"], ["pictures", "Pictures"], ["articles", "Articles"]];
 
 export default async function Studio({ searchParams }) {
   const ready = studioReady();
@@ -45,6 +47,8 @@ export default async function Studio({ searchParams }) {
     body = <Builds first={await loadBuilds()} />;
   } else if (view === "pictures") {
     body = <Pictures first={await loadPictures()} />;
+  } else if (view === "articles") {
+    body = <Articles />;
   } else if (view === "daily") {
     body = await daily(p.day);
   } else {
@@ -61,6 +65,19 @@ export default async function Studio({ searchParams }) {
       </div></div>
     </main>
   );
+}
+
+/** Every article and what it is waiting for. The only way to a draft: nothing on the site links to one. */
+function Articles() {
+  const states = (a) => isLive(a) ? "Live" : a.by && a.approved ? `Goes up by itself on ${fullDate(a.date)}`
+    : `Draft for ${fullDate(a.date)}. Still needs ${[!a.by && "a writer’s name", !a.approved && "approval"].filter(Boolean).join(" and ")}`;
+  return listArticles({ drafts: true }).map((a) => (
+    <article className="artrow" key={a.slug}>
+      <h2><Link href={articlePath(a)}>{a.title}</Link></h2>
+      <p>{a.standfirst}</p>
+      <p className="micro"><b>{states(a)}</b></p>
+    </article>
+  ));
 }
 
 async function daily(day) {
