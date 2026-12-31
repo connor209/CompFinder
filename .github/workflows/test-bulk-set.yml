@@ -21,11 +21,15 @@ on:
         type: string
         default: '0'
       room:
-        description: "Every Scarlet & Violet set still due instead of one set, up to this many lookups (700 at most)"
+        description: "Every set still due instead of one set, up to this many lookups (700 at most)"
         type: string
         default: '0'
       again:
         description: "Redo every set looked up in the last 20 hours from the searches we hold, after a rule changed"
+        type: boolean
+        default: false
+      guides:
+        description: "With room: only the sets we read pick-your-card lists for"
         type: boolean
         default: false
       save:
@@ -63,6 +67,7 @@ jobs:
           GAPS: ${{ inputs.gaps }}
           ROOM: ${{ inputs.room }}
           AGAIN: ${{ inputs.again }}
+          GUIDES: ${{ inputs.guides }}
           SAVE: ${{ inputs.save }}
           DRY_RUN: ${{ inputs.dry_run }}
         run: |
@@ -70,6 +75,7 @@ jobs:
           args=(--set "$SET" --limit "$LIMIT" --gaps "$GAPS")
           [ "$ROOM" != "0" ] && args=(--due --room "$ROOM")
           [ "$AGAIN" = "true" ] && args=(--due --again)
+          [ "$GUIDES" = "true" ] && args+=(--guides)
           [ "$SAVE" = "true" ] && args+=(--save)
           [ "$DRY_RUN" = "true" ] && args+=(--dry-run)
           node scripts/sweep-set.mjs "${args[@]}" | tee run.log

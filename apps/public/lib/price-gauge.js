@@ -40,13 +40,14 @@ const words = (x) => String(x || "").toLowerCase().replace(/[^\p{L}\p{N}]+/gu, "
 /**
  * The middle half of what the lists charge, by kind, one vote a listing. Nothing
  * on under MIN_LISTS of them, nor off a list for another set, which eBay slips in.
+ * `mine` says whose a title is where the set's name isn't enough (scripts/lib/guide-sets.mjs).
  * Never for Master Ball patterns: they run from £4 to £65, so "from £2" misleads.
  */
-export function gaugesFrom(sales, set = "") {
+export function gaugesFrom(sales, set = "", mine = (title) => words(title).includes(words(set))) {
   const by = new Map();
   for (const s of sales || []) {
     const kind = listKind(s.title), item = s._source?.itemId, pence = (Number(s.itemPricePence) || 0) + (Number(s.postagePence) || 0);
-    if (!kind || kind === "masterball" || !words(s.title).includes(words(set)) || !item || !(s.itemPricePence > 0)) continue;
+    if (!kind || kind === "masterball" || !mine(s.title) || !item || !(s.itemPricePence > 0)) continue;
     const lists = by.get(kind) || by.set(kind, new Map()).get(kind);
     lists.set(String(item), Math.min(pence, lists.get(String(item)) ?? Infinity));
   }

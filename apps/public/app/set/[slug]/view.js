@@ -17,7 +17,7 @@ const TEN_MINUTES = { revalidate: 600, tags: ["soldcomps-cache"] };
 // Kept across deploys, so a change to what loadSetBoard returns needs a new name here, or the
 // first visitor to each set is served the old shape. That was an error page on 2026-12-29.
 const board = unstable_cache((slug) => loadSetBoard(slug), ["set-board-2"], TEN_MINUTES);
-const versions = unstable_cache((name) => loadSetVersions(name), ["set-versions-2"], TEN_MINUTES);
+const versions = unstable_cache((name) => loadSetVersions(name), ["set-versions-3"], TEN_MINUTES);
 const published = unstable_cache((slug) => loadSetCards(slug), ["set-cards"], TEN_MINUTES);
 
 /**
@@ -32,8 +32,7 @@ export const everyCard = cache(async (view) => {
   const known = new Map([...view.cards, ...view.more, ...view.waiting].map((c) => [c.q, c]));
   return { to: all.to, cards: all.cards.map(({ found, ...c }) => {
     const k = known.get(c.q), price = k?.pence ? k : null;
-    return { ...c, page: Boolean(k), versions: all.to ? versionsOf({ set: view.name, row: c, found, gauges: all.gauges, guide: c.guide, known: price })
-      : versionsOf({ set: view.name, row: c, known: price }) };
+    return { ...c, page: Boolean(k), versions: versionsOf({ set: view.name, row: c, found, gauges: all.gauges, guide: c.guide, known: price }) };
   }) };
 });
 

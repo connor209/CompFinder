@@ -18,6 +18,9 @@
  * the searches are still held, so it costs next to nothing. Without --save it only
  * says which prices would change.
  *
+ * --guides goes with --due: only the sets we read "pick your card" lists for
+ * (scripts/lib/guide-sets.mjs). --set with one of those reads its lists alone.
+ *
  * --due does whole passes until HALF of the day's lookups are used, before the
  * tracker, which takes what is left. Valuable cards weekly, the rest monthly.
  *
@@ -33,18 +36,21 @@ import { gaugesFrom, listKind } from "../apps/public/lib/price-gauge.js";
 import { HELD_A_DAY, daysLeft, ours } from "../apps/public/lib/budget.js";
 import { DAILY_LIMIT, leftToday } from "./lib/track-sold.mjs";
 import { ERA, VALUABLE, cardsOf, dueSweeps, fromKept, gapsIn, gaugeSearches, isLow, passesFor, salesOf } from "./lib/bulk-sold.mjs";
+import { GUIDE_SETS, TRIED_SETS, guideSearches, listIsFor } from "./lib/guide-sets.mjs";
 import { chunks, makeRest, pool } from "./lib/rest.mjs";
 import { lookups } from "./lib/usage.mjs";
 
 const args = process.argv.slice(2), argOf = (n) => { const i = args.indexOf(n); return i >= 0 ? args[i + 1] : null; };
-const limit = Number(argOf("--limit") || 60), gaps = Number(argOf("--gaps") || 0), dry = args.includes("--dry-run"), save = args.includes("--save"), auto = args.includes("--due"), again = args.includes("--again"), room = Number(argOf("--room") || 0), KEEP_FREE = 500;
+const limit = Number(argOf("--limit") || 60), gaps = Number(argOf("--gaps") || 0), dry = args.includes("--dry-run"), save = args.includes("--save"), auto = args.includes("--due"), again = args.includes("--again"), guides = args.includes("--guides"), room = Number(argOf("--room") || 0), KEEP_FREE = 500;
 const stop = (why) => { console.error(`::error::${why}`); process.exit(1); };
 const pounds = (p) => `£${(p / 100).toFixed(2)}`, wait = (ms) => new Promise((r) => setTimeout(r, ms));
 if (!Number.isInteger(limit) || limit < 1 || limit > 120) stop("--limit wants a whole number up to 120.");
 if (!Number.isInteger(gaps) || gaps < 0 || gaps > 60) stop("--gaps wants a whole number up to 60.");
 if (!Number.isInteger(room) || room < 0 || room > 700 || (room && !auto)) stop("--room wants a whole number up to 700, with --due.");
+if (guides && !auto) stop("--guides goes with --due.");
 if (again && !auto) stop("--again goes with --due.");
-if (auto && !save && !dry && !again) stop("--due keeps what it finds, so it goes with --save.");
+// The lists can be looked at first: they are held for a day, so saving them after costs nothing more.
+if (auto && !save && !dry && !again && !guides) stop("--due keeps what it finds, so it goes with --save.");
 const url = process.env.NEXT_PUBLIC_SUPABASE_URL, key = process.env.SUPABASE_SERVICE_ROLE_KEY;
 if (!url || !key) stop("NEXT_PUBLIC_SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY are required.");
 const BASE = (process.env.PUBLIC_SITE_URL || "https://comp-finder-public.vercel.app").replace(/\/$/, "");
@@ -57,8 +63,10 @@ if (save && !dry) for (const t of ["swept_prices", "swept_sales", "swept_gauges"
   console.log("::warning::The sweep needs supabase/migrations/067_swept_prices.sql. Nothing was looked up."); process.exit(0);
 }
 
+const LISTS = "pick your card lists", listed = (set) => GUIDE_SETS.includes(set) || TRIED_SETS.includes(set);
 /** A set's cards, what we already hold on them, and the searches that cover it. */
 async function planFor(set) {
+  if (listed(set)) return { set, rows: [], held: new Map(), guide: new Map(), tracked: [], passes: [{ name: LISTS, searches: guideSearches(set) }] };
   const total = setTotal(set);
   if (!total) stop(`We don't hold how many cards are in ${set} (apps/public/lib/set-totals.js).`);
   const rows = cardsOf(await call(`card_catalog?select=cardmarket_id,name,collector_number,rarity,expansion,expansion_code,game&game=eq.pokemon&expansion=eq.${encodeURIComponent(set)}&order=cardmarket_id&limit=1000`));
@@ -69,7 +77,7 @@ async function planFor(set) {
     for (const r of await call(`post_items?select=id,pence&id=in.(${ids.join(",")})`)) guide.set(Number(r.id), r.pence);
   }
   const { passes, tracked } = passesFor(set, rows, { held });
-  return { set, total, rows, held, guide, tracked, passes: [...passes, { name: "pick your card lists", searches: gaugeSearches(set) }] };
+  return { set, total, rows, held, guide, tracked, passes: [...passes, { name: LISTS, searches: gaugeSearches(set) }] };
 }
 
 let spent = 0;
@@ -101,7 +109,7 @@ async function sweep({ set, total, rows, held, guide, tracked }, passes, { most 
     if (isList) lists.push(...json.comps); else pot.push(...json.comps);
     s.cards.forEach((c) => answered.add(`${s.kind}|${c.cardmarket_id}`));
     // What the page held of the thing it was asked for.
-    const mine = isList ? json.comps.filter((c) => listKind(c.title) === s.of).length : s.cards.reduce((n, c) => n + (salesOf(cardOf.get(c.cardmarket_id), total, json.comps)[s.kind]?.length || 0), 0);
+    const mine = isList ? json.comps.filter((c) => listKind(c.title) === s.of && (!listed(set) || listIsFor(set, c.title))).length : s.cards.reduce((n, c) => n + (salesOf(cardOf.get(c.cardmarket_id), total, json.comps)[s.kind]?.length || 0), 0);
     t.searches++; t.sales += json.comps.length; t.mine += mine; t.cut += json.hasNextPage ? 1 : 0; t.spent += json.cached ? 0 : 1;
     if (list) console.log(`  ${String(mine).padStart(4)} of ${String(json.comps.length).padStart(3)} UK sales${json.hasNextPage ? ", more to come" : ""}${json.cached ? " (kept)" : ""}  ${s.query}`);
   };
@@ -120,7 +128,7 @@ async function sweep({ set, total, rows, held, guide, tracked }, passes, { most 
   const one = short().slice(0, gaps).map((c) => ({ kind: "plain", pass: VALUABLE, cards: [c], query: cardOf.get(c.cardmarket_id).q }));
   await pool(one, 3, async (s) => { const json = await look(s); if (json) take(s, json); });
   if (one.length) prices = priceAll();
-  const gauges = gaugesFrom(lists, set);
+  const gauges = listed(set) ? gaugesFrom(lists, set, (t) => listIsFor(set, t)) : gaugesFrom(lists, set);
 
   const line = (a, ...b) => console.log(`  ${a.padEnd(24)}${b.map((x) => String(x).padStart(12)).join("")}`);
   console.log(`\n${set}`); line("", "searches", "UK sales", "asked for", "page full", "no answer");
@@ -131,14 +139,14 @@ async function sweep({ set, total, rows, held, guide, tracked }, passes, { most 
     const xs = rows.filter((r) => of(r) && answered.has(`${kind}|${r.cardmarket_id}`)), n = (k) => xs.filter((r) => (prices.get(r.cardmarket_id)[kind]?.used || 0) >= k).length;
     if (xs.length) line(name, xs.length, n(3), `${n(MIN_UK_SALES)} (${Math.round((n(MIN_UK_SALES) / xs.length) * 100)}%)`);
   }
-  if (stats.has("pick your card lists")) console.log(`\n  a rough guide off "pick your card" lists: ${gauges.map((g) => `${g.printing} ${pounds(g.low)} to ${pounds(g.high)} (${g.lists} lists)`).join(" · ") || "too few lists"}`);
+  if (stats.has(LISTS)) console.log(`\n  a rough guide off "pick your card" lists: ${gauges.map((g) => `${g.printing} ${pounds(g.low)} to ${pounds(g.high)} (${g.lists} lists)`).join(" · ") || "too few lists"}`);
   const beside = rows.map((r) => ({ number: r.collector_number, name: r.name, p: prices.get(r.cardmarket_id).plain, kept: held.get(Number(r.cardmarket_id))?.pence })).filter((o) => o.kept && (o.p?.used || 0) >= MIN_UK_SALES).map((o) => ({ ...o, r: o.p.pence / o.kept })).sort((a, b) => a.r - b.r);
   if (beside.length) {
     const near = (x) => beside.filter((o) => Math.abs(o.r - 1) <= x).length;
     console.log(`\n  against the ${beside.length} prices already kept: middle ${beside[beside.length >> 1].r.toFixed(2)}x, ${near(0.1)} within 10%, ${near(0.2)} within 20%`);
     beside.filter((o) => Math.abs(o.r - 1) > 0.2).forEach((o) => console.log(`    ${o.number} ${o.name.padEnd(28)} ${pounds(o.p.pence)} on ${o.p.used}, kept ${pounds(o.kept)}`));
   }
-  if (list) {
+  if (list && rows.length) {
     console.log(`\nevery card: ordinary | reverse | Poke Ball | Master Ball, each a price and how many sales`);
     for (const r of rows) console.log(`  ${r.collector_number} ${r.name.slice(0, 27).padEnd(28)}${["plain", "reverse", "pokeball", "masterball"].map((k) => { const p = prices.get(r.cardmarket_id)[k]; return (p ? `${p.pence == null ? "-" : pounds(p.pence)} (${p.used})` : "").padEnd(16); }).join("")}`);
   }
@@ -196,6 +204,11 @@ async function keep({ set, prices, seen, answered, gauges, stats, whole }) {
   const none = Map.groupBy([...answered].filter((k) => !k.startsWith("list|") && !found.has(k)).map((k) => k.split("|")), ([printing]) => printing);
   for (const [printing, ks] of none) for (const part of chunks(ks.map(([, id]) => id), 100)) await call(`swept_prices?printing=eq.${printing}&card_id=in.(${part.join(",")})`, { method: "DELETE", headers: { Prefer: "return=minimal" } });
   if (gauges.length) await upsert("swept_gauges", gauges.map((g) => ({ set_name: set, printing: g.printing, low_pence: g.low, high_pence: g.high, lists: g.lists, looked_at: now })), "set_name,printing");
+  // Every list read and still too few: an old guide must not outlive them.
+  if (whole && stats.has(LISTS) && !stats.get(LISTS).failed) {
+    const left = gauges.map((g) => g.printing);
+    await call(`swept_gauges?set_name=eq.${encodeURIComponent(set)}${left.length ? `&printing=not.in.(${left.join(",")})` : ""}`, { method: "DELETE", headers: { Prefer: "return=minimal" } });
+  }
   // Said to be done only when all of it was: half a set would wait a month for the rest.
   if (whole) await call("sweep_runs", { method: "POST", headers: { Prefer: "return=minimal" }, body: JSON.stringify([...stats].map(([pass, t]) => ({ set_name: set, pass, lookups: t.spent, failed: t.failed }))) });
   console.log(`\n  kept ${found.size} prices, ${sales.size} sales and ${gauges.length} guides${gone ? `, and took out ${gone} sales it now refuses` : ""}`);
@@ -217,7 +230,7 @@ if (!auto) {
   await sweep(p, p.passes, { most: limit, gaps });
 } else {
   const plans = [];
-  for (const set of ERA) plans.push(await planFor(set));
+  for (const set of guides ? GUIDE_SETS : [...ERA, ...GUIDE_SETS]) plans.push(await planFor(set));
   const runs = await call("sweep_runs?select=set_name,pass,lookups,failed,done_at&order=done_at.desc&limit=1000").catch((err) => { if (err.missing && dry) return []; throw err; });
   const today = new Date().toISOString().slice(0, 10), used = runs.filter((r) => r.done_at.slice(0, 10) === today).reduce((n, r) => n + r.lookups, 0);
   // Half the day's, however small the month has made it, less what an earlier run today used.

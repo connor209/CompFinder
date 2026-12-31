@@ -15,6 +15,8 @@ const v = (x) => ({ versions: [{ printing: "plain", ...x }] });
 assert.equal(figureOf({ ...v({ pence: 300, used: 4 }), guide: 900 }).kind, "sold", "a UK sold price comes first");
 assert.equal(figureOf({ ...v({ low: 99, high: 149 }), guide: 900 }).kind, "range");
 assert.deepEqual(figureOf({ ...v({}), guide: 900 }), { kind: "guide", pence: 900 }, "an average is never called sold");
+assert.deepEqual(figureOf({ ...v({}), guide: 4 }), { kind: "under", pence: 4 }, "4p on the continent is only ever said as under a pound");
+assert.equal(figureOf({ ...v({ low: 99, high: 149 }), guide: 4 }).kind, "range", "and a UK guide beats it");
 assert.equal(figureOf(v({})).kind, "none");
 
 const root = new URL("../apps/public/app/", import.meta.url), files = readdirSync(root, { recursive: true }).filter((f) => f.endsWith(".js")).map((f) => [f, readFileSync(new URL(f, root), "utf8")]);

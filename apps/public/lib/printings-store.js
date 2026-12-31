@@ -7,6 +7,7 @@ import { cardsOfSet } from "./set-cards.js";
 import { versionsOf } from "./printings.js";
 import { weeklyFrom } from "./sold-weekly.js";
 import { createServiceClient } from "./supabase.js";
+import { guideEur } from "./market/build.js";
 
 const COLUMNS = "cardmarket_id,name,collector_number,rarity,expansion,expansion_code,game,image_small";
 const plainNumber = (n) => /^\d{1,3}$/.test(String(n || "").trim());
@@ -57,11 +58,17 @@ export async function loadSetVersions(set) {
   if (!cards.length) return null;
   const filed = new Map([...ordinary(listed).values()].map((r) => [queryForCard(cardFromRow(r)), Number(r.cardmarket_id)]));
   const [prices, items, gauges] = await Promise.all([pricesFor(db, [...filed.values()]), db.from("post_items").select("id,pence,image").eq("kind", "card").eq("lang", "en").eq("set_name", set).limit(1000).then(rows), db.from("swept_gauges").select("printing,low_pence,high_pence,lists").eq("set_name", set).then(rows)]);
+  // post_items leaves out anything averaging under a euro, which is most of a set's commons.
+  const missing = cards.filter((c) => !items.some((r) => Number(r.id) === c.id)).map((c) => c.id), cheap = new Map();
+  if (missing.length) {
+    const [rate, ...parts] = await Promise.all([db.from("fx_rates").select("rate").eq("pair", "EURGBP").maybeSingle(), ...Array.from({ length: Math.ceil(missing.length / 150) }, (_, i) => db.from("cm_price_latest").select("cardmarket_id,avg7,avg30,trend").in("cardmarket_id", missing.slice(i * 150, i * 150 + 150)))]);
+    for (const r of parts.flatMap(rows)) if (guideEur(r) > 0) cheap.set(Number(r.cardmarket_id), Math.max(1, Math.round(guideEur(r) * (Number(rate.data?.rate) || 0.85) * 100)));
+  }
   const itemOf = new Map(items.map((r) => [Number(r.id), r])), mine = Map.groupBy(prices, (r) => Number(r.card_id));
   return {
     to: newest(prices), gauges: gauges.map((g) => ({ printing: g.printing, low: g.low_pence, high: g.high_pence, lists: g.lists })),
     // The ordinary one's guide or none: a stamped promo's average isn't this card's.
-    cards: cards.map(({ ids, ...c }) => ({ ...c, image: c.image || ids.map((id) => itemOf.get(id)?.image).find(Boolean) || null, guide: itemOf.get(c.id)?.pence ?? null, found: byPrinting(mine.get(filed.get(c.q)) || []) }))
+    cards: cards.map(({ ids, ...c }) => ({ ...c, image: c.image || ids.map((id) => itemOf.get(id)?.image).find(Boolean) || null, guide: itemOf.get(c.id)?.pence ?? cheap.get(c.id) ?? null, found: byPrinting(mine.get(filed.get(c.q)) || []) }))
   };
 }
 

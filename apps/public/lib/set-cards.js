@@ -50,5 +50,7 @@ export function figureOf(card) {
   const plain = card.versions.find((v) => v.printing === "plain");
   if (plain?.pence > 0) return { kind: "sold", pence: plain.pence, used: plain.used };
   if (plain?.low > 0) return { kind: "range", pence: Math.round((plain.low + plain.high) / 2), low: plain.low, high: plain.high };
+  // Nobody here can buy one card for 4p, so under a pound the pence would only mislead.
+  if (card.guide > 0 && card.guide < 100) return { kind: "under", pence: card.guide };
   return card.guide > 0 ? { kind: "guide", pence: card.guide } : { kind: "none", pence: 0 };
 }

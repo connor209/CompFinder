@@ -4,6 +4,7 @@ import { cacheKeyFor } from "../apps/public/lib/cache-key.js";
 import { priceCard } from "../apps/public/lib/price.js";
 import { fromUk, ukSales } from "../apps/public/lib/uk-only.js";
 import { gaugeFor, gaugesFrom, listKind } from "../apps/public/lib/price-gauge.js";
+import { GUIDE_SETS, TRIED_SETS, guideSearches, listIsFor } from "./lib/guide-sets.mjs";
 import { setTotal } from "../apps/public/lib/set-totals.js";
 import { anotherThing, ERA, LONGEST, VALUABLE, dueSweeps, fromKept, gaugeSearches, cardsOf, gapsIn, isLow, passesFor, printingOf, salesOf, searchesFor } from "./lib/bulk-sold.mjs";
 
@@ -104,6 +105,30 @@ for (const [title, kind] of [
   eq("nor one Cardmarket puts well above it", gaugeFor({ ...card, guide: 600 }, g), null);
   eq("nor a valuable card, nor a rare on what commons go for", [gaugeFor({ ...card, rarity: "Double Rare" }, g), gaugeFor({ ...card, rarity: "Rare" }, g), gaugeFor({ ...card, rarity: "Rare", printing: "reverse" }, g)], [null, null, g[1]]);
 }
+
+/* -- the sets we only read lists for ------------------------------------------- */
+for (const [set, title, mine] of [
+  ["Crown Zenith", "Pokemon Crown Zenith Reverse Holo Choose Your Card", true],
+  ["Crown Zenith", "Pokémon Sword & Shield: Crown Zenith - Common/Uncommon - Pick Your Card", true],
+  ["Crown Zenith", "Choose Your Card Crown Zenith / Silver Tempest Commons", false],
+  ["Crown Zenith", "Sword and Shield Common Uncommon Singles", false],
+  ["Sword & Shield", "Sword & Shield Base Set Common Uncommon Choose Your Card", true],
+  ["Sword & Shield", "Sword & Shield Common Uncommon Choose Your Card", false],
+  ["Sword & Shield", "Sword & Shield Base, Rebel Clash Commons Choose", false],
+  ["Evolutions", "Pokemon XY Evolutions Reverse Holo Pick Your Card", true],
+  ["Evolutions", "Prismatic Evolutions Reverse Holo Pick Your Card", false],
+  ["Mega Evolution", "Mega Evolution Phantasmal Flames Reverse Holo Singles", false],
+  ["Phantasmal Flames", "Mega Evolution Phantasmal Flames Reverse Holo Singles", true],
+  ["Champion’s Path", "Pokemon Champion's Path Common Choose Your Card", true],
+  ["Pokémon GO", "Pokémon GO Reverse Holo Choose", true],
+  ["BREAKthrough", "XY Break Through Common Pick Your Card", true],
+  ["Lost Thunder", "Lost Origin Common Pick Your Card", false],
+  ["EX Unseen Forces", "Pokemon EX Unseen Forces Reverse Holo Choose", true]
+]) eq(`${mine ? "" : "not "}${set}: ${title}`, listIsFor(set, title), mine);
+eq("none of them is swept in full as well, or twice", [GUIDE_SETS.filter((s) => ERA.includes(s) || TRIED_SETS.includes(s)), new Set(GUIDE_SETS).size], [[], GUIDE_SETS.length]);
+eq("two searches a set, one where there are no reverse holos", ["Lost Origin", "30th Celebration", "Jungle"].map((s) => guideSearches(s).length), [2, 1, 1]);
+eq("an era's own set is asked for as the base set", guideSearches("Sword & Shield")[0].query, "sword shield base (choose,pick,select,singles) (common,uncommon) -reverse -ball");
+eq("each fits, and is under 130 lookups all told", [GUIDE_SETS.flatMap(guideSearches).filter((s) => s.query.length > LONGEST), GUIDE_SETS.flatMap(guideSearches).length < 130], [[], true]);
 
 /* -- what is due today --------------------------------------------------------- */
 {

@@ -10,7 +10,7 @@ import { CHANGED, readHoldings } from "@/lib/collection";
 import { byNumber, raritiesOf } from "@/lib/set-cards";
 
 const ORDERS = [["value", "Most expensive"], ["number", "Card number"]];
-const KIND = { sold: (f) => `${f.used} ${f.used === 1 ? "sale" : "sales"}`, range: () => "rough guide", guide: () => "European average" };
+const KIND = { sold: (f) => `${f.used} ${f.used === 1 ? "sale" : "sales"}`, range: () => "rough guide", guide: () => "European average", under: () => "European average" };
 const plain = (s) => String(s || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
 
 /** Every card in the set, and its boxes on a tab of their own. All of it is in the page's HTML; this only orders and finds. */
@@ -56,7 +56,7 @@ export default function SetCards({ cards, sealed = 0, children }) {
           {/* Most of these have no page for Google, so it isn't sent to them. */}
           <a className="shelf" href={cardPath(c.q)} rel={c.page ? undefined : "nofollow"}>
             <span className="stand"><CardArt src={c.image} alt={c.name} /></span>
-            <b className="amount" data-guide={c.fig.kind !== "sold" || undefined}>{c.fig.kind === "none" ? "No price yet" : c.fig.kind === "range" ? rangeOf(c.fig) : gbp(c.fig.pence)}</b>
+            <b className="amount" data-guide={c.fig.kind !== "sold" || undefined}>{c.fig.kind === "none" ? "No price yet" : c.fig.kind === "under" ? "Under £1" : c.fig.kind === "range" ? rangeOf(c.fig) : gbp(c.fig.pence)}</b>
             <b>{c.name}</b>
             <span>{[c.number, c.rarity].filter(Boolean).join(", ")}</span>
             {KIND[c.fig.kind] && <span>{KIND[c.fig.kind](c.fig)}</span>}
