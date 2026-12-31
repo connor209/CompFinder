@@ -13,7 +13,7 @@ import { rememberSearch } from "@/lib/recent-searches";
 import { carryGrade } from "@/lib/grade-ask";
 import { remember as rememberHandoff } from "@/lib/card-handoff";
 import { CONDITION_CHOICES, conditionFromParam, conditionName } from "@/lib/condition-ask";
-import { conditionLine, pickedPrice } from "@/lib/condition";
+import { conditionLine, pickedPrice, pricedCount } from "@/lib/condition";
 import { SOLD_WINDOWS, cardHref, windowFromParam } from "@/lib/windows";
 import { VARIANTS, variantQueryTerms } from "@/lib/variants";
 import { CardArt, Crumb, SearchProgress, gbp } from "../../ui";
@@ -225,12 +225,9 @@ function Answer({ query, card, d, set = null, siblings = [], pokemon = [], artic
   // Raw copies by condition, then slabs: one strip, because "what if mine is
   // played, or graded?" is one question. None of the slabs feed the price above.
   const kinds = [
-    ...(d.bands ? [
-      { label: "Near mint", pence: d.bands.nmPence, n: d.bands.nmCount },
-      { label: "Played", pence: d.bands.playedPence, n: d.bands.playedCount }
-    ].filter((k) => k.pence) : []),
-    ...d.graded.map((g) => ({ label: g.label, pence: g.medianPence, n: g.count }))
-  ].slice(0, 8);
+    ...(pricedCount(d.bands) ? CONDITION_CHOICES.map(([key, label]) => ({ label, why: d.bands.why[key], pence: d.bands.by[key]?.pence, n: d.bands.by[key]?.used, last: d.bands.by[key]?.last })) : []),
+    ...d.graded.slice(0, 8).map((g) => ({ label: g.label, pence: g.medianPence, n: g.count }))
+  ];
   const about = d.conditions && conditionLine(condition, d.bands, d.conditions.abroad, d.conditions.close);
   const listedSales = d.sales.slice(0, 6);
 
@@ -316,7 +313,7 @@ function Answer({ query, card, d, set = null, siblings = [], pokemon = [], artic
             <label className="pick"><span>Condition</span>
               <select value={condition || ""} onChange={(e) => show(days, e.target.value)}>
                 <option value="">Any</option>
-                {CONDITION_CHOICES.map(([key, name]) => <option key={key} value={key}>{name}{!d.conditions.close && !pickedPrice(key, d.bands) ? " (too few sales)" : ""}</option>)}
+                {CONDITION_CHOICES.map(([key, name]) => <option key={key} value={key}>{name}{pickedPrice(key, d.bands) ? "" : d.conditions.close || d.bands?.why[key] === "odd" ? " (no price)" : " (too few sales)"}</option>)}
               </select>
             </label>
           )}
@@ -353,12 +350,12 @@ function Answer({ query, card, d, set = null, siblings = [], pokemon = [], artic
           {kinds.length > 0 && (
             <section className="kinds-w">
               <H2 about="these prices" info={<>
-                {d.bands && <span>{d.bands.picked ? `Condition is what UK sellers picked from eBay’s list, over 90 days, looked up ${longDate(String(d.bands.at).slice(0, 10))}. Played covers light to heavy wear.` : "Condition only counts sellers who stated one."}</span>}
+                {pricedCount(d.bands) > 0 && <span>{d.bands.picked ? `Condition is what UK sellers picked from eBay’s list, over 90 days, looked up ${longDate(String(d.bands.at).slice(0, 10))}, postage included. Each needs three sales to get a price. eBay has nothing for damaged.` : "Condition only counts sellers who stated one."}</span>}
                 {d.graded.length > 0 && !d.subjectGrade && <span>Slabs are a different market, and none of them are in the price above.{d.ukLeads && !d.rawSide.uk && " Too few sold from the UK, so slab prices count overseas sellers too."}</span>}
                 {d.subjectGrade && <span>What other grades sold for. They aren&rsquo;t in the price above.</span>}
               </>}>{d.graded.length > 0 ? "By condition and grade" : "By condition"}</H2>
               <div className="kinds">
-                {kinds.map((k) => <div key={k.label}><span>{k.label}</span><b>{gbp(k.pence)}</b><span>{k.n} sale{k.n === 1 ? "" : "s"}</span></div>)}
+                {kinds.map((k) => <div key={k.label}><span>{k.label}</span><b>{k.pence ? gbp(k.pence) : "–"}</b><span>{k.pence ? <>{k.n} sale{k.n === 1 ? "" : "s"}{k.last && <>, last {when(k.last)}</>}</> : k.why === "odd" ? "No clear price" : "Too few sales"}</span></div>)}
               </div>
             </section>
           )}

@@ -191,6 +191,9 @@ with schema_checks as (
         then '✅ present' else '❌ missing' end),
     (45, 'SCHEMA · 069 Near mint and played prices', 'condition_prices + offer_prices tables',
       case when to_regclass('public.condition_prices') is not null and to_regclass('public.offer_prices') is not null
+        then '✅ present' else '❌ missing' end),
+    (46, 'SCHEMA · 070 A price for each condition', 'condition_prices.hp_used',
+      case when exists (select 1 from information_schema.columns where table_schema = 'public' and table_name = 'condition_prices' and column_name = 'hp_used')
         then '✅ present' else '❌ missing' end)
   ) as v(sort, area, item, detail)
 ),

@@ -1,10 +1,10 @@
 import CompFinderPricing from "@compfinder/core/pricing.js";
 import SoldCompsApi from "@compfinder/core/soldcomps.js";
-import { conditionName } from "./condition-ask.js";
+import { CONDITION_CODES, conditionName } from "./condition-ask.js";
 
 /**
- * A separate price for Near Mint and for played copies — offered only where
- * the comps can actually support one.
+ * A price for each condition off the titles — offered only where the comps can
+ * actually support one.
  *
  * Measured across 11,534 sold titles from 294 cards. Two facts decide the
  * shape of this:
@@ -22,11 +22,11 @@ import { conditionName } from "./condition-ask.js";
  *      nothing and sometimes inverts: Metagross Temporal Forces 0.98x, Rapid
  *      Strike Urshifu VMAX 0.96x, Air Balloon 0.77x, Gholdengo ex 0.53x.
  *
- * So a full NM/LP/MP/HP ladder would be inventing precision the data does not
- * have, and a blanket "condition adjustment" would be actively wrong on the
- * modern cards that make up most searches. Two bands, shown only when both
- * are populated and actually separate, is what the evidence supports. An
- * inverted or flat ratio means the split is noise, and nothing is shown.
+ * So a blanket "condition adjustment" would be actively wrong on the modern
+ * cards that make up most searches. Nothing is shown unless near mint and worn
+ * copies both sold enough and are well apart; an inverted or flat ratio means the
+ * split is noise. Then each condition with enough sales of its own gets a price,
+ * and one without gets none: two are never put together to make one.
  *
  * That the vintage cards are exactly the ones left with wide price spans
  * after the exclusion work is not a coincidence — on those, the spread IS
@@ -72,13 +72,16 @@ export function conditionBands(comps, settings, tokens, number, set) {
   // split is measuring sample noise rather than condition.
   if (ratio < MIN_RATIO) return null;
 
-  return {
-    nmPence,
-    playedPence,
-    nmCount: nm.length,
-    playedCount: played.length,
-    ratio
-  };
+  const by = {}, why = {};
+  let above = Infinity;
+  for (const [code, key] of Object.entries(CONDITION_CODES)) {
+    const pool = code === "NM" ? nm : played.filter((c) => conditionOf(c) === code), pence = pool.length >= MIN_PER_BAND ? price(pool) : null;
+    if (!pence) why[key] = "few";
+    else if (pence > above) why[key] = "odd";
+    else { by[key] = { pence, used: pool.length }; above = pence; }
+  }
+  // How much less worn ones went for, whatever wear they had. Only ever said as a percentage.
+  return { by, why, less: Math.round((1 - playedPence / nmPence) * 100) };
 }
 
 /** Enough sellers said either way, whatever the two came to. */
@@ -89,9 +92,12 @@ export function bothSaid(comps) {
 
 /** The price for the condition somebody picked, or null where we haven't one. */
 export function pickedPrice(ask, bands) {
-  const [pence, used] = ask === "played" ? [bands?.playedPence, bands?.playedCount] : ask ? [bands?.nmPence, bands?.nmCount] : [];
-  return pence ? { pence, used } : null;
+  const b = ask ? bands?.by?.[ask] : null;
+  return b ? { pence: b.pence, used: b.used } : null;
 }
+
+/** How many of the four have a price. */
+export const pricedCount = (bands) => Object.keys(bands?.by || {}).length;
 
 /**
  * The line under the price about condition, or null.
@@ -99,17 +105,18 @@ export function pickedPrice(ask, bands) {
  * `bands` are from the sales the price is made of, so they are prices. `abroad` is
  * every seller's: those sales rarely say often enough (7 of 439 cards, against 37
  * with every seller, 31 Dec 2026), but an overseas price isn't a UK one. So from
- * those we only ever say how far apart the two are, never a figure in pounds.
+ * those we only ever say how far apart they are, never a figure in pounds.
  */
 export function conditionLine(ask, bands, abroad, close = false) {
-  const gap = abroad ? Math.round((1 - abroad.playedPence / abroad.nmPence) * 100) : null;
-  const apart = gap && `With overseas sellers counted, played copies went for about ${gap}% less than near mint ones.`;
-  if (!ask) return bands || !gap ? null : `Condition matters on this one. ${apart}`;
+  if (!ask) return pricedCount(bands) || !abroad ? null : `Condition matters on this one. With overseas sellers counted, worn copies went for about ${abroad.less}% less than near mint ones.`;
   // Priced: the big number is theirs (pickedPrice), so there is nothing to explain.
   if (pickedPrice(ask, bands)) return null;
-  if (close) return "Enough sellers gave a condition here, and near mint and played copies sold too close together to price apart. The price above is every condition together.";
-  const few = `Too few ${abroad ? "UK " : ""}sellers said theirs was ${conditionName(ask).toLowerCase()} to price one. The price above is every condition together`;
-  return `${few}${ask === "played" && !gap ? ", so a worn one may go for less" : ""}.${gap ? ` ${apart}` : ""}`;
+  const name = conditionName(ask).toLowerCase(), together = "The price above is every condition together";
+  if (bands?.why?.[ask] === "odd") return `The ${name} sales we found don't fit with the other conditions, so we haven't put a price on them. ${together}.`;
+  if (close) return `Near mint and worn copies of this one sold too close together to price apart. ${together}.`;
+  const nm = abroad?.by?.["near-mint"], its = abroad?.by?.[ask], gap = nm && its && its !== nm ? Math.round((1 - its.pence / nm.pence) * 100) : 0;
+  const few = bands?.picked ? `Fewer than three UK sellers sold one as ${name} in 90 days, so we can't price that.` : `Too few sellers here said theirs was ${name} to price one.`;
+  return `${few} ${together}${ask !== "near-mint" && !gap ? ", so a worn one may go for less" : ""}.${gap ? ` With overseas sellers counted, ${name} copies went for about ${gap}% less than near mint ones.` : ""}`;
 }
 
 export default { conditionLine, pickedPrice, conditionBands, conditionOf, MIN_RATIO, MIN_PER_BAND };

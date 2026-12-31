@@ -66,7 +66,7 @@ export function gradingSides(priced, card, settings, tokens, picked = null) {
   const ukOnly = uk.some((t) => t.count >= MIN_SALES);
   const from = ukOnly ? { rec: priced.rec, pence: priced.pence, used: priced.used } : priced.wide;
   // UK sellers' own near mint price where we keep one: only ever against UK slabs.
-  const bands = ukOnly && picked?.nmPence ? picked : conditionBands((from.rec && from.rec.included) || [], settings, tokens, card.number, card.set);
+  const bands = ukOnly && picked?.by["near-mint"] ? picked : conditionBands((from.rec && from.rec.included) || [], settings, tokens, card.number, card.set);
   return {
     tiers: ukOnly ? uk : slabTiers(priced.withSlabs, settings, tokens, card.number),
     raw: { ...rawSide({ bands, pence: from.pence, used: from.used, viaName: priced.viaName }), uk: ukOnly }
@@ -76,7 +76,8 @@ export function gradingSides(priced, card, settings, tokens, picked = null) {
 /** The raw side: near mint where sellers said so often enough, since nobody grades a played copy. */
 export function rawSide({ bands, pence, used, viaName }) {
   if (viaName) return { pence: null, count: 0, nm: false, viaName: true };
-  return bands ? { pence: bands.nmPence, count: bands.nmCount, nm: true } : { pence: pence ?? null, count: used || 0, nm: false };
+  const nm = bands?.by["near-mint"];
+  return nm ? { pence: nm.pence, count: nm.used, nm: true } : { pence: pence ?? null, count: used || 0, nm: false };
 }
 
 /**

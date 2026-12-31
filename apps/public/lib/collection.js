@@ -9,6 +9,7 @@
  * Every read drops what it can't use. This is data from older builds, other
  * people's spreadsheets and hand-edited files as much as from this one.
  */
+import { CONDITION_CODES } from "./condition-ask.js";
 import { PRINTING_KEYS, labelOf, readPrinting } from "./printings.js";
 
 const WATCH = "lc-watch";
@@ -62,8 +63,9 @@ export const writeHoldings = (list) => write(HOLD, cleanHoldings(list));
  * holo or a ball pattern is never given the ordinary copy's: it has its own, or a
  * "range" (the middle of what lists charge for that kind of card), or nothing.
  *
- * A played copy takes the played price where enough sellers said (`band`). Everywhere
- * else a worn card is at the price for every condition together, and `unadjusted` says
+ * A copy takes the price for its own condition where enough of those sold (`band`), and
+ * never another's: "Played" doesn't say how played, and eBay has nothing for damaged.
+ * Everywhere else a worn card is at the price for every condition together, and `unadjusted` says
  * so: a percentage off would be made up, since the gap runs from nothing to nine times.
  * Near mint only takes the near mint price when the owner said it (`said`), because
  * every card added before 31 December 2026 was put down as NM without being asked.
@@ -72,8 +74,8 @@ export function unitValue(h, live) {
   const v = plainValue(h, live), worn = WORN.has(h.condition);
   if (v.pence == null || v.from === "own") return v;
   const ordinary = v.from === "sold" && (!h.printing || h.printing === "plain");
-  if (ordinary && worn && live.playedPence) return { pence: live.playedPence, from: "sold", band: "played", ...(h.condition === "DMG" ? { unadjusted: true } : {}) };
-  if (ordinary && h.condition === "NM" && h.said && live.nmPence) return { pence: live.nmPence, from: "sold", band: "nm" };
+  const band = CONDITION_CODES[h.condition], own = ordinary && (worn || h.said) ? live.byCondition?.[band] : null;
+  if (own) return { pence: own, from: "sold", band };
   return worn ? { ...v, unadjusted: true } : v;
 }
 function plainValue(h, live) {

@@ -1,6 +1,7 @@
 "use client";
 import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
+import { conditionName } from "@/lib/condition-ask";
 import { CONDITIONS, LIMIT, cleanHoldings, conditionLabel, readCollectionCsv, readHoldings, summarise, toCsv, today, unitValue, worthOverTime, writeHoldings } from "@/lib/collection";
 import { compareVisits, dayWords, forgetVisits, localDay, readVisits, rollVisits, snapshot, writeVisits } from "@/lib/since";
 import { queryForCard } from "@/lib/card-query";
@@ -108,7 +109,7 @@ export default function Collection() {
       <PageHead title="Collection" info={
         <>
           <span><b>UK sold</b> is real eBay UK sales, postage included. <b>Guide price</b> is Cardmarket&rsquo;s European average, all conditions together. <b>Rough guide</b> is what &ldquo;pick your card&rdquo; listings charge for that kind of card.</span>
-          <span>Set a card&rsquo;s condition and it takes the near mint or played price, where enough sellers said which theirs was. Most don&rsquo;t, so a worn card without one says <b>not adjusted for wear</b>: it&rsquo;s at the price for every condition together, and yours may be worth less. Type your own figure under Worth for those, and for graded cards.</span>
+          <span>Set a card&rsquo;s condition and it takes the price for that condition, where enough UK copies sold in it. For most cards they haven&rsquo;t, so a worn card without one says <b>not adjusted for wear</b>: it&rsquo;s at the price for every condition together, and yours may be worth less. Type your own figure under Worth for those, and for graded cards.</span>
           <span>Scarlet &amp; Violet cards have a Version, because a reverse holo or a Master Ball pattern sells for its own price.</span>
         </>}>Kept on this device only, so save a copy now and then.</PageHead>
       <div className="sheet"><div className="screen">
@@ -177,7 +178,7 @@ export default function Collection() {
           return (
             <div className="keeprow" key={h.key}>
               <Link href={cardPath(h.q)} className="keepcard"><CardArt src={h.image || c?.image} alt={h.name} className="xs" /><span className="who"><b>{h.name}{h.qty > 1 ? ` ×${h.qty}` : ""}</b><span>{[h.number, h.set, h.printing !== "plain" && labelOf(h.printing)].filter(Boolean).join(" · ")}</span></span></Link>
-              <span className="fig"><b className="big">{v.pence == null ? (state === "loading" && !c ? "…" : "—") : money(v.pence * h.qty)}</b><span>{FROM[v.from]}{v.band && (v.band === "nm" ? ", near mint" : ", played")}{gain != null && <> · <span className="pct" data-tone={tone(gain)}>{gain < 0 ? "−" : "+"}{money(Math.abs(gain))}</span></>}</span>{v.unadjusted && <span>not adjusted for wear</span>}</span>
+              <span className="fig"><b className="big">{v.pence == null ? (state === "loading" && !c ? "…" : "—") : money(v.pence * h.qty)}</b><span>{FROM[v.from]}{v.band && `, ${conditionName(v.band).toLowerCase()}`}{gain != null && <> · <span className="pct" data-tone={tone(gain)}>{gain < 0 ? "−" : "+"}{money(Math.abs(gain))}</span></>}</span>{v.unadjusted && <span>not adjusted for wear</span>}</span>
               <span className="keeptools">
                 {(c?.versions?.length > 1 || h.printing !== "plain") && <label><span>Version</span><select value={h.printing} aria-label={`Version of ${h.name}`} onChange={(e) => edit(h.key, { printing: e.target.value })}>
                   {PRINTINGS.filter(([k]) => k === h.printing || k === "plain" || c?.versions?.some((x) => x.printing === k)).map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select></label>}

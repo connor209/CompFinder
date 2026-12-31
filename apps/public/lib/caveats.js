@@ -1,4 +1,5 @@
 import { gbp } from "./money.js";
+import { pricedCount } from "./condition.js";
 
 
 /**
@@ -41,7 +42,7 @@ export function plainWarning(text, bands = null) {
   if (set) return `${set[2]} of the ${set[3]} sales name ${set[1]}. The rest may be another printing.`;
   if (/wide price range/i.test(text)) {
     const range = text.match(/\((£[\d,]+\.\d\d)\s*-\s*(£[\d,]+\.\d\d)\)/);
-    return `The sales counted run ${range ? `${range[1]} to ${range[2]}` : "a long way apart"}, ${bands?.nmPence && bands.playedPence ? "and condition is a big part of that. Near mint and played prices are below" : "so more than one version of the card may be in here"}.`;
+    return `The sales counted run ${range ? `${range[1]} to ${range[2]}` : "a long way apart"}, ${pricedCount(bands) > 1 ? "and condition is a big part of that. Prices by condition are below" : "so more than one version of the card may be in here"}.`;
   }
   return text.replace(/\s*—\s*/g, ", ");
 }

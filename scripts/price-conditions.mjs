@@ -1,18 +1,18 @@
 /**
- * Near mint and played prices for older, valuable cards, off the condition UK
- * sellers pick on eBay, and what the accepted Best Offers among them really went
- * for (migration 069).
+ * Near mint, lightly, moderately and heavily played prices for older, valuable
+ * cards, off the condition UK sellers pick on eBay, and what the accepted Best
+ * Offers among them really went for (migrations 069 and 070).
  *
  *   node scripts/price-conditions.mjs --dry-run     # who is due, nothing looked up
  *   node scripts/price-conditions.mjs               # today's few
  *   node scripts/price-conditions.mjs --limit 5     # fewer
  *
- * Two searches a card, four lookups at most: about 450 cards, each once in four
- * weeks. Runs in "Track eBay sold prices", out of the same 260 a day, before the
+ * Four searches a card, six lookups at most, or two searches where too few played
+ * ones sold: about 450 cards, each about once a month. Runs in "Track eBay sold prices", out of the same 260 a day, before the
  * tracker, which takes what is left (sweep_runs says how many this used).
  */
 import { applyOffers, offerRows } from "../apps/public/lib/offers.js";
-import { conditionLook, overlap } from "../apps/public/lib/card-condition.js";
+import { LEAST_SALES, conditionLook, overlap } from "../apps/public/lib/card-condition.js";
 import { cacheKeyFor } from "../apps/public/lib/cache-key.js";
 import { cardFromRow, queryForCard } from "../apps/public/lib/card-query.js";
 import { DEFAULT_SOLD_WINDOW } from "../apps/public/lib/windows.js";
@@ -34,9 +34,9 @@ const gbp = (p) => (p == null ? "–" : `£${(p / 100).toFixed(2)}`);
 
 // Asked before anything is spent: a price we can't keep is a lookup wasted.
 let kept = [];
-try { await call("offer_prices?select=item_id&limit=1"); kept = await keyset("condition_prices", "card_id,q,looked_at", "", "card_id"); } catch (err) {
+try { await call("offer_prices?select=item_id&limit=1"); kept = await keyset("condition_prices", "card_id,q,looked_at,hp_used", "", "card_id"); } catch (err) {
   if (!err.missing) throw err;
-  console.log("::warning::Condition prices need supabase/migrations/069_condition_prices.sql. Nothing was looked up.");
+  console.log("::warning::Condition prices need supabase/migrations/069_condition_prices.sql and 070_four_conditions.sql. Nothing was looked up.");
   if (!dry) process.exit(0);
 }
 const [looks, items] = await Promise.all([keyset("sold_cards", "id,q,uk_pence,uk_used,looked_at,tried_at", "", "id"), keyset("post_items", "id,released", "kind=eq.card&lang=eq.en&q=not.is.null", "id")]);
@@ -65,20 +65,28 @@ async function look(query, condition) {
   } catch (err) { inARow++; failed++; console.log(`  ✗ ${condition}: ${query}: ${err.message}`); return null; }
 }
 
-const found = [], shared = [];
+const found = [], shared = { "near mint and played": [], "near mint and lightly played": [], "near mint and moderately played": [], "lightly and moderately played": [] };
 await pool(today, 3, async (l) => {
   const card = cards.get(Number(l.id));
   if (!card) return;
   const nm = await look(card.q, "nm"), played = nm && await look(card.q, "played");
   if (!played) return;
-  shared.push(overlap(nm.comps, played.comps));
-  found.push({ card, offers: [...new Map([...offerRows(nm.comps), ...offerRows(played.comps)].map((r) => [`${r.item_id}|${r.sold_on}`, r])).values()], row: { card_id: card.id, q: card.q, ...conditionLook(card, { nm: nm.comps, played: played.comps, known: l.uk_pence }), looked_at: new Date().toISOString() } });
+  shared["near mint and played"].push(overlap(nm.comps, played.comps));
+  // Under three played ones and none of the three can have a price, so it isn't asked which they were.
+  const split = played.comps.length >= LEAST_SALES, lp = split && await look(card.q, "lp"), mp = lp && await look(card.q, "mp");
+  if (split && !mp) return;
+  if (split) {
+    shared["near mint and lightly played"].push(overlap(nm.comps, lp.comps));
+    shared["near mint and moderately played"].push(overlap(nm.comps, mp.comps));
+    shared["lightly and moderately played"].push(overlap(lp.comps, mp.comps));
+  }
+  found.push({ card, offers: [...new Map([...offerRows(nm.comps), ...offerRows(played.comps)].map((r) => [`${r.item_id}|${r.sold_on}`, r])).values()], row: { card_id: card.id, q: card.q, ...conditionLook(card, { nm: nm.comps, played: played.comps, ...(split ? { lp: lp.comps, mp: mp.comps } : {}), known: l.uk_pence }), looked_at: new Date().toISOString() } });
 });
 // Counted whatever happens next, or the tracker would think the day's were still there.
 if (spent) await call("sweep_runs", { method: "POST", headers: { Prefer: "return=minimal" }, body: JSON.stringify([{ set_name: SET, pass: PASS, lookups: spent, failed }]) });
-const works = filterWorks(shared);
-if (works === "no") stop("eBay gave the same sales for near mint and played, so its filter isn't being applied. Nothing was saved.");
-if (works === "unsure") { console.log(`${spent} lookups. Too few sales to be sure the condition filter was applied, so nothing was saved.`); process.exit(failed && !found.length ? 1 : 0); }
+const works = Object.entries(shared).map(([which, looks]) => [which, filterWorks(looks)]), same = works.find(([, w]) => w === "no");
+if (same) stop(`eBay gave the same sales for ${same[0]}, so its filter isn't being applied. Nothing was saved.`);
+if (works[0][1] === "unsure" || (shared["lightly and moderately played"].length && works.slice(1).every(([, w]) => w === "unsure"))) { console.log(`${spent} lookups. Too few sales to be sure the condition filter was applied, so nothing was saved.`); process.exit(failed && !found.length ? 1 : 0); }
 
 let moved = 0, offers = 0;
 await pool(found, 4, async ({ card, row, offers: rows }) => {
@@ -98,6 +106,7 @@ await pool(found, 4, async ({ card, row, offers: rows }) => {
   if (again.dropped.length) await remove("sold_sales", `card_id=eq.${card.id}&item_id=in.(${again.dropped.join(",")})`);
   moved++;
 });
-for (const { row } of found) console.log(`  near mint ${gbp(row.nm_pence).padStart(9)} (${row.nm_used}) · played ${gbp(row.played_pence).padStart(9)} (${row.played_used})  ${row.q}`);
-console.log(`${found.length} cards · ${found.filter((f) => f.row.nm_pence && f.row.played_pence).length} with both prices, ${found.filter((f) => !f.row.nm_pence !== !f.row.played_pence).length} with one · ${offers} accepted offers found, ${moved} cards' own prices worked out again with them · ${spent} lookups, ${failed} failed`);
+const FOUR = ["nm", "lp", "mp", "hp"], priced = (row) => FOUR.filter((k) => row[`${k}_pence`]).length;
+for (const { row } of found) console.log(`  ${FOUR.map((k) => `${k.toUpperCase()} ${gbp(row[`${k}_pence`]).padStart(9)} (${row[`${k}_used`]})`).join(" · ")}  ${row.q}`);
+console.log(`${found.length} cards · ${[4, 3, 2, 1, 0].map((n) => `${found.filter((f) => priced(f.row) === n).length} with ${n || "no"}`).join(", ")} of the four prices · ${offers} accepted offers found, ${moved} cards' own prices worked out again with them · ${spent} lookups, ${failed} failed`);
 if (inARow >= 5) stop("Stopped after 5 failures in a row.");

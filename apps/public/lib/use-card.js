@@ -405,15 +405,14 @@ export function derive(card, searchText, soldRes, liveRes, windowDays = DEFAULT_
   const picked = settings.subjectGrade ? null : keptBands(soldRes.kept, priced.pence);
   const sides = gradingSides(priced, card, settings, tokens, picked);
 
-  // Two condition figures, but only where the comps can support them. On a
-  // vintage card the gap is the whole story — Meganium ex EX Unseen Forces is
-  // £167 Near Mint against £54 played — and on a modern card there is no gap
+  // A figure for each condition, but only where the comps can support one. On a
+  // vintage card the gap is the whole story, and on a modern card there is none
   // at all, so nothing is shown. See lib/condition.js.
-  // Better evidence than titles, so it wins, also when it says there is no gap.
-  const bands = picked ? (picked.close ? null : picked) : conditionBands(used, settings, tokens, card.number, card.set);
-  const everyone = priced.ukLeads && !picked?.close ? conditionBands(priced.wide.rec?.included, settings, tokens, card.number, card.set) : null;
+  // What sellers picked is better evidence than titles, so it wins.
+  const bands = picked || conditionBands(used, settings, tokens, card.number, card.set);
+  const everyone = priced.ukLeads ? conditionBands(priced.wide.rec?.included, settings, tokens, card.number, card.set) : null;
   // What the line about condition is written from, whichever one is picked (condition.js).
-  const conditions = settings.subjectGrade || priced.pence == null ? null : { bands, abroad: everyone, close: !bands && (!!picked?.close || bothSaid(used)) };
+  const conditions = settings.subjectGrade || priced.pence == null ? null : { bands, abroad: everyone, close: !bands && bothSaid(used) };
 
   const sales = used
     .map((c) => ({

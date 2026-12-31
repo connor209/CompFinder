@@ -1,6 +1,6 @@
-/** Reads behind card-condition.js and offers.js (migration 069). Server only, and nothing here spends a lookup. */
+/** Reads behind card-condition.js and offers.js (migrations 069 and 070). Server only, and nothing here spends a lookup. */
 
-const COLUMNS = "card_id,q,nm_pence,nm_used,played_pence,played_used,looked_at";
+const COLUMNS = ["card_id,q,looked_at", ...["nm", "lp", "mp", "hp"].map((k) => `${k}_pence,${k}_used,${k}_last`)].join();
 
 /** Kept rows by the search their page is priced from: the same words as queryForCard(). Empty when it can't be read. */
 export async function keptConditions(db, queries) {

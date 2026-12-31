@@ -1,9 +1,9 @@
 /**
- * Promos printed twice under one number, the ordinary one and the stamped one.
+ * Cards sold twice under one number, the ordinary one and the stamped one.
  *
- *   node scripts/check-promos.mjs      (or: npm run check)
+ *   node scripts/check-stamped.mjs      (or: npm run check)
  */
-import { APART, EACH, saysStamped, twoVersions } from "../apps/public/lib/promo-versions.js";
+import { APART, EACH, saysStamped, twoVersions } from "../apps/public/lib/stamped.js";
 import { priceCard } from "../apps/public/lib/price.js";
 import { labelFor, shortLabel } from "../apps/public/lib/exclusions.js";
 import { caveatsFor } from "../apps/public/lib/caveats.js";
@@ -35,15 +35,15 @@ const p = priceCard(card, comps);
 eq("the ordinary one is priced alone", [p.pence >= 280 && p.pence <= 330, p.used, p.stamped], [true, 6, { pence: 970, used: 5 }]);
 eq("the stamped ones are left out and named", p.excludedComps.map((c) => c.exclusionReason), STAMPED.map(() => "stampedCopy"));
 eq("every sale once", p.used + p.excluded, comps.length);
-eq("and it has words", [labelFor("stampedCopy"), shortLabel("stampedCopy")], ["The other version of this promo", "Other version"]);
+eq("and it has words", [labelFor("stampedCopy"), shortLabel("stampedCopy")], ["Stamped copies, which are priced apart", "Stamped"]);
 const asked = priceCard({ ...card, asked: "Zarude 088 Pokemon Center" }, comps);
 eq("asked for the stamped one, it's the other way round", [asked.pence >= 950, asked.used, asked.stamped, asked.excluded], [true, 5, null, 6]);
 const only = priceCard(card, [...ST.map((t, i) => sale(t, 950 + i * 10)), ...OR.map((t, i) => sale(t, 900 + i * 10))]);
 eq("a promo with one version keeps every sale", [only.used, only.stamped], [11, null]);
-const main = { ...card, set: "Pitch Black", rarity: "Common", number: "012", q: "Zarude 012 Pitch Black" }, swap = (t) => t.replace(/(?:MEP)?088\/?/, "012");
-eq("cards from ordinary sets are left alone", priceCard(main, comps.map((c) => ({ ...c, title: swap(c.title) }))).stamped, null);
+const main = { ...card, set: "Pitch Black", rarity: "Common", number: "012", q: "Zarude 012 Pitch Black" }, swap = (t) => `${t.replace(/088/, "012").replace(/Promos?/gi, "")} Pitch Black`;
+eq("a set card with a stamped twin is the same", priceCard(main, comps.map((c) => ({ ...c, title: swap(c.title) }))).stamped, { pence: 970, used: 5 });
 const said = caveatsFor({ rec: p.rec, derived: { stamped: p.stamped }, card });
-eq("the page says what a stamped one goes for", said.some((c) => c.text === "If yours has a Pokémon Center stamp, it's worth more than this: about £9.70."), true);
+eq("the page says what a stamped one goes for", said.some((c) => c.text === "If yours has a stamp on it, like Pokémon Center's, it's worth more than this: about £9.70."), true);
 
-console.log(failures ? `check-promos: ${failures} of ${ran} FAILED` : `check-promos: ${ran} cases pass`);
+console.log(failures ? `check-stamped: ${failures} of ${ran} FAILED` : `check-stamped: ${ran} cases pass`);
 process.exit(failures ? 1 : 0);

@@ -96,7 +96,8 @@ const MIGRATIONS = [
   ["065", "how many Last Comp pages were opened", [["table", "page_counts"]]],
   ["066", "auto mode for the daily posts", [["table", "social_auto"], ["column", "social_posts", "shown_rev"], ["column", "social_posts", "shown_at"], ["column", "social_posts", "trouble"]]],
   ["067", "eBay UK prices for every printing of a card", [["table", "swept_prices"], ["table", "swept_sales"], ["table", "swept_gauges"], ["table", "sweep_runs"]]],
-  ["069", "near mint and played prices, and accepted Best Offers", [["table", "condition_prices"], ["table", "offer_prices"]]]
+  ["069", "near mint and played prices, and accepted Best Offers", [["table", "condition_prices"], ["table", "offer_prices"]]],
+  ["070", "a price for each of eBay's four conditions", [["column", "condition_prices", "lp_pence"], ["column", "condition_prices", "hp_used"], ["column", "condition_prices", "nm_last"]]]
 ];
 
 /**

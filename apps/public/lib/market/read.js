@@ -130,7 +130,7 @@ export async function loadHoldingsData(ids) {
         const c = keys.get(row.cache_key);
         const p = c && priceCard(c, row.payload?.comps || []);
         const picked = p && keptBands(kept.get(c.q), p.pence), by = picked || (p?.rec && conditionBands(p.rec.included, settingsForCard(c), buildCompTokens({ name: c.name, number: c.number }, c.q), c.number, c.set));
-        if (p && p.pence != null && p.used >= 3) sold.set(c.id, { pence: p.pence, used: p.used, uk: p.ukLeads, at: row.fetched_at, nmPence: by?.nmPence ?? null, playedPence: by?.playedPence ?? null });
+        if (p && p.pence != null && p.used >= 3) sold.set(c.id, { pence: p.pence, used: p.used, uk: p.ukLeads, at: row.fetched_at, byCondition: by ? Object.fromEntries(Object.entries(by.by).map(([k, b]) => [k, b.pence])) : null });
       }
     }
   } catch { /* no service key: guide figures only */ }
@@ -140,7 +140,7 @@ export async function loadHoldingsData(ids) {
     id: c.id, q: c.q, name: c.name, number: c.number, set: c.set, image: c.image,
     guidePence: toPence(guideEur(g.get(c.id)), rate), guideAt: g.get(c.id)?.as_of || null,
     soldPence: sold.get(c.id)?.pence ?? null, soldUsed: sold.get(c.id)?.used ?? 0, soldUk: !!sold.get(c.id)?.uk,
-    nmPence: sold.get(c.id)?.nmPence ?? null, playedPence: sold.get(c.id)?.playedPence ?? null,
+    byCondition: sold.get(c.id)?.byCondition ?? null,
     week: pct(m.get(c.id)?.week_pct), month: pct(m.get(c.id)?.month_pct)
   }));
   // Adds to the list, so failing to read it leaves the prices above as they were.

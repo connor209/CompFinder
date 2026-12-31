@@ -2,9 +2,11 @@
  * The condition of the visitor's copy: picked from a list, never typed, and kept in
  * the address beside the sold window (windows.js).
  *
- * Two and no more, because that is what we price (card-condition.js, condition.js).
+ * The four eBay has, each on its own and never two as one. It has nothing for damaged.
  */
-export const CONDITION_CHOICES = [["near-mint", "Near mint"], ["played", "Played"]];
+export const CONDITION_CHOICES = [["near-mint", "Near mint"], ["lightly-played", "Lightly played"], ["moderately-played", "Moderately played"], ["heavily-played", "Heavily played"]];
+/** The same four as the trade writes them. */
+export const CONDITION_CODES = { NM: "near-mint", LP: "lightly-played", MP: "moderately-played", HP: "heavily-played" };
 export const conditionFromParam = (value) => CONDITION_CHOICES.find(([key]) => key === value)?.[0] || null;
 export const conditionName = (key) => CONDITION_CHOICES.find(([k]) => k === key)?.[1] || null;
 
@@ -26,4 +28,4 @@ export function stripCondition(text) {
   return /[a-z0-9]/i.test(left) ? left : s;
 }
 
-export default { CONDITION_CHOICES, conditionFromParam, conditionName, stripCondition };
+export default { CONDITION_CHOICES, CONDITION_CODES, conditionFromParam, conditionName, stripCondition };

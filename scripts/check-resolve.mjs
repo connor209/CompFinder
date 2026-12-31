@@ -31,7 +31,7 @@ for (const [q, card] of [
 ]) same(`condition in "${q}"`, stripCondition(q), card);
 same("a condition isn't part of the card", parseQuery("Gyarados LP 123"), parseQuery("Gyarados 123"));
 same("it comes off a graded search too", stripAsk("PSA 9 played Gyarados 123 HGSS"), "Gyarados 123 HGSS");
-same("a condition is picked from the list or it is nothing", [conditionFromParam("played"), conditionFromParam("near-mint"), conditionFromParam("LP"), conditionFromParam(["played"]), conditionFromParam(undefined)], ["played", "near-mint", null, null, null]);
+same("a condition is picked from the list or it is nothing", [conditionFromParam("lightly-played"), conditionFromParam("near-mint"), conditionFromParam("played"), conditionFromParam("LP"), conditionFromParam(["played"]), conditionFromParam(undefined)], ["lightly-played", "near-mint", null, null, null, null]);
 same("typing one never sets it", carryGrade("gyarados lp", "Gyarados 123"), "Gyarados 123");
 
 // --- parseQuery --------------------------------------------------------------
