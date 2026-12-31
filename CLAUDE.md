@@ -1786,7 +1786,8 @@ losing a price. Core has the same two gaps. The app has its own copy: next secti
   reverse holo showed the ordinary card's price. Under three of them, one more search asks by name.
 - **Versions are picked at the top of the card page and under each card on a set page.** A set never
   swept still offers the reverse, by `NO_REVERSE` in `lib/printings.js`. Those links are `nofollow`.
-- **Each version has an icon** (`app/VersionIcon.js`), always with its name beside it. The plain copy is
+- **Each version has an icon** (`app/VersionIcon.js`), round and coloured. Set pages show icons alone with a legend at
+  the top; the card page has the names beside them (tiny outlined cards were turned down, 31 December). The plain copy is
   called **Standard** on screen, "plain" or "ordinary" in the code. A new version needs a drawing.
 - **`lib/eras.js` is the one list of eras**: dates, English and Japanese, plus names for promos and
   kits. No date and no name means no era. The Sets menu, `/sets?era=` and `/sealed?era=` read it.

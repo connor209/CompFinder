@@ -1,30 +1,27 @@
 /**
- * A tiny card for each version, so you can tell them apart without reading.
+ * A round symbol for each version of a card. On a set page they stand alone under
+ * each card, with a legend at the top saying which is which, so each has to be
+ * known at a glance: the balls are in their own colours, and a reverse holo has
+ * bands of foil. The one place the site uses colour that isn't a card or a move.
  *
- * Each draws what's different about the real thing: a standard copy has its
- * picture filled in, a reverse holo has the shine on everything but the picture,
- * a Poke Ball one has the ball, and a Master Ball one an M over it. Black only, like the rest of the site. Always
- * beside its name, so it is hidden from a screen reader. Keys are the ones in
- * lib/variants.js, and "plain" is the same as "any".
+ * Flat, and no ids, because hundreds are on one page. Hidden from a screen reader:
+ * the link or the legend says the name. Keys are the ones in lib/variants.js, and
+ * "plain" is the same as "any".
  */
-const WINDOW = <rect x="4" y="4" width="12" height="9" rx="1" />;
+const INK = "#14161A";
+const ring = (fill = "none") => <circle cx="12" cy="12" r="10.6" fill={fill} stroke={INK} strokeWidth="1.8" />;
+const TOP = "M1.4 12a10.6 10.6 0 0 1 21.2 0z", BAND = <><path d="M1.4 12h21.2" stroke={INK} strokeWidth="2" /><circle cx="12" cy="12" r="3.4" fill="#fff" stroke={INK} strokeWidth="1.9" /></>;
 const DRAWN = {
-  any: <><rect x="4" y="4" width="12" height="9" rx="1" fill="currentColor" /><path d="M4.5 17.5h11M4.5 21.5h7" /></>,
-  reverse: <>{WINDOW}<path d="M4 20.5 8 16M4.6 25 12.6 16M9.6 25 16 17.8M14.4 25 16 23.2" /></>,
-  pokeball: <><path d="M4.4 14a5.6 5.6 0 0 1 11.2 0h-3.4a2.2 2.2 0 0 0-4.4 0z" fill="currentColor" /><circle cx="10" cy="14" r="5.6" /><circle cx="10" cy="14" r="2.1" /></>,
-  masterball: <><path d="M6 10.5V5l4 4 4-4v5.5" strokeWidth="1.9" /><path d="M5.2 18.8a4.8 4.8 0 0 1 9.6 0z" fill="currentColor" /><circle cx="10" cy="18.8" r="4.8" /><circle cx="10" cy="18.8" r="1.5" fill="var(--bg)" /></>,
-  cosmos: <path d="M7 4.5 8.1 8 11.5 9 8.1 10 7 13.5 5.9 10 2.8 9 5.9 8zM13 14l1.1 3.4 3 1.1-3 1.1L13 23l-1.1-3.4-3-1.1 3-1.1z" fill="currentColor" strokeWidth=".6" />,
-  cracked: <path d="M11 1 8 9l7 4-6 5 3 9M8 9 1 12M15 13l4-3M9 18l-8 3" />,
-  firsted: <><circle cx="10" cy="14" r="6.4" fill="currentColor" /><path d="m8.2 12 2.2-1.7v7.6" stroke="var(--bg)" strokeWidth="1.8" /></>,
-  shadowless: <>{WINDOW}<path d="M4.5 17.5h11M4.5 21.5h7" /></>
+  any: <circle cx="12" cy="12" r="11.5" fill={INK} />,
+  reverse: <>{ring("#BFE6F7")}<path d="M12 1.4A10.6 10.6 0 0 0 1.4 12L12 1.4z" fill="#F9C9DE" /><path d="M1.4 12 12 1.4A10.6 10.6 0 0 1 17.6 3L3 17.6A10.6 10.6 0 0 1 1.4 12z" fill="#FBE49A" /><path d="M21 6.4 6.4 21A10.6 10.6 0 0 0 12 22.6L22.6 12A10.6 10.6 0 0 0 21 6.4z" fill="#CDBDF2" />{ring()}</>,
+  pokeball: <>{ring("#fff")}<path d={TOP} fill="#E3352F" />{BAND}{ring()}</>,
+  masterball: <>{ring("#fff")}<path d={TOP} fill="#6B3FA0" /><path d="M2.6 7.6a4 4 0 0 1 4.3 3.9H1.4c.1-1.4.5-2.7 1.2-3.9zM21.4 7.6a4 4 0 0 0-4.3 3.9h5.5a10.6 10.6 0 0 0-1.2-3.9z" fill="#EE6FA8" /><path d="M9.2 7.6V3.9l2.8 2.6 2.8-2.6v3.7" fill="none" stroke="#fff" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" />{BAND}{ring()}</>,
+  cosmos: <>{ring("#27336B")}<path d="M9 4.5l1.5 4L14.5 10l-4 1.5L9 15.5 7.5 11.5 3.5 10l4-1.5zM16.5 13l.9 2.3 2.3.9-2.3.9-.9 2.3-.9-2.3-2.3-.9 2.3-.9z" fill="#fff" /></>,
+  cracked: <>{ring("#D3EEFA")}<path d="M13 1.5 10 9l7 3.5-5 3.5 1.5 6.5M10 9 1.8 11M17 12.5l5.3-2.5M12 16l-7 4" fill="none" stroke={INK} strokeWidth="1.3" strokeLinejoin="round" /></>,
+  firsted: <>{ring("#fff")}<path d="M9 8.6 12.8 6v12" fill="none" stroke={INK} strokeWidth="2.8" strokeLinecap="round" strokeLinejoin="round" /></>,
+  shadowless: ring("#fff")
 };
-export const DRAWN_KEYS = Object.keys(DRAWN);
 
 export default function VersionIcon({ kind }) {
-  return (
-    <svg className="vicon" viewBox="0 0 20 28" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-      <rect x="1" y="1" width="18" height="26" rx="2.6" />
-      {DRAWN[kind === "plain" ? "any" : kind] || DRAWN.any}
-    </svg>
-  );
+  return <svg className="vicon" viewBox="0 0 24 24" aria-hidden="true">{DRAWN[kind === "plain" ? "any" : kind] || DRAWN.any}</svg>;
 }

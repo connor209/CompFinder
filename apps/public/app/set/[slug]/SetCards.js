@@ -24,6 +24,8 @@ export default function SetCards({ cards, sealed = 0, children }) {
     return () => window.removeEventListener(CHANGED, sync);
   }, []);
   const rarities = useMemo(() => raritiesOf(cards), [cards]), some = held && cards.some((c) => held.has(c.id));
+  // What each icon under a card means: only the versions this set has.
+  const legend = useMemo(() => [...new Map([["any", { key: "any", label: "Standard" }], ...cards.flatMap((c) => c.others.map((v) => [v.key, v]))]).values()], [cards]);
   const [order, setOrder] = useState("value"), [text, setText] = useState("");
   const shown = useMemo(() => {
     const words = plain(text).split(/\s+/).filter(Boolean);
@@ -47,6 +49,7 @@ export default function SetCards({ cards, sealed = 0, children }) {
         </div>
       )}
       {!shown.length && <p className="says">No card here matches that.</p>}
+      {legend.length > 1 && <p className="verkey">{legend.map((v) => <span key={v.key}><VersionIcon kind={v.key} />{v.label}</span>)}</p>}
       <div className="gallery every">
         {shown.map((c) => (
           <div className="shelf-v" key={c.id || c.q}>
@@ -58,9 +61,10 @@ export default function SetCards({ cards, sealed = 0, children }) {
             <span>{[c.number, c.rarity].filter(Boolean).join(", ")}</span>
             {KIND[c.fig.kind] && <span>{KIND[c.fig.kind](c.fig)}</span>}
           </a>
-          {c.others.length > 0 && <span className="vers">{[{ key: "any", label: "Standard", pence: c.fig.kind === "sold" && c.others.some((v) => v.pence) ? c.fig.pence : null }, ...c.others].map((v) => (
-            <a key={v.key} href={cardPath(withVariant(c.q, v.key))} rel={v.key === "any" && c.page ? undefined : "nofollow"} aria-label={`${c.name} ${c.number || ""}, ${v.label}${v.pence ? `, ${gbp(v.pence)}` : ""}`}><VersionIcon kind={v.key} /><span>{v.label}{v.pence ? <b>{gbp(v.pence)}</b> : null}</span></a>
-          ))}</span>}
+          {c.others.length > 0 && <span className="vers">{[{ key: "any", label: "Standard", pence: c.fig.kind === "sold" ? c.fig.pence : null }, ...c.others].map((v) => {
+            const says = `${v.label}${v.pence ? `, ${gbp(v.pence)}` : ""}`;
+            return <a key={v.key} href={cardPath(withVariant(c.q, v.key))} rel={v.key === "any" && c.page ? undefined : "nofollow"} title={says} aria-label={`${c.name} ${c.number || ""}, ${says}`}><VersionIcon kind={v.key} /></a>;
+          })}</span>}
           </div>
         ))}
       </div>
