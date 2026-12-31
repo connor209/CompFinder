@@ -59,7 +59,7 @@ eq("five UK sales is the bar", MIN_UK_SALES, 5);
   eq("pricing a slab, a graded sale is kept", priceCard({ ...u, asked: "PSA 10 Umbreon ex 161" }, as("New (other)", ...many(5, "Umbreon ex 161/131 Prismatic Evolutions PSA 10", 2000))).used, 5);
   const o = priceCard(u, [...many(8, T, 100), comp(T, 260), comp(T, 39)]);
   eq("a price far off the rest is left out, with the reason", [o.pence, o.used, why(o).sort()], [10000, 8, ["priceOutlier", "priceOutlierLow"]]);
-  eq("just inside is kept", priceCard(u, [...many(8, T, 100), comp(T, 245), comp(T, 41)]).used, 10);
+  eq("just inside is kept", priceCard(u, [...many(8, T, 100), comp(T, 195), comp(T, 41)]).used, 10);
   eq("on an old card a cheap copy is a worn one, and stays", [strays([100, 100, 100, 100, 100, 30], "Fossil").low.size, strays([100, 100, 100, 100, 100, 30], "151").low.size], [0, 1]);
   eq("nor is a dear one a stray until it is four times the rest", [strays([100, 100, 100, 100, 100, 350], "Skyridge").high.size, strays([100, 100, 100, 100, 100, 450], "Skyridge").high.size, strays([100, 100, 100, 100, 100, 350], "151").high.size], [0, 1, 1]);
   const five = priceCard(u, [...many(4, T, 100), comp(T, 400), ...many(9, T, 200, "from United States")]);
@@ -69,6 +69,7 @@ eq("five UK sales is the bar", MIN_UK_SALES, 5);
   eq("leaving one stray out never lets back a sale already refused", [again.used, again.hi, why(again).sort()], [6, 6900, ["priceOutlier", "priceOutlier"]]);
   const pz = { name: "Pikachu & Zekrom GX", number: "184", set: "Team Up", language: "English", q: "Pikachu & Zekrom GX 184 Team Up" };
   eq("what core already left out counts towards the quarter", priceCard(pz, [13.5, 24, 32, 35, 129, 350].map((p) => comp("Pikachu & Zekrom GX 184/181 Team Up", p))).hi, 12900);
+  eq("on a recent set over twice the middle is a stray, and under it isn't", [450, 450, 399, 419, 419, 433, 390, 391, 461].map((x, i, a) => i ? null : [strays([...a, 995], "Prismatic Evolutions").high.size, strays([...a, 830], "Prismatic Evolutions").high.size, strays([...a, 995], "Skyridge").high.size])[0], [1, 0, 0]);
   eq("a quarter of the sales or more is two cards, not strays", [strays([100, 100, 100, 100, 100, 300, 300], "151").high.size, strays([100, 100, 100, 300], "151").high.size], [0, 0]);
 }
 

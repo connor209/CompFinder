@@ -30,6 +30,7 @@ export const CHANGELOG = [
       "Tap a card and its picture and name are there straight away, while we're still finding the price. Some cards we have a picture for were coming up without one, like Oddish 001 from Lost Origin. When one request failed, the page carried on without knowing which card it was.",
       "Which version is yours? That's now at the top of a card's page, and under each card on its set page, so you can go straight to the reverse holo or the Master Ball one.",
       "Picking a Poke Ball, Master Ball, cosmos holo or 1st Edition copy used to show the ordinary card's price. Each is now priced on its own sales, and if there aren't enough we say so.",
+      "On recent sets, a sale at more than twice what a card normally goes for no longer counts. One £9.95 sale was pulling a £4 Exeggcute up to £4.63. Most prices this changes come down by pennies.",
       "The search box shows a picture of each card it suggests.",
       "Our charts are smoother and easier to read. On a card's page the line is what it's been selling for, the small dots are the sales, and most people paid between the two dashed lines.",
       "Set pages have bigger pictures, rarities to filter by, how much of the set you own, and a tab for its boxes and packs.",

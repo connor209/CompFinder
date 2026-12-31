@@ -7,9 +7,8 @@
  * thousand of the second did. The other 15% are slabs nobody wrote down: a
  * £3,078 "Umbreon ex ... Holo 161/131" beside £720 raw ones.
  *
- * PRICES. With those gone, only one counted sale in 170 is still over two and a half
- * times the middle: swirls, "+ others", somebody's mistake. The price is an average, so
- * one is enough to move it. A few going for far LESS are damaged, a print, or another
+ * PRICES. With those gone, a counted sale over twice the middle is rare:
+ * swirls, "+ others", a stamped copy, somebody overpaying. The price is an average, so one is enough to move it. A few going for far LESS are damaged, a print, or another
  * card under this one's number, but on an old card that is just a worn copy, so the low
  * side is only judged on recent sets.
  *
@@ -22,8 +21,14 @@ export const declaredSlab = (comp) => /^new \(other\)$/i.test(String(comp?.condi
 export const SV_ERA = ["Scarlet & Violet", "Paldea Evolved", "Obsidian Flames", "151", "Paradox Rift", "Paldean Fates", "Temporal Forces", "Twilight Masquerade", "Shrouded Fable", "Stellar Crown", "Surging Sparks", "Prismatic Evolutions", "Journey Together", "Destined Rivals", "Black Bolt", "White Flare"];
 const RECENT = new Set([...SV_ERA, "Mega Evolution", "Phantasmal Flames", "Ascended Heroes", "Perfect Order", "Chaos Rising", "Pitch Black", "Delta Reign", "30th Celebration"].map((s) => s.toLowerCase()));
 
+/**
+ * Twice, on a recent set, was 2.5 until 31 December 2026: a £9.95 Exeggcute sat among nine
+ * at about £4.14. Judged on what sold in the 30 days after, twice was closer on 31 of the 32
+ * prices it moved; 1.75 only on 44 of 54. Three times on OLD sets was closer on 87 of 101,
+ * and took Loudred 35 from £24.38 to £2.92, so old sets stay where they were.
+ */
 /** An old card in much better shape can fetch three times a worn one: a Skyridge Raikou at £364 beside £105. */
-export const FAR_ABOVE = 2.5, FAR_ABOVE_OLD = 4, FAR_BELOW = 0.4;
+export const FAR_ABOVE = 2, FAR_ABOVE_OLD = 4, FAR_BELOW = 0.4;
 /** Sales needed before any can be called a stray, and the most of them that can be. Past that it is two kinds of card, not strays. */
 export const ENOUGH = 5, MOST = 0.25;
 
