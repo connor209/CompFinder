@@ -2065,10 +2065,12 @@ history yet.
 
 - **Few sellers say.** Of 439 published cards, 7 had three sales each saying near mint and played,
   with a real gap, among those the price is made of; 37 with every seller counted. So the headline stays every condition together.
-- **Typed with a card** ("Gyarados 123 LP"), it comes off before the search and rides in our address
-  like a grade: `lib/condition-ask.js`, `carryAsk()`. eBay links use `carryGrade()`, without it.
-  "120 HP" is the Pokémon's; "4/102 HP" is a condition.
-- **`conditionLine()` answers under the price.** Where UK sellers lead, overseas sales only give a percentage gap, never pounds.
+- **It is picked from a list, never typed** (31 December): Any, Near mint or Played, on the big search
+  box and on a card's page, kept in the address as `?condition=`. `lib/condition-ask.js`. A typed "LP"
+  only comes off so the card is found. "120 HP" is the Pokémon's; "4/102 HP" is a condition.
+- **Picking one changes the price itself** (`pickedPrice()`): the big number, the offer verdict and the
+  shared picture and link. The chart and the workings stay every condition, and say so.
+- **`conditionLine()` answers where we have no price for it.** Where UK sellers lead, overseas sales only give a percentage gap, never pounds.
 - **The collection takes the played price, or says "not adjusted for wear".** Never a made-up
   percentage off. Near mint prices only where the owner picked it (`said`): before this every card
   was put down as NM without being asked. New ones start as Not set.

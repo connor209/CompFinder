@@ -30,10 +30,10 @@ function when(iso) {
  * how many sales there were — a workings screen that doesn't reconcile with
  * the number it explains is worse than no workings screen.
  */
-export default function Workings({ query, days }) {
+export default function Workings({ query, days, condition = null }) {
   // Same hook, same window as the answer screen — see lib/windows.js.
   const state = useCard(query, days);
-  const backToCard = cardHref(query, days);
+  const backToCard = cardHref(query, days, "", condition);
 
   if (state.status !== "ready") {
     return (

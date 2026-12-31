@@ -1,6 +1,6 @@
 import CompFinderPricing from "@compfinder/core/pricing.js";
 import SoldCompsApi from "@compfinder/core/soldcomps.js";
-import { gbp } from "./money.js";
+import { conditionName } from "./condition-ask.js";
 
 /**
  * A separate price for Near Mint and for played copies — offered only where
@@ -87,6 +87,12 @@ export function bothSaid(comps) {
   return said.filter((k) => k === "NM").length >= MIN_PER_BAND && said.filter((k) => PLAYED.has(k)).length >= MIN_PER_BAND;
 }
 
+/** The price for the condition somebody picked, or null where we haven't one. */
+export function pickedPrice(ask, bands) {
+  const [pence, used] = ask === "played" ? [bands?.playedPence, bands?.playedCount] : ask ? [bands?.nmPence, bands?.nmCount] : [];
+  return pence ? { pence, used } : null;
+}
+
 /**
  * The line under the price about condition, or null.
  *
@@ -99,15 +105,11 @@ export function conditionLine(ask, bands, abroad, close = false) {
   const gap = abroad ? Math.round((1 - abroad.playedPence / abroad.nmPence) * 100) : null;
   const apart = gap && `With overseas sellers counted, played copies went for about ${gap}% less than near mint ones.`;
   if (!ask) return bands || !gap ? null : `Condition matters on this one. ${apart}`;
-  if (ask === "damaged") return "We leave damaged copies out of this price, so expect less for one.";
-  const pence = bands && (ask === "played" ? bands.playedPence : bands.nmPence);
-  if (pence) {
-    const n = ask === "played" ? bands.playedCount : bands.nmCount;
-    return `${ask === "played" ? "Played" : "Near mint"} copies usually sell for ${gbp(pence)}, from ${n} sales. The price above is every condition together.`;
-  }
+  // Priced: the big number is theirs (pickedPrice), so there is nothing to explain.
+  if (pickedPrice(ask, bands)) return null;
   if (close) return "Enough sellers gave a condition here, and near mint and played copies sold too close together to price apart. The price above is every condition together.";
-  const few = `Too few ${abroad ? "UK " : ""}sellers said theirs was ${ask} to price one. The price above is every condition together`;
+  const few = `Too few ${abroad ? "UK " : ""}sellers said theirs was ${conditionName(ask).toLowerCase()} to price one. The price above is every condition together`;
   return `${few}${ask === "played" && !gap ? ", so a worn one may go for less" : ""}.${gap ? ` ${apart}` : ""}`;
 }
 
-export default { conditionLine, conditionBands, conditionOf, MIN_RATIO, MIN_PER_BAND };
+export default { conditionLine, pickedPrice, conditionBands, conditionOf, MIN_RATIO, MIN_PER_BAND };

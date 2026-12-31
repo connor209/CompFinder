@@ -83,6 +83,8 @@ eq("…and the basis counts slabs",
    shareFields({ ...UMBREON, grade: "PSA 10" }).basis, "8 sold slabs · last 90 days");
 eq("a slab with no readable tier still says slab",
    shareFields({ ...UMBREON, grade: "graded" }).figureLabel, "Graded slab sells for");
+eq("a condition somebody picked labels the figure, and only one from the list",
+   ["played", "near-mint", "worth loads"].map((condition) => shareFields({ ...UMBREON, condition }).figureLabel).join(", "), "Played copies sell for, Near mint copies sell for, Sells for");
 eq("a raw card's label is exactly what it always was",
    shareFields(UMBREON).figureLabel, "Sells for");
 eq("…and its basis still counts listings",

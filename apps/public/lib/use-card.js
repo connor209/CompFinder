@@ -9,9 +9,9 @@ import { priceCard } from "./price.js";
 import { assessLiquidity, salesSince } from "./liquidity.js";
 import { assessConfidence } from "./confidence.js";
 import { groupExclusions, shortLabel } from "./exclusions.js";
-import { bothSaid, conditionBands, conditionLine } from "./condition.js";
+import { bothSaid, conditionBands } from "./condition.js";
 import { keptBands } from "./card-condition.js";
-import { conditionAskFrom, stripCondition } from "./condition-ask.js";
+import { stripCondition } from "./condition-ask.js";
 import { variantsPresent } from "./variants.js";
 import { caveatsFor } from "./caveats.js";
 import { isAuction, safeListings, saysRead } from "./listings.js";
@@ -412,7 +412,8 @@ export function derive(card, searchText, soldRes, liveRes, windowDays = DEFAULT_
   // Better evidence than titles, so it wins, also when it says there is no gap.
   const bands = picked ? (picked.close ? null : picked) : conditionBands(used, settings, tokens, card.number, card.set);
   const everyone = priced.ukLeads && !picked?.close ? conditionBands(priced.wide.rec?.included, settings, tokens, card.number, card.set) : null;
-  const aboutCondition = settings.subjectGrade || priced.pence == null ? null : conditionLine(conditionAskFrom(withQ.asked), bands, everyone, !bands && (!!picked?.close || bothSaid(used)));
+  // What the line about condition is written from, whichever one is picked (condition.js).
+  const conditions = settings.subjectGrade || priced.pence == null ? null : { bands, abroad: everyone, close: !bands && (!!picked?.close || bothSaid(used)) };
 
   const sales = used
     .map((c) => ({
@@ -437,7 +438,7 @@ export function derive(card, searchText, soldRes, liveRes, windowDays = DEFAULT_
     widePence: priced.wide.pence,
     wideUsed: priced.wide.used,
     bands,
-    aboutCondition,
+    conditions,
     gradedTiers: rec ? (rec.graded || []).length : 0,
     // The search asked about a SLAB, so the answer is about a slab: raw copies
     // were excluded rather than the other way round. The page has to say so —

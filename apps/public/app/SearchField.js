@@ -2,8 +2,10 @@
 
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
+import { CONDITION_CHOICES } from "@/lib/condition-ask";
+import { cardHref } from "@/lib/windows";
 import { queryForCard } from "@/lib/card-query";
-import { carryAsk } from "@/lib/grade-ask";
+import { carryGrade } from "@/lib/grade-ask";
 import { remember } from "@/lib/card-handoff";
 import { readRecent, clearRecent } from "@/lib/recent-searches";
 
@@ -27,6 +29,7 @@ const SEEDS = [
 export default function SearchField({ home = false }) {
   const router = useRouter();
   const [q, setQ] = useState("");
+  const [condition, setCondition] = useState("");
   const [sugs, setSugs] = useState([]);
   const [open, setOpen] = useState(false);
   const [active, setActive] = useState(-1);
@@ -50,7 +53,7 @@ export default function SearchField({ home = false }) {
   function go(text) {
     const trimmed = (text || "").trim();
     if (!trimmed) return;
-    router.push(`/card/${encodeURIComponent(trimmed)}`);
+    router.push(cardHref(trimmed, null, "", condition || null));
   }
 
   /**
@@ -60,14 +63,14 @@ export default function SearchField({ home = false }) {
    * queryForCard rather than joining the fields here: that string is what the
    * cache key hashes, and it wants one definition.
    *
-   * carryAsk, because picking from the dropdown must not change the
+   * carryGrade, because picking from the dropdown must not change the
    * question. Someone who typed "PSA 10 umbreon" and tapped the suggestion has
    * still asked about the slab; navigating with the bare canonical string
    * silently priced the raw card instead — in the largest type on the page.
    */
   function goToCard(card) {
     remember(card);
-    go(carryAsk(q, queryForCard(card)));
+    go(carryGrade(q, queryForCard(card)));
   }
 
   /**
@@ -156,6 +159,14 @@ export default function SearchField({ home = false }) {
         )}
       </div>
 
+      {home && (
+        <label className="pick"><span>Condition</span>
+          <select value={condition} onChange={(e) => setCondition(e.target.value)}>
+            <option value="">Any</option>
+            {CONDITION_CHOICES.map(([key, name]) => <option key={key} value={key}>{name}</option>)}
+          </select>
+        </label>
+      )}
       {home && (
         <p className="tries">
           Real eBay UK sold prices, junk left out. Try{" "}

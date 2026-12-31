@@ -159,7 +159,7 @@ eq("the picture says UK", shareFields({ card, marketPence: 10000, used: 5, uk: t
 eq("and only when it is", shareFields({ card, marketPence: 10000, used: 5, uk: "yes" }).basis, "5 sold listings · last 90 days");
 const read = (f) => readFileSync(new URL(`../apps/public/${f}`, import.meta.url), "utf8");
 ok("both ways of drawing the picture pass it on", /uk: priced\.ukLeads/.test(read("app/card/[q]/share.png/route.js")) && /uk: body\.uk === true/.test(read("app/card/[q]/share.png/route.js")));
-ok("the page says whose price it is", /d\.ukLeads && " in the UK"/.test(read("app/card/[q]/CardScreen.js")));
+ok("the page says whose price it is", ((page) => /uk: d\.ukLeads \|\| !!\(one && d\.bands\.picked\)/.test(page) && /sharePayload\.uk && " in the UK"/.test(page))(read("app/card/[q]/CardScreen.js")));
 
 if (failed) { console.error(`check-ukprice: ${failed} failed`); process.exit(1); }
 // Every reason the engine gives has words. 71 of 125 live card pages printed "highPostage" as it stands.

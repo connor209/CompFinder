@@ -67,6 +67,8 @@ for (const [input, want, why] of PARAM_CASES) {
 // always shared. Anything else has to survive the round trip.
 eq("cardHref at the default carries no param",
    cardHref("Charizard ex 199/165", DEFAULT_SOLD_WINDOW), "/card/Charizard%20ex%20199%2F165");
+eq("a picked condition goes beside the window",
+   cardHref("Mew 8", 30, "", "played") + " " + cardHref("Mew 8", 90, "", "near-mint"), "/card/Mew%208?days=30&condition=played /card/Mew%208?condition=near-mint");
 eq("cardHref at 30 days carries the param",
    cardHref("Charizard ex 199/165", 30), "/card/Charizard%20ex%20199%2F165?days=30");
 eq("the workings link keeps the window",

@@ -24,11 +24,12 @@ export function windowFromParam(value) {
   return SOLD_WINDOWS.includes(n) ? n : DEFAULT_SOLD_WINDOW;
 }
 
-/** The card URL for a query at a window. The default is left off, so the
+/** The card URL for a query at a window, for a copy in a picked condition. The default is left off, so the
  *  ordinary link stays the shareable one it has always been. */
-export function cardHref(query, days, suffix = "") {
+export function cardHref(query, days, suffix = "", condition = null) {
   const base = `/card/${encodeURIComponent(query)}${suffix}`;
-  return days && days !== DEFAULT_SOLD_WINDOW ? `${base}?days=${days}` : base;
+  const say = [days && days !== DEFAULT_SOLD_WINDOW && `days=${days}`, condition && `condition=${condition}`].filter(Boolean).join("&");
+  return say ? `${base}?${say}` : base;
 }
 
 /**

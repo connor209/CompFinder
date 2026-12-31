@@ -17,7 +17,7 @@ import { buildMarket, indexDates, isBoardCard, isSleeper, guideEur, plainCards }
 import { laneForDate } from "../apps/public/lib/market/facts.js";
 import { WEEK, buildPost, postsFor, slotTime } from "../apps/public/lib/market/posts.js";
 import { weeklyFrom, weeksToDraw } from "../apps/public/lib/sold-weekly.js";
-import { conditionLine } from "../apps/public/lib/condition.js";
+import { conditionLine, pickedPrice } from "../apps/public/lib/condition.js";
 import { cleanHoldings, cleanWatch, parseCsv, readCollectionCsv, readCondition, summarise, toCsv, unitValue, worthOverTime } from "../apps/public/lib/collection.js";
 import { cleanVisits, compareVisits, dayWords, localDay, rollVisits, snapshot } from "../apps/public/lib/since.js";
 import { middleLine, mostPaid, soldMove, splitOdd } from "../apps/public/lib/sold-stats.js";
@@ -218,9 +218,9 @@ eq("Card No. is a number", readCollectionCsv("Name,Card No.\nGengar,5").rows[0].
 }
 {
   const uk = { nmPence: 39415, playedPence: 10270, nmCount: 4, playedCount: 6 }, all = { nmPence: 94071, playedPence: 39006 };
-  ok("asked for played, the UK played price", /^Played copies usually sell for £102\.70, from 6 sales/.test(conditionLine("played", uk, null)));
-  ok("asked for near mint, its own", /£394\.15, from 4/.test(conditionLine("near mint", uk, null)));
-  ok("overseas sales give the gap and never a price", /59% less/.test(conditionLine("played", null, all)) && ![null, "played", "near mint"].some((a) => conditionLine(a, null, all).includes("£")));
+  eq("the condition picked is the price", [pickedPrice("played", uk), pickedPrice("near-mint", uk), pickedPrice(null, uk), pickedPrice("played", null), pickedPrice("near-mint", { playedPence: 5, playedCount: 3 })], [{ pence: 10270, used: 6 }, { pence: 39415, used: 4 }, null, null, null]);
+  eq("priced, it needs no line", [conditionLine("played", uk, null), conditionLine("near-mint", uk, all)], [null, null]);
+  ok("overseas sales give the gap and never a price", /59% less/.test(conditionLine("played", null, all)) && ![null, "played", "near-mint"].some((a) => conditionLine(a, null, all).includes("£")));
   ok("nobody said", /^Too few sellers/.test(conditionLine("played", null, null)));
   ok("enough said, but no gap, isn't too few", !/Too few/.test(conditionLine("played", null, null, true)));
   eq("not asked and nothing to say is no line", [conditionLine(null, null, null), conditionLine(null, uk, null)], [null, null]);

@@ -32,7 +32,7 @@ function amounts(sales) {
  * identical crosses. The same sales are listed under the chart. A sale miles off
  * the rest (splitOdd) is named underneath instead of drawn, for the same reason.
  */
-export default function SalesChart({ sales, leftOut = [], windowDays }) {
+export default function SalesChart({ sales, leftOut = [], windowDays, any = false }) {
   const box = useRef(null);
   const [W, setW] = useState(780);
   const [now, setNow] = useState(null);
@@ -131,7 +131,7 @@ export default function SalesChart({ sales, leftOut = [], windowDays }) {
       <p className="micro">
         {odd.length > 0 && `${odd.length} unusual ${odd.length === 1 ? "sale isn’t" : "sales aren’t"} drawn: ${amounts(odd)}. `}
         {dots.length < 5 && "With this few sales, it’s a rough guide. "}
-        Each dot is a sale <Info about="this chart">
+        Each dot is a sale{any && ", in any condition"} <Info about="this chart">
           {paid && <span>The grey band is what most people paid.</span>}
           {bars.length > 0 && <span>The bars are how many sales we left out each day.{early > 0 && ` ${early} older one${early === 1 ? " isn’t" : "s aren’t"} drawn.`}</span>}
           {odd.length > 0 && <span>An unusual sale still counts, and is in the list of sales.</span>}

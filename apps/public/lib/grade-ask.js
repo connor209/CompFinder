@@ -23,7 +23,7 @@
  * has.
  */
 import CompFinderPricing from "@compfinder/core/pricing.js";
-import { conditionAskFrom, stripCondition } from "./condition-ask.js";
+import { stripCondition } from "./condition-ask.js";
 
 /**
  * The normalised ask in `text`, as words to put in front of a query —
@@ -52,17 +52,6 @@ export function carryGrade(fromText, q) {
 }
 
 /**
- * The same for everything somebody can say about their copy: a grade, or else a
- * condition. For our own addresses. An eBay search takes carryGrade, because eBay
- * would only show listings with the word "played" in them.
- */
-export function carryAsk(fromText, q) {
-  if (gradeAskFrom(fromText)) return carryGrade(fromText, q);
-  const ask = conditionAskFrom(fromText);
-  return !ask || conditionAskFrom(q) ? q : `${ask} ${q}`;
-}
-
-/**
  * The same string with the ask removed — what the resolver, the handoff guard
  * and the recents dedupe compare on, so a graded and a raw search of one card
  * agree about which card they are. Collapses the space the cut leaves behind.
@@ -71,4 +60,4 @@ export function stripAsk(query) {
   return stripCondition(CompFinderPricing.stripGradeMarkers(query)).replace(/\s+/g, " ").trim();
 }
 
-export default { gradeAskFrom, carryGrade, carryAsk, stripAsk };
+export default { gradeAskFrom, carryGrade, stripAsk };

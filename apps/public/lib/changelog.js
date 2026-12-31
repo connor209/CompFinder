@@ -31,7 +31,7 @@ export const CHANGELOG = [
       "When a seller accepts a best offer, eBay's sold list still shows what they asked. That made some prices a little high. Where we can find what was really paid, we now use that, and the workings say so.",
       "Your collection ignored the condition you picked: a heavily played card counted for as much as a near mint one. Now it takes the played or near mint price where enough sellers said which theirs was. Most don't say, so other worn cards are marked \"not adjusted for wear\", and we tell you how much of your total that is.",
       "Loading a CSV put anything it didn't recognise down as near mint, even \"Played\". Played now loads as played, and if we can't read a condition we leave it as Not set.",
-      "You can type a condition with a card, like \"Gyarados 123 LP\" or \"near mint Charizard 4/102\". We'll find the card and tell you what we know about that condition, or say when too few sellers gave one."
+      "Pick near mint or played from a list, on the search box or on a card's page, and the price changes to that condition. Where too few have sold to say, the list tells you and the price stays as every condition together."
     ]
   },
   {

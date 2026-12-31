@@ -10,8 +10,10 @@ import { cardCustomId } from "@/lib/epn-tag";
 import { assessAsk } from "@/lib/verdict";
 import { useCard, queryForCard } from "@/lib/use-card";
 import { rememberSearch } from "@/lib/recent-searches";
-import { carryAsk, carryGrade } from "@/lib/grade-ask";
+import { carryGrade } from "@/lib/grade-ask";
 import { remember as rememberHandoff } from "@/lib/card-handoff";
+import { CONDITION_CHOICES, conditionFromParam, conditionName } from "@/lib/condition-ask";
+import { conditionLine, pickedPrice } from "@/lib/condition";
 import { SOLD_WINDOWS, cardHref, windowFromParam } from "@/lib/windows";
 import { VARIANTS, variantQueryTerms } from "@/lib/variants";
 import { CardArt, Crumb, SearchProgress, gbp } from "../../ui";
@@ -43,8 +45,8 @@ export default function CardScreen({ query, initial = null, set = null, siblings
   // would explain a different number. Changing it narrows the sales already
   // here (use-card.js), so the address is changed in place without asking the
   // server for the page again.
-  const days = windowFromParam(useSearchParams().get("days"));
-  const setDays = (w) => window.history.replaceState(null, "", cardHref(query, w));
+  const said = useSearchParams(), days = windowFromParam(said.get("days")), condition = conditionFromParam(said.get("condition"));
+  const show = (w, c) => window.history.replaceState(null, "", cardHref(query, w, "", c));
   // `initial` is a cached price the server already read, so the first paint
   // (and the HTML a crawler gets) carries the answer rather than a spinner.
   const state = useCard(query, days, initial);
@@ -80,7 +82,7 @@ export default function CardScreen({ query, initial = null, set = null, siblings
     );
   }
 
-  if (state.status === "choose") return <WhichOne query={query} candidates={state.candidates} fuzzy={state.fuzzy} />;
+  if (state.status === "choose") return <WhichOne query={query} candidates={state.candidates} fuzzy={state.fuzzy} condition={condition} />;
   if (state.status === "error") {
     // A failed search is nearly always worth one more attempt — a shed request,
     // a wobbly upstream, a human check that didn't complete — and until now the
@@ -113,26 +115,26 @@ export default function CardScreen({ query, initial = null, set = null, siblings
 
   return (
     <Answer query={query} card={state.card} d={state.derived} set={set} siblings={siblings} pokemon={pokemon} articles={articles} pending={state.listingsPending} lookedUp={state.fromCache}
-            days={days} setDays={setDays} />
+            days={days} condition={condition} show={show} />
   );
 }
 
 /* -------------------------------------------------------------------------
    Screen 2 — which one?
 ------------------------------------------------------------------------- */
-function WhichOne({ query, candidates, fuzzy }) {
+function WhichOne({ query, candidates, fuzzy, condition }) {
   const router = useRouter();
   const number = candidates[0] && candidates[0].number;
   const count = candidates.length;
   const spelled = ["", "One", "Two", "Three", "Four", "Five", "Six"][count] || String(count);
 
-  // carryAsk: the visitor may have typed a grade or a condition into the search that led
+  // carryGrade: the visitor may have typed a grade into the search that led
   // here, and picking which printing they meant is not withdrawing that
   // question. The handoff saves the pick a second resolve, same as the
   // dropdown's does.
   const go = (c) => {
     rememberHandoff(c);
-    router.push(`/card/${encodeURIComponent(carryAsk(query, queryForCard(c)))}`);
+    router.push(cardHref(carryGrade(query, queryForCard(c)), null, "", condition));
   };
   const name = candidates[0] ? candidates[0].name : query;
 
@@ -168,7 +170,7 @@ function WhichOne({ query, candidates, fuzzy }) {
 /* -------------------------------------------------------------------------
    Screen 3 — the answer
 ------------------------------------------------------------------------- */
-function Answer({ query, card, d, set = null, siblings = [], pokemon = [], articles = [], pending, lookedUp, days, setDays }) {
+function Answer({ query, card, d, set = null, siblings = [], pokemon = [], articles = [], pending, lookedUp, days, condition: asked, show }) {
   const [ask, setAsk] = useState("");
 
   const askPence = useMemo(() => {
@@ -176,15 +178,20 @@ function Answer({ query, card, d, set = null, siblings = [], pokemon = [], artic
     return Number.isFinite(n) && n > 0 ? Math.round(n * 100) : null;
   }, [ask]);
 
+  // The price for the condition they picked is THE price here: the big number, what an
+  // offer is judged against and what gets shared. Every condition together otherwise.
+  const condition = d.conditions ? asked : null, one = pickedPrice(condition, d.bands);
+  const marketPence = one ? one.pence : d.marketPence;
+
   const verdict = useMemo(
     () => (askPence
-      ? assessAsk({ askPence, comps: d.usedComps, marketPence: d.marketPence, liquidity: d.liquidity })
+      ? assessAsk({ askPence, comps: one ? [] : d.usedComps, marketPence, liquidity: d.liquidity })
       : null),
-    [askPence, d]
+    [askPence, d, marketPence]
   );
 
   const cheapest = d.cheapest;
-  const workings = cardHref(query, days, "/workings");
+  const workings = cardHref(query, days, "/workings", asked);
   // Every outbound eBay link reports which card it was on, not just which
   // module — the EPN dashboard is the only per-page traffic signal this site
   // has, and "which sets earn" is what decides what gets published next.
@@ -195,12 +202,13 @@ function Answer({ query, card, d, set = null, siblings = [], pokemon = [], artic
   const sharePayload = {
     query,
     card: { name: card.name, set: card.set, number: card.number, image: card.image },
-    marketPence: d.marketPence,
-    used: d.used,
-    uk: d.ukLeads,
-    windowDays: days,
-    since: d.since,
-    lastSale: d.sales && d.sales[0]
+    marketPence,
+    used: one ? one.used : d.used,
+    uk: d.ukLeads || !!(one && d.bands.picked),
+    windowDays: one && d.bands.picked ? 90 : days,
+    since: one ? null : d.since,
+    condition: one ? condition : null,
+    lastSale: !one && d.sales && d.sales[0]
       ? { pence: d.sales[0].pence, endedAt: d.sales[0].endedAt }
       : null
   };
@@ -208,7 +216,7 @@ function Answer({ query, card, d, set = null, siblings = [], pokemon = [], artic
   const wanted = card.q ? carryGrade(query, card.q) : query;
   const searchUrl = ebaySearchUrl(wanted, { sold: false, customId: tag("buy-see-all") });
 
-  const move = days >= 90 ? soldMove(d.sales) : null;
+  const move = days >= 90 && !one ? soldMove(d.sales) : null;
   const name = [card.name, card.number].filter(Boolean).join(" ");
 
   // Whether the price at the top is for the ordinary copy: nothing asked for by name but the card.
@@ -223,6 +231,7 @@ function Answer({ query, card, d, set = null, siblings = [], pokemon = [], artic
     ].filter((k) => k.pence) : []),
     ...d.graded.map((g) => ({ label: g.label, pence: g.medianPence, n: g.count }))
   ].slice(0, 8);
+  const about = d.conditions && conditionLine(condition, d.bands, d.conditions.abroad, d.conditions.close);
   const listedSales = d.sales.slice(0, 6);
 
   return (
@@ -281,7 +290,7 @@ function Answer({ query, card, d, set = null, siblings = [], pokemon = [], artic
               <h2>Send the price to someone</h2>
               <ShareButton
                 payload={sharePayload}
-                link={shareLink({ site: siteUrl(), query, q: card.q, days })}
+                link={shareLink({ site: siteUrl(), query, q: card.q, days, condition: one ? condition : null })}
                 words={shareWords({ ...sharePayload, looked: lookedUp })}
                 filename={`lastcomp-${name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "") || "card"}.png`}
               />
@@ -301,31 +310,43 @@ function Answer({ query, card, d, set = null, siblings = [], pokemon = [], artic
 
         <section className="cd-price">
           <span className="seg">
-            {SOLD_WINDOWS.map((w) => <button key={w} type="button" aria-pressed={w === days} onClick={() => setDays(w)}>{w} days</button>)}
+            {SOLD_WINDOWS.map((w) => <button key={w} type="button" aria-pressed={w === days} onClick={() => show(w, asked)}>{w} days</button>)}
           </span>
+          {d.conditions && (
+            <label className="pick"><span>Condition</span>
+              <select value={condition || ""} onChange={(e) => show(days, e.target.value)}>
+                <option value="">Any</option>
+                {CONDITION_CHOICES.map(([key, name]) => <option key={key} value={key}>{name}{!d.conditions.close && !pickedPrice(key, d.bands) ? " (too few sales)" : ""}</option>)}
+              </select>
+            </label>
+          )}
           {d.marketPence != null ? (
             <div className="price">
               <div>
-                <p className="price-l">{d.subjectGrade ? "This slab usually sells for" : "Usually sells for"}{d.ukLeads && " in the UK"} <Info about="this price">
+                <p className="price-l">{d.subjectGrade ? "This slab usually sells for" : one ? `${conditionName(condition)} copies usually sell for` : "Usually sells for"}{sharePayload.uk && " in the UK"} <Info about="this price">
+                  {one ? <span>{d.bands.picked ? `What copies like that sold for on eBay in 90 days, postage included. The condition is what the seller picked from eBay’s list.` : `What copies like that sold for on eBay in the last ${days} days, postage included. Only sellers who gave a condition count.`}</span> : <>
                   <span>{d.subjectGrade ? "What slabs of this card" : "What this card"} sold for on eBay in the last {days} days, postage included. Newer sales count for more. Bundles, fakes, damaged copies{d.subjectGrade ? " and raw ones" : " and slabs"} are left out.</span>
                   {d.ukLeads && d.wideUsed > d.used && d.widePence != null && <span>With overseas sellers too, <b>{gbp(d.widePence)}</b> from {d.wideUsed} sales.</span>}
                   {!d.ukLeads && d.ukPence != null && d.used > d.marketUsed && <span>UK sellers alone, <b>{gbp(d.ukPence)}</b> from {d.marketUsed} sale{d.marketUsed === 1 ? "" : "s"}.</span>}
+                  </>}
                 </Info></p>
-                <b className="block">{gbp(d.marketPence)}</b>
+                <b className="block">{gbp(marketPence)}</b>
               </div>
               <div className="price-r">
                 {move && Math.abs(move.pct) >= 0.01 && <p><Pct value={move.pct} /> in 30 days <Info about="this move">The middle sale of the last 30 days was {money(move.is)}. In the 60 days before it was {money(move.was)}.</Info></p>}
-                <p><b>{d.used}</b> {d.ukLeads && "UK "}sale{d.used === 1 ? "" : "s"} counted{d.excludedCount > 0 && <>, <b>{d.excludedCount}</b> left out</>}{d.since && <>, all since {longDate(String(d.since).slice(0, 10))}</>}</p>
-                {paid && <p>Most people paid <b>{money(paid.lo)} to {money(paid.hi)}</b></p>}
-                {lookedUp && <p>Looked up {longDate(String(lookedUp).slice(0, 10))}</p>}
+                {one && <><p><b>{one.used}</b> {sharePayload.uk && "UK "}sales counted{d.bands.picked && " in 90 days"}</p><p>Any condition <b>{gbp(d.marketPence)}</b></p></>}
+                {!one && <p><b>{d.used}</b> {d.ukLeads && "UK "}sale{d.used === 1 ? "" : "s"} counted{d.excludedCount > 0 && <>, <b>{d.excludedCount}</b> left out</>}{d.since && <>, all since {longDate(String(d.since).slice(0, 10))}</>}</p>}
+                {!one && paid && <p>Most people paid <b>{money(paid.lo)} to {money(paid.hi)}</b></p>}
+                {(lookedUp || one?.pence && d.bands.at) && <p>Looked up {longDate(String((one && d.bands.at) || lookedUp).slice(0, 10))}</p>}
               </div>
             </div>
           ) : (
             <p className="says">We couldn&rsquo;t find enough good sales in the last {days} days to put a price on this one.</p>
           )}
-          {d.aboutCondition && <p className="caveat" data-tone="info">{d.aboutCondition}</p>}
-          {d.caveats.map((c, i) => <p className="caveat" data-tone={c.tone} key={i}>{c.text}{c.more && <> <Info about="this">{c.more}</Info></>}</p>)}
-          <SalesChart sales={d.sales} leftOut={d.leftOut} windowDays={days} />
+          {about && <p className="caveat" data-tone="info">{about}</p>}
+          {/* These are about the price for every condition together. */}
+          {!(one && d.bands.picked) && d.caveats.map((c, i) => <p className="caveat" data-tone={c.tone} key={i}>{c.text}{c.more && <> <Info about="this">{c.more}</Info></>}</p>)}
+          <SalesChart sales={d.sales} leftOut={d.leftOut} windowDays={days} any={!!one} />
         </section>
 
         <div className="cd-rest">

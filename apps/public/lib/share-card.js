@@ -14,6 +14,7 @@
  * The DATE is on it for the same reason. A price screenshot with no date is
  * the thing people argue with each other about six months later.
  */
+import { conditionName } from "./condition-ask.js";
 import { gbp } from "./money.js";
 
 
@@ -36,7 +37,7 @@ export function fit(text, max) {
  * `now` is a parameter rather than a call to Date.now() so the tests can pin
  * it — the same reason the audit scripts take a timestamp.
  */
-export function shareFields({ card, marketPence, used = 0, windowDays = 90, since = null, lastSale = null, grade = null, uk = false, now = new Date() } = {}) {
+export function shareFields({ card, marketPence, used = 0, windowDays = 90, since = null, lastSale = null, grade = null, condition = null, uk = false, now = new Date() } = {}) {
   // Not a default parameter: a default only fires on undefined, and the caller
   // that hands this a null card is exactly the one that has nothing to draw.
   const c = card || {};
@@ -62,7 +63,8 @@ export function shareFields({ card, marketPence, used = 0, windowDays = 90, sinc
     figure: gbp(marketPence),
     // "Sells for" rather than "worth": the number is what comparable copies
     // actually sold for, which is a narrower and more defensible claim.
-    figureLabel: gradeLabel ? `${gradeLabel} sells for` : "Sells for",
+    // Bound to the figure for the same reason as a grade.
+    figureLabel: conditionName(condition) && !gradeLabel ? `${conditionName(condition)} copies sell for` : gradeLabel ? `${gradeLabel} sells for` : "Sells for",
     basis: used
       ? `${used} ${uk === true ? "UK" : "sold"} ${askedGrade ? (used === 1 ? "slab" : "slabs") : `${uk === true ? "sale" : "listing"}${used === 1 ? "" : "s"}`} · ${since && shortDate(since) ? `since ${shortDate(since)}` : `last ${windowDays} days`}`
       : `No sales in the last ${windowDays} days`,

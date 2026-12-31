@@ -1,5 +1,6 @@
 import { ImageResponse } from "next/og";
 import { shareFields, drawableArt, DRAWABLE_TYPES } from "@/lib/share-card";
+import { conditionFromParam } from "@/lib/condition-ask";
 import { gradeAskFrom } from "@/lib/grade-ask";
 import { windowFromParam } from "@/lib/windows";
 import { serverCard } from "@/lib/card-page";
@@ -173,6 +174,7 @@ async function renderFromBody(request) {
     // is the same parser the page priced by, so the image and the screen
     // cannot disagree about whether this was a slab's figure.
     grade: gradeAskFrom(String(body.query || "")),
+    condition: conditionFromParam(body.condition),
     now: new Date()
   });
 
