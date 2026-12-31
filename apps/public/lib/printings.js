@@ -25,9 +25,13 @@ export const isLow = (r) => /^(?:common|uncommon|rare|holo rare|rare holo)$/i.te
 /** Sets whose cheaper cards also come in ball patterns, and the last Pokemon in each: only those have a Master Ball one. */
 export const PATTERN_SETS = { "prismatic evolutions": 92, "black bolt": 78, "white flare": 78 };
 
-/** The versions a card in one of the swept sets was printed in. */
+/** Sets with no reverse holos: everything before Legendary Collection in 2002, and promos, kits and other small prints. Offering one there would be offering nothing. */
+const NO_REVERSE = /^(?:base set(?: 2)?|jungle|fossil|team rocket|gym (?:heroes|challenge)|neo \w+|southern islands|celebrations|30th celebration|detective pikachu|dragon vault|double crisis|shiny collection|raid battle|futsal.*|pok[eé]mon rumble|w promotional)$|\bpromos?\b|trainer kit|starter set|mcdonald|burger king|\bpop series|prize pack|\bwcd\b|battle academy|trick or trade|card game classic|world collection|professor program|creator pack|best of game|additionals/i;
+
+/** The versions a card was printed in, in an English set. */
 export function printingsOf(set, row) {
-  if (!isLow(row)) return ["plain"];
+  // TG06, GG01, RC5: the extra cards at the back of a set, and none of them has one.
+  if (!isLow(row) || /^\s*[a-z]/i.test(row.number || "") || NO_REVERSE.test(String(set).trim())) return ["plain"];
   const last = PATTERN_SETS[String(set).toLowerCase()];
   return ["plain", "reverse", ...(last ? ["pokeball"] : []), ...(last && Number(row.number) <= last ? ["masterball"] : [])];
 }

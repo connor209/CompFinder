@@ -124,7 +124,8 @@ export async function loadCardVersions(id) {
     db.from("swept_gauges").select("printing,low_pence,high_pence,lists").eq("set_name", row.expansion).then(rows),
     db.from("post_items").select("pence").eq("id", same.cardmarket_id).limit(1).then(rows)
   ]);
-  if (!prices.length && !gauges.length) return null;
+  // Not swept: which versions there are, and no prices. We only know that much for English sets.
+  if (!prices.length && !gauges.length && cardFromRow(row).language !== "English") return null;
   const versions = versionsOf({ set: row.expansion, row: { number: row.collector_number, rarity: same.rarity }, found: byPrinting(prices), guide: guide[0]?.pence ?? null,
     gauges: gauges.map((g) => ({ printing: g.printing, low: g.low_pence, high: g.high_pence, lists: g.lists })) });
   return { to: newest(prices), versions };

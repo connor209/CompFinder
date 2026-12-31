@@ -6,6 +6,8 @@ import { fourWeeks } from "@/lib/market/signals";
 import { longDate, money } from "@/lib/market/format";
 import { H2 } from "../Info";
 import { PageHead } from "../Brand";
+import SealedEras from "../SealedEras";
+import { loadSealedEras } from "@/lib/market/items";
 
 export const revalidate = 600;
 
@@ -18,7 +20,7 @@ export async function generateMetadata() {
 }
 
 export default async function MarketPage() {
-  const s = await snapshot();
+  const [s, sealed] = await Promise.all([snapshot(), loadSealedEras()]);
   if (!s) return <NotYet title="The market" />;
   const all = s.boards.all.week;
   return (
@@ -44,6 +46,7 @@ export default async function MarketPage() {
         <H2 about="this chart" info={<>Each line starts at 100 and shows how a typical card worth more than about {money(Math.round(20 * s.rate) * 100)} has moved. A card only counts when the copies for sale back its price up, because one odd sale of a rare card can look like a whole market moving.</>}>The three eras, side by side</H2>
         <IndexChart index={s.index} />
       </section>
+      {sealed && <SealedEras data={sealed} title="Sealed, by era" />}
 
       <div className="cols">
         <Board title="Risers, 7 days" rows={all.up} limit={8} more="/market/movers" />

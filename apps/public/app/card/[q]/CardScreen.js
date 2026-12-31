@@ -15,7 +15,8 @@ import { remember as rememberHandoff } from "@/lib/card-handoff";
 import { CONDITION_CHOICES, conditionFromParam, conditionName } from "@/lib/condition-ask";
 import { conditionLine, pickedPrice, pricedCount } from "@/lib/condition";
 import { SOLD_WINDOWS, cardHref, windowFromParam } from "@/lib/windows";
-import { VARIANTS, variantQueryTerms } from "@/lib/variants";
+import { splitVariant, variantByKey, withVariant } from "@/lib/variants";
+import { PRINTING_KEYS } from "@/lib/printings";
 import { CardArt, Crumb, SearchProgress, gbp } from "../../ui";
 import { shareLink, shareWords } from "@/lib/share-link";
 import { siteUrl } from "@/lib/indexing";
@@ -41,7 +42,7 @@ function when(iso) {
     : d.toLocaleDateString("en-GB", { day: "numeric", month: "short" });
 }
 
-export default function CardScreen({ query, initial = null, set = null, siblings = [], pokemon = [], articles = [] }) {
+export default function CardScreen({ query, initial = null, known = null, set = null, siblings = [], pokemon = [], articles = [] }) {
   // The window comes from the URL, and the workings link has to carry it or it
   // would explain a different number. Changing it narrows the sales already
   // here (use-card.js), so the address is changed in place without asking the
@@ -50,7 +51,7 @@ export default function CardScreen({ query, initial = null, set = null, siblings
   const show = (w, c) => window.history.replaceState(null, "", cardHref(query, w, "", c));
   // `initial` is a cached price the server already read, so the first paint
   // (and the HTML a crawler gets) carries the answer rather than a spinner.
-  const state = useCard(query, days, initial);
+  const state = useCard(query, days, initial, known);
 
   // Recorded HERE rather than at the search box, because this is the one place
   // every route in arrives at: the dropdown, a typed query, a chip, a set
@@ -65,20 +66,25 @@ export default function CardScreen({ query, initial = null, set = null, siblings
   }, [readyCard, query]);
 
   if (state.status === "loading") {
+    // Laid out like the answer, so the picture and the name are already where
+    // they will stay, and it is plain which card is being looked up.
+    const c = state.card, variant = splitVariant(query).key;
+    if (c?.id) return (
+      <main className="cardpage"><div className="screen">
+        <div className="cd-left"><div className="cd-pic"><CardArt src={c.image} alt={c.name} className="lg" big /></div></div>
+        <div className="cd-right">
+          <CardHead card={c} set={set} variant={variant} />
+          <VersionsPanel id={c.id} q={queryForCard(c)} on={variant} days={days} condition={condition} />
+          <section className="cd-price"><SearchProgress stage={state.stage} days={days} /></section>
+          {/* The eBay search takes several seconds. Show what we already hold meanwhile. */}
+          {variant === "any" && <div className="cd-rest"><GuidePanel id={c.id} early /></div>}
+        </div>
+      </div></main>
+    );
     return (
       <main>
         <Crumb label={query} />
-        <div className="sheet narrow"><div className="screen">
-          <SearchProgress stage={state.stage} days={days} />
-          {/* The card is known a second in; the eBay search takes several
-              more. Show what we already hold rather than a bar. */}
-          {state.card?.id && (
-            <>
-              <h1 style={{ marginTop: 30 }}>{[state.card.name, state.card.number].filter(Boolean).join(" ")}</h1>
-              <GuidePanel id={state.card.id} early />
-            </>
-          )}
-        </div></div>
+        <div className="sheet narrow"><div className="screen"><SearchProgress stage={state.stage} days={days} /></div></div>
       </main>
     );
   }
@@ -117,6 +123,19 @@ export default function CardScreen({ query, initial = null, set = null, siblings
   return (
     <Answer query={query} card={state.card} d={state.derived} set={set} siblings={siblings} pokemon={pokemon} articles={articles} pending={state.listingsPending} lookedUp={state.fromCache}
             days={days} condition={condition} show={show} />
+  );
+}
+
+/** The name, and which set and version, the same while it loads and after. */
+function CardHead({ card, set, variant }) {
+  return (
+    <header className="cd-head">
+      <h1>{card.name}</h1>
+      <p>
+        {[set ? <a key="set" href={`/set/${set.slug}`}>{set.name}</a> : card.set, card.number, card.rarity, variant !== "any" && variantByKey(variant).label]
+          .filter(Boolean).map((part, i) => <span key={i}>{i > 0 && ", "}{part}</span>)}
+      </p>
+    </header>
   );
 }
 
@@ -181,6 +200,7 @@ function Answer({ query, card, d, set = null, siblings = [], pokemon = [], artic
 
   // The price for the condition they picked is THE price here: the big number, what an
   // offer is judged against and what gets shared. Every condition together otherwise.
+  const version = d.variant === "any" ? null : variantByKey(d.variant).label;
   const condition = d.conditions ? asked : null, one = pickedPrice(condition, d.bands);
   const marketPence = one ? one.pence : d.marketPence;
 
@@ -202,7 +222,7 @@ function Answer({ query, card, d, set = null, siblings = [], pokemon = [], artic
   // an image that will still be legible in a thread six months from now.
   const sharePayload = {
     query,
-    card: { name: card.name, set: card.set, number: card.number, image: card.image },
+    card: { name: version ? `${card.name} (${version})` : card.name, set: card.set, number: card.number, image: card.image },
     marketPence,
     used: one ? one.used : d.used,
     uk: d.ukLeads || !!(one && d.bands.picked),
@@ -214,14 +234,14 @@ function Answer({ query, card, d, set = null, siblings = [], pokemon = [], artic
       : null
   };
   // card.q has any grade taken off, and somebody pricing a PSA 10 wants to see PSA 10s.
-  const wanted = card.q ? carryGrade(query, card.q) : query;
+  const wanted = card.q ? carryGrade(query, withVariant(card.q, d.variant)) : query;
   const searchUrl = ebaySearchUrl(wanted, { sold: false, customId: tag("buy-see-all") });
 
   const move = days >= 90 && !one ? soldMove(d.sales) : null;
   const name = [card.name, card.number].filter(Boolean).join(" ");
 
-  // Whether the price at the top is for the ordinary copy: nothing asked for by name but the card.
-  const ordinary = !/\b(?:rev(?:erse)?|ball|pokeball|masterball|cosmos|cracked|stamp(?:ed)?|staff|prerelease|edition|shadowless)\b/i.test(query.toLowerCase().replace(String(card.name || "").toLowerCase(), " "));
+  // Whether the price at the top is for the version the picker has lit: nothing else asked for by name.
+  const ordinary = !/\b(?:rev(?:erse)?|ball|pokeball|masterball|cosmos|cracked|stamp(?:ed)?|staff|prerelease|edition|shadowless)\b/i.test(splitVariant(query).base.toLowerCase().replace(String(card.name || "").toLowerCase(), " "));
   const paid = mostPaid(d.sales);
   // Raw copies by condition, then slabs: one strip, because "what if mine is
   // played, or graded?" is one question. None of the slabs feed the price above.
@@ -262,7 +282,7 @@ function Answer({ query, card, d, set = null, siblings = [], pokemon = [], artic
             {cheapest?.read && <b>The seller says to read the description first. </b>}
             {cheapest && <>Cheapest of {d.buyNowCount} in the UK, {cheapest.postagePence ? <>including {gbp(cheapest.postagePence)} postage</> : "with free postage"}. </>}
           </p>}
-          <KeepButtons card={{ ...card, q: card.q || query }} />
+          <KeepButtons card={{ ...card, q: card.q || query }} printing={PRINTING_KEYS.includes(d.variant) ? d.variant : "plain"} />
           <TrayButton id={card.id} className="btn ghost tray-one" />
         </div>
 
@@ -298,13 +318,9 @@ function Answer({ query, card, d, set = null, siblings = [], pokemon = [], artic
       </div>
 
       <div className="cd-right">
-        <header className="cd-head">
-          <h1>{card.name}</h1>
-          <p>
-            {[set ? <a key="set" href={`/set/${set.slug}`}>{set.name}</a> : card.set, card.number, card.rarity]
-              .filter(Boolean).map((part, i) => <span key={i}>{i > 0 && ", "}{part}</span>)}
-          </p>
-        </header>
+        <CardHead card={card} set={set} variant={d.variant} />
+        {card.id && !d.subjectGrade && <VersionsPanel id={card.id} q={card.q && card.id ? card.q : query} on={d.variant} days={days} condition={asked} seen={d.variantsHere}
+          headline={ordinary && d.marketPence != null ? { pence: d.marketPence, used: d.used, all: !d.ukLeads } : null} />}
 
         <section className="cd-price">
           <span className="seg">
@@ -321,7 +337,7 @@ function Answer({ query, card, d, set = null, siblings = [], pokemon = [], artic
           {d.marketPence != null ? (
             <div className="price">
               <div>
-                <p className="price-l">{d.subjectGrade ? "This slab usually sells for" : one ? `${conditionName(condition)} copies usually sell for` : "Usually sells for"}{sharePayload.uk && " in the UK"} <Info about="this price">
+                <p className="price-l">{d.subjectGrade ? "This slab usually sells for" : one ? `${conditionName(condition)} copies usually sell for` : version ? `${version} copies usually sell for` : "Usually sells for"}{sharePayload.uk && " in the UK"} <Info about="this price">
                   {one ? <span>{d.bands.picked ? `What copies like that sold for on eBay in 90 days, postage included. The condition is what the seller picked from eBay’s list.` : `What copies like that sold for on eBay in the last ${days} days, postage included. Only sellers who gave a condition count.`}</span> : <>
                   <span>{d.subjectGrade ? "What slabs of this card" : "What this card"} sold for on eBay in the last {days} days, postage included. Newer sales count for more. Bundles, fakes, damaged copies{d.subjectGrade ? " and raw ones" : " and slabs"} are left out.</span>
                   {d.ukLeads && d.wideUsed > d.used && d.widePence != null && <span>With overseas sellers too, <b>{gbp(d.widePence)}</b> from {d.wideUsed} sales.</span>}
@@ -339,12 +355,12 @@ function Answer({ query, card, d, set = null, siblings = [], pokemon = [], artic
               </div>
             </div>
           ) : (
-            <p className="says">We couldn&rsquo;t find enough good sales in the last {days} days to put a price on this one.</p>
+            <p className="says">We couldn&rsquo;t find enough good sales in the last {days} days to put a price on {version ? `the ${version.toLowerCase()}` : "this one"}.</p>
           )}
           {about && <p className="caveat" data-tone="info">{about}</p>}
           {/* These are about the price for every condition together. */}
           {!(one && d.bands.picked) && d.caveats.map((c, i) => <p className="caveat" data-tone={c.tone} key={i}>{c.text}{c.more && <> <Info about="this">{c.more}</Info></>}</p>)}
-          <SalesChart sales={d.sales} leftOut={d.leftOut} windowDays={days} any={!!one} />
+          <SalesChart sales={d.sales} windowDays={days} any={!!one} />
         </section>
 
         <div className="cd-rest">
@@ -360,8 +376,6 @@ function Answer({ query, card, d, set = null, siblings = [], pokemon = [], artic
               </div>
             </section>
           )}
-
-          {card.id && !d.subjectGrade && <VersionsPanel id={card.id} headline={ordinary && d.marketPence != null ? { pence: d.marketPence, used: d.used, all: !d.ukLeads } : null} />}
 
           <div className="counted">
             <section>
@@ -420,31 +434,8 @@ function Answer({ query, card, d, set = null, siblings = [], pokemon = [], artic
             </section>
           )}
 
-          {card.id && <GuidePanel id={card.id} />}
-
-          {/* variantsPresent returns a COUNT MAP, not a list. Reading .length
-              off it silently hid this control on the first attempt. */}
-          {Object.keys(d.variantsHere).length > 0 && (
-            <section>
-              <h2>Which printing is yours?</h2>
-              <div className="pills">
-                {VARIANTS.filter((v) => v.key === "any" || d.variantsHere[v.key]).map((v) => {
-                  // A variant is just a different search, so it gets its own URL
-                  // rather than being a control that mutates this one.
-                  const target = [card.name, card.number, card.set, ...variantQueryTerms(v.key)]
-                    .filter(Boolean).join(" ").replace(/\s+/g, " ").trim();
-                  const on = (card.q || "") === target;
-                  return (
-                    <a key={v.key} className="pill" data-on={on}
-                       href={`/card/${encodeURIComponent(target)}`}>
-                      <b>{v.label}</b>
-                      {d.variantsHere[v.key] ? <span>{d.variantsHere[v.key]}</span> : null}
-                    </a>
-                  );
-                })}
-              </div>
-            </section>
-          )}
+          {/* Cardmarket's average is of the ordinary copy. */}
+          {card.id && d.variant === "any" && <GuidePanel id={card.id} />}
 
           {/* The internal linking. Rendered from the manifest, so it costs no
               query: the prices live on the set page, one click away. */}

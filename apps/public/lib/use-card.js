@@ -12,7 +12,7 @@ import { groupExclusions, shortLabel } from "./exclusions.js";
 import { bothSaid, conditionBands } from "./condition.js";
 import { keptBands } from "./card-condition.js";
 import { stripCondition } from "./condition-ask.js";
-import { variantsPresent } from "./variants.js";
+import { onlyVariant, splitVariant, variantQueryTerms, variantsPresent } from "./variants.js";
 import { caveatsFor } from "./caveats.js";
 import { isAuction, safeListings, saysRead } from "./listings.js";
 import { foreignCount } from "./settings.js";
@@ -108,8 +108,9 @@ export async function price(query, sold, windowDays, opts = {}) {
  * browser, so anything it produces is invisible to a crawler, and the price
  * has to be in the HTML that leaves the server.
  */
-export function seeded(initial, query, windowDays) {
-  if (!initial || !initial.card || !initial.sold) return { status: "loading", query, stage: "resolving" };
+export function seeded(initial, query, windowDays, known = null) {
+  // Knowing the card is enough for its picture and name to be in the page.
+  if (!initial || !initial.card || !initial.sold) return { status: "loading", query, stage: known ? "pricing" : "resolving", card: known };
   const card = initial.card;
   return {
     status: "ready",
@@ -157,8 +158,38 @@ function stateFrom(h, windowDays) {
   };
 }
 
-export function useCard(query, windowDays = DEFAULT_SOLD_WINDOW, initial = null) {
-  const [state, setState] = useState(() => (heldFor(query) ? stateFrom(heldFor(query), windowDays) : null) || seeded(initial, query, windowDays));
+/** Under this many sales of the version asked for, eBay is asked for that version by name. */
+const MIN_OWN = 3;
+
+/**
+ * A search for a card brings back mostly ordinary copies, so a reverse holo can
+ * be left with one sale. Then, and only then, a second search says "reverse
+ * holo". Whichever found more of them is the one the page uses.
+ */
+async function ownVersion(card, searchText, query, wide) {
+  const { key } = splitVariant(query);
+  if (key === "any") return wide;
+  const counted = (res) => derive(card, searchText, res, { comps: [] }, DEFAULT_SOLD_WINDOW, query).used, have = counted(wide);
+  if (have >= MIN_OWN) return wide;
+  try {
+    const own = await price([searchText, ...variantQueryTerms(key)].join(" "), true, DEFAULT_SOLD_WINDOW);
+    return counted(own) > have ? own : wide;
+  } catch { return wide; }
+}
+
+/** The card's best match, tried twice: one dropped request used to cost the page its picture. */
+async function resolveCard(query) {
+  for (let i = 0; i < 2; i++) {
+    try {
+      const res = await fetch(`/api/resolve?q=${encodeURIComponent(query)}`).then((r) => r.json());
+      if (res?.ok) return res;
+    } catch { /* tried again */ }
+  }
+  return null;
+}
+
+export function useCard(query, windowDays = DEFAULT_SOLD_WINDOW, initial = null, known = null) {
+  const [state, setState] = useState(() => (heldFor(query) ? stateFrom(heldFor(query), windowDays) : null) || seeded(initial, query, windowDays, known));
   // Bumping this re-runs the effect below with everything else unchanged,
   // which is the whole of "try again". A failed search used to have no route
   // out but the home page, and on the failure that prompted this — the human
@@ -206,35 +237,29 @@ export function useCard(query, windowDays = DEFAULT_SOLD_WINDOW, initial = null)
       return () => { alive = false; };
     }
 
-    setState({ status: "loading", query, stage: "resolving" });
+    setState({ status: "loading", query, stage: known ? "pricing" : "resolving", card: known });
 
     (async () => {
       // A card the visitor clicked in the dropdown was already resolved once,
-      // on the way here. Asking /api/resolve to work it out again costs half a
-      // second of the critical path for an answer we were handed. Single use
-      // and guarded on the query, so it can only ever answer for its own card.
-      // A card the visitor clicked in the dropdown was already resolved once,
-      // on the way here. Asking /api/resolve to work it out again costs half a
-      // second of the critical path for an answer we were handed. Single use
-      // and guarded on the query, so it can only ever answer for its own card.
-      let resolved = takeHandoff(query);
+      // on the way here, and an address that names its card in full was looked
+      // up with the page. Asking /api/resolve again costs half a second for an
+      // answer we were handed. The handoff is single use and guarded on the
+      // query, so it can only ever answer for its own card.
+      let resolved = takeHandoff(query) || known;
 
       if (!resolved) {
-        try {
-          const res = await fetch(`/api/resolve?q=${encodeURIComponent(query)}`).then((r) => r.json());
-          const candidates = (res && res.candidates) || [];
-          // One confident hit prices straight away; anything else is a question
-          // for the visitor, because guessing between two printings of the same
-          // number is how you price a £200 card at 60p.
-          if (candidates.length && (res.confident || candidates.length === 1)) {
-            resolved = candidates[0];
-          } else if (candidates.length) {
-            if (alive) setState({ status: "choose", query, candidates, fuzzy: !!res.fuzzy });
-            return;
-          }
-        } catch {
-          /* the resolver is an optimisation, not a gate — fall through to raw text */
+        const res = await resolveCard(splitVariant(query).base);
+        const candidates = (res && res.candidates) || [];
+        // One confident hit prices straight away; anything else is a question
+        // for the visitor, because guessing between two printings of the same
+        // number is how you price a £200 card at 60p.
+        if (candidates.length && (res.confident || candidates.length === 1)) {
+          resolved = candidates[0];
+        } else if (candidates.length) {
+          if (alive) setState({ status: "choose", query, candidates, fuzzy: !!res.fuzzy });
+          return;
         }
+        // Nothing found, or it couldn't be reached: carry on with the raw text.
       }
 
       // The condition comes off, or only sales with that very word in the title would count.
@@ -267,7 +292,7 @@ export function useCard(query, windowDays = DEFAULT_SOLD_WINDOW, initial = null)
 
       let sold, wide;
       try {
-        wide = await soldPromise;
+        wide = await ownVersion(card, searchText, query, await soldPromise);
         keep(query, card, searchText, wide, livePromise);
         sold = deriveWindow(wide, windowDays);
       } catch (err) {
@@ -313,7 +338,7 @@ export function useCard(query, windowDays = DEFAULT_SOLD_WINDOW, initial = null)
     })();
 
     return () => { alive = false; };
-  }, [query, windowDays, initial, attempt]);
+  }, [query, windowDays, initial, known, attempt]);
 
   return useMemo(() => ({ ...state, retry }), [state, retry]);
 }
@@ -337,7 +362,10 @@ export function useCard(query, windowDays = DEFAULT_SOLD_WINDOW, initial = null)
 export function derive(card, searchText, soldRes, liveRes, windowDays = DEFAULT_SOLD_WINDOW, asked = null) {
   const withQ = { ...card, q: searchText, asked: asked ?? card.asked ?? searchText };
   const comps = soldRes.comps || [];
-  const priced = priceCard(withQ, comps);
+  // A reverse holo or a ball pattern asked for by name is priced on its own sales alone.
+  const variant = splitVariant(withQ.asked).key, own = onlyVariant(comps, variant, card.name);
+  const priced = priceCard(withQ, own.mine);
+  const excludedComps = [...priced.excludedComps, ...own.others.map((c) => ({ ...c, totalPence: c.itemPricePence + (c.postagePence || 0), exclusionReason: "otherVersion" }))];
   const rec = priced.rec;
   const used = rec ? rec.included || [] : [];
 
@@ -346,7 +374,8 @@ export function derive(card, searchText, soldRes, liveRes, windowDays = DEFAULT_
   // listings up now would clear in about 12 days" and this one said nothing.
   // Counted from the guarded, UK-filtered live set below rather than the raw
   // response, so it's the same population the price used.
-  const liveGuarded = sameNumber(liveRes.comps || [], card.number);
+  const live = onlyVariant(liveRes.comps || [], variant, card.name), said = (c) => own.said.get(c._source) || live.said.get(c._source) || c.title;
+  const liveGuarded = sameNumber(live.mine, card.number);
   const liveUkCount = splitByMarket(liveGuarded, UK).chosen.length;
 
   // How often the card sells is about every sale on eBay UK, wherever the
@@ -392,7 +421,7 @@ export function derive(card, searchText, soldRes, liveRes, windowDays = DEFAULT_
     itemPence: c.itemPricePence,
     postagePence: c.postagePence || 0,
     totalPence: c.totalPence ?? c.itemPricePence,
-    title: c.title,
+    title: said(c),
     url: c._source && c._source.url,
     auction: isAuction(c),
     read: saysRead(c.title),
@@ -402,7 +431,8 @@ export function derive(card, searchText, soldRes, liveRes, windowDays = DEFAULT_
   const buyNow = listings.filter((l) => !l.auction);
 
   // What sellers picked from eBay's list, where we have looked. Not for a slab.
-  const picked = settings.subjectGrade ? null : keptBands(soldRes.kept, priced.pence);
+  // Those are of the ordinary copy, so not for another version either.
+  const picked = settings.subjectGrade || variant !== "any" ? null : keptBands(soldRes.kept, priced.pence);
   const sides = gradingSides(priced, card, settings, tokens, picked);
 
   // A figure for each condition, but only where the comps can support one. On a
@@ -419,7 +449,7 @@ export function derive(card, searchText, soldRes, liveRes, windowDays = DEFAULT_
       pence: c.totalPence ?? c.itemPricePence,
       endedAt: c._source && c._source.endedAt,
       t: c._source && c._source.endedAt ? new Date(c._source.endedAt).getTime() : 0,
-      title: c.title,
+      title: said(c),
       condition: c.condition && c.condition !== "Unknown" ? c.condition : null,
       url: c._source && c._source.url,
       askedPence: c._source?.askedPence || null
@@ -448,6 +478,7 @@ export function derive(card, searchText, soldRes, liveRes, windowDays = DEFAULT_
     rec,
     used: used.length,
     usedComps: used,
+    variant,
     sales,
     listings,
     // False when we never found out what's for sale, which isn't the same as nothing.
@@ -464,14 +495,14 @@ export function derive(card, searchText, soldRes, liveRes, windowDays = DEFAULT_
     listingFloorPence: safe.floorPence,
     liquidity,
     confidence,
-    exclusions: groupExclusions(priced.excludedComps),
+    exclusions: groupExclusions(excludedComps),
     // The same sales, dated, for the bars under the chart.
-    leftOut: priced.excludedComps.map((c) => ({
+    leftOut: excludedComps.map((c) => ({
       pence: c.totalPence ?? c.itemPricePence,
       t: c._source && c._source.endedAt ? new Date(c._source.endedAt).getTime() : 0,
       why: shortLabel(c.exclusionReason)
     })).filter((x) => x.t),
-    excludedCount: priced.excluded,
+    excludedCount: priced.excluded + own.others.length,
     viaName: priced.viaName,
     stamped: priced.stamped,
     lo: priced.lo,

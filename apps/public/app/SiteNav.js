@@ -4,6 +4,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { Wordmark } from "./ui";
 import SearchField from "./SearchField";
+import SetsMenu from "./SetsMenu";
 
 const TABS = [
   ["/", "Search", "M10 4a6 6 0 1 0 0 12 6 6 0 0 0 0-12Zm4.5 10.5L20 20", (p) => p === "/" || p.startsWith("/card")],
@@ -33,12 +34,11 @@ export default function SiteNav() {
       {path !== "/links" && <div className="topsearch"><SearchField key={path} home={home} /></div>}
       <nav className="sitenav" aria-label="Main">
         <div className="sitenav-in">
-          {TABS.map(([href, label, d, on]) => (
-            <Link key={href} href={href} aria-current={on(path) ? "page" : undefined}>
-              <svg viewBox="0 0 24 24" aria-hidden="true"><path d={d} /></svg>
-              {label}
-            </Link>
-          ))}
+          {TABS.map(([href, label, d, on]) => {
+            const inside = <><svg viewBox="0 0 24 24" aria-hidden="true"><path d={d} /></svg>{label}</>;
+            return href === "/sets" ? <SetsMenu key={href} current={on(path)}>{inside}</SetsMenu>
+              : <Link key={href} href={href} aria-current={on(path) ? "page" : undefined}>{inside}</Link>;
+          })}
         </div>
       </nav>
     </div></div>

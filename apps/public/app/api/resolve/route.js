@@ -143,7 +143,8 @@ export async function GET(request) {
 
   let usedWords = words;
   let data = await fetchByTokens(tokens);
-  if (data === null) return NextResponse.json({ ok: true, parsed, candidates: [], confident: false });
+  // Couldn't look isn't "no such card". Said as one, the page priced the typed words and showed no picture.
+  if (data === null) return NextResponse.json({ ok: false, error: "Couldn't look that card up just now." }, { status: 503 });
 
   let parsedFor = parsed;
   let lastRows = null;

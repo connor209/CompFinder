@@ -7,6 +7,7 @@
 import { setTotal } from "../../apps/public/lib/set-totals.js";
 import { SV_ERA } from "../../apps/public/lib/strays.js";
 import { PATTERN_SETS, isLow } from "../../apps/public/lib/printings.js";
+import { printingOf } from "../../apps/public/lib/printing-of.js";
 
 /** What one search holds, and the longest search /api/price takes. */
 export const PER_SEARCH = 12, LONGEST = 120;
@@ -149,23 +150,7 @@ export function gapsIn(cards, { used, guide, tracked = [], min = 100, least = 5 
 }
 
 const esc = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-const PATTERN = /\((?:[^)]*\b(?:ball|energy|rocket|symbol|pattern)\b[^)]*)\)|\b(?:pok[eé]|love|friend|quick|dusk|great|ultra|master)\s*-?\s*ball\b|\benergy\s+(?:symbol|pattern|reverse)\b|\brocket\s+(?:symbol|pattern|reverse)\b/giu;
-const REVERSE = /\brev(?:erse)?\b(?:[\s-]*(?:holo(?:foil)?|foil))?/giu, COSMOS = /\bcosmos?\b(?:\s*holo)?/giu;
-
-/**
- * Which printing a title is of: plain, reverse, energy, cosmos, pokeball,
- * masterball, or ball for any other. A Master Ball pattern sells for many times
- * the Poke Ball one, so a title naming both is neither. The
- * card's own name goes first, or "Ultra Ball" is a ball pattern and "Prism
- * Energy" an energy one. `title` comes back without the printing's words, so the
- * pricing rules judge it as the card and not as "a different printing".
- */
-export function printingOf(title, name) {
-  const own = String(name || "").trim(), rest = own ? String(title).replace(new RegExp(esc(own).replace(/['’]/g, "['’]?"), "iu"), " \u0001 ") : String(title);
-  const pattern = (rest.match(PATTERN) || []).join(" ");
-  const kind = /ball\b/i.test(pattern) ? (/master/i.test(pattern) ? (/pok[eé]/i.test(pattern) ? "ball" : "masterball") : /pok[eé]/i.test(pattern) ? "pokeball" : "ball") : pattern ? "energy" : rest.search(COSMOS) >= 0 ? "cosmos" : rest.search(REVERSE) >= 0 ? "reverse" : "plain";
-  return { kind, title: kind === "plain" ? String(title) : rest.replace(PATTERN, " ").replace(COSMOS, " ").replace(REVERSE, " ").replace("\u0001", own).replace(/\s+/g, " ").trim() };
-}
+export { printingOf };
 
 const SHOP = /\b(?:stamp(?:ed)?|staff|pre[\s-]?release|promo(?:tional)?s?|sealed|exclusive|gamestop|eb games|best buy|pok[eé]mon cent(?:er|re)|jumbo|oversized|miscuts?|misprints?|error|inverted|play\s?sets?|professor program|play!?\s*pok[eé]mon|pok[eé]mon day|prize pack|swirls?|texture shift|damaged|art print|display mount|korean|lots?|others)\b|(?<![\/#\d])(?:[2-9]|[1-4]\d)[\s-]cards?\b|\+\s*\d+\s+cards?\b/iu;
 /**

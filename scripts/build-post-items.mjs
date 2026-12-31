@@ -18,10 +18,12 @@ import { readFileSync, writeFileSync, existsSync, mkdirSync } from "node:fs";
 import { join } from "node:path";
 import { cardFromRow } from "../apps/public/lib/card-query.js";
 import { slugify } from "../apps/public/lib/slug.js";
-import { windowDates } from "../apps/public/lib/market/build.js";
+import { indexDates, windowDates } from "../apps/public/lib/market/build.js";
 import { laneForDate } from "../apps/public/lib/market/facts.js";
 import { pokemonIndex } from "../apps/public/lib/market/pokemon.js";
 import { POKEMON_ROW } from "../apps/public/lib/market/items.js";
+import { eraOf } from "../apps/public/lib/eras.js";
+import { SEALED_ERAS_ROW, sealedEras } from "../apps/public/lib/market/sealed-eras.js";
 import { judgeMove } from "../apps/public/lib/market/signals.js";
 import { makeRest, pool, chunks } from "./lib/rest.mjs";
 import { savedDays } from "./lib/whole-days.mjs";
@@ -292,6 +294,18 @@ if (!sure) for (const it of items) {
   if (was && !groups.length && it.kind === "sealed") it.name = was.name;
 }
 
+// -- sealed by era ------------------------------------------------------------
+const quarter = windows.quarter, eraDates = quarter ? indexDates(held, asOf).filter((d) => d >= quarter) : [];
+if (quarter && !eraDates.includes(quarter)) eraDates.unshift(quarter);
+if (windows.month && !eraDates.includes(windows.month)) eraDates.push(windows.month);
+eraDates.sort();
+const inEra = new Map(items.filter((r) => r.kind === "sealed" && r.lang === "en").map((r) => [r.id, eraOf(r)?.key]).filter(([, e]) => e).map(([id, era]) => [id, { era, days: new Map() }]));
+await pool(eraDates.flatMap((day) => chunks([...inEra.keys()], 200).map((ids) => ({ day, ids }))), 6, async ({ day, ids }) => {
+  for (const r of await call(`cm_price_history?select=cardmarket_id,trend,low&as_of=eq.${day}&cardmarket_id=in.(${ids})`)) inEra.get(Number(r.cardmarket_id))?.days.set(day, { trend: Number(r.trend), low: Number(r.low) });
+});
+for (const [id, p] of inEra) if (latest.has(id)) p.days.set(asOf, { trend: Number(latest.get(id).trend), low: Number(latest.get(id).low) });
+const eras = sealedEras([...inEra.values()], { dates: [...new Set([...eraDates, asOf])], asOf, month: windows.month, quarter });
+
 // -- the Studio's menus -------------------------------------------------------
 const tallyBy = (rows, k, make) => {
   const m = new Map();
@@ -324,6 +338,7 @@ skipped.sort((a, b) => (b.row.trend || 0) - (a.row.trend || 0)).slice(0, dry ? 6
 const types = tallyBy(items.filter((r) => r.kind === "card"), (r) => r.card_type || "unknown", (r) => ({ name: r.card_type }));
 console.log(`\ncard types: ${types.map((t) => `${t.name} ${t.count}`).join(", ")}`);
 console.log(`facets: ${facets.sets.length} sets, ${facets.artists.length} artists, ${facets.rarities.length} rarities · ${items.length} items`);
+console.log(`sealed by era, from ${quarter}: ${eras.map((e) => `${e.key} ${e.quarter == null ? "too few" : `${(e.quarter * 100).toFixed(1)}% (30 days ${e.month == null ? "too few" : `${(e.month * 100).toFixed(1)}%`}, ${e.n} products)`}`).join(" · ")}`);
 console.log(`Pokémon with a priced card: ${pokemon.length}`);
 
 if (dry) { console.log("\nDry run: nothing written."); process.exit(0); }
@@ -332,7 +347,7 @@ if (items.length < 1500 || nSealed < 300 || items.length < stored.size * 0.6) {
   console.error(`Only ${items.length} items (${nSealed} sealed, ${stored.size} saved now); refusing to replace them.`); process.exit(1);
 }
 await pool(chunks(items, 500), 4, (c) => upsert("post_items", c, "id"));
-await upsert("post_facets", [{ id: 1, payload: facets, as_of: asOf }, { id: POKEMON_ROW, payload: { asOf, pokemon }, as_of: asOf }], "id");
+await upsert("post_facets", [{ id: 1, payload: facets, as_of: asOf }, { id: POKEMON_ROW, payload: { asOf, pokemon }, as_of: asOf }, { id: SEALED_ERAS_ROW, payload: { asOf, month: windows.month, quarter, eras }, as_of: asOf }], "id");
 await remove("post_items", `as_of=lt.${asOf}`);
 // A second run in a day finds the first one's rows with today's date on.
 const have = new Set(items.map((r) => r.id)), gone = [...stored.keys()].filter((id) => !have.has(id));

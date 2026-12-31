@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
+import { CardArt } from "./ui";
 import { CONDITION_CHOICES } from "@/lib/condition-ask";
 import { cardHref } from "@/lib/windows";
 import { queryForCard } from "@/lib/card-query";
@@ -135,6 +136,7 @@ export default function SearchField({ home = false }) {
             <p className="sugs-h">You looked at <button type="button" className="link" onClick={() => setRecent(clearRecent())}>Clear</button></p>
             {recent.map((r) => (
               <button key={r.q} type="button" onClick={() => goToRecent(r)}>
+                <CardArt src={r.image} alt="" className="mini" />
                 <span className="nm">{r.name}</span>
                 <span className="mt">{[r.number, r.set].filter(Boolean).join(" · ")}</span>
               </button>
@@ -151,6 +153,7 @@ export default function SearchField({ home = false }) {
                 onMouseEnter={() => setActive(i)}
                 onClick={() => goToCard(c)}
               >
+                <CardArt src={c.image} alt="" className="mini" />
                 <span className="nm">{c.name}</span>
                 <span className="mt">{[c.number, c.set].filter(Boolean).join(" · ")}</span>
               </button>

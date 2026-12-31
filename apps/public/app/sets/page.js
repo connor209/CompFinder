@@ -1,3 +1,4 @@
+import { eraByKey, eraOf, ERAS } from "@/lib/eras";
 import { setsView } from "./sets-view";
 import { fullDate } from "@/lib/upcoming";
 import { CardArt } from "../ui";
@@ -63,25 +64,33 @@ export async function generateMetadata() {
   };
 }
 
-export default async function SetsPage() {
+export default async function SetsPage({ searchParams }) {
+  const era = eraByKey(String((await searchParams)?.era || ""));
   // THIS PAGE MUST NOT 500, and it did — twice. It is linked from the front
   // page, so a failure here removes the only route into 92 sets and hands the
   // visitor an error with nowhere to go.
   //
   // So setsView never throws: with no database at all it still lists the sets.
-  const { sets, soon, complete, ranked, rest } = await setsView();
+  const view = await setsView(), { complete, ranked } = view;
+  // Every address here keeps the one canonical, /sets: an era is a way through it, not another page.
+  const mine = (s) => !era || eraOf(s)?.key === era.key, sets = view.sets.filter(mine), rest = view.rest.filter(mine), soon = view.soon.filter(mine);
+  const some = new Set([...view.sets, ...view.rest].map((s) => eraOf(s)?.key));
 
   const priced = sets.filter((s) => s.totalPence != null);
 
   return (
     <main>
-      <PageHead title="Pokémon sets" info={
+      <PageHead title={era ? `${era.label} sets` : "Pokémon sets"} info={
         <>
           <span>The figure on a set is what its {ranked ? "most expensive cards" : "cards"} come to together, from what each really sold for on eBay UK. It isn&rsquo;t the price of a sealed box.</span>
           <span>Graded, damaged, fake and bundled copies aren&rsquo;t counted.</span>
           {!ranked && priced.length < sets.length && <span>{sets.length - priced.length} {sets.length - priced.length === 1 ? "set is" : "sets are"} waiting on their next refresh{complete ? "" : ", so check back shortly"}.</span>}
         </>}>Tap one to see every card in it.</PageHead>
       <div className="sheet"><div className="screen">
+        <nav className="subtabs eras" aria-label="Eras">
+          <a href="/sets" aria-current={era ? undefined : "page"}>All eras</a>
+          {ERAS.filter((e) => some.has(e.key)).map((e) => <a key={e.key} href={`/sets?era=${e.key}`} aria-current={era?.key === e.key ? "page" : undefined}>{e.label}</a>)}
+        </nav>
         {soon.map((s) => (
           <p className="body" key={s.slug} style={{ marginBottom: 24 }}>
             {s.out ? "Just out" : "Coming next"}: <a className="link" href={`/set/${s.slug}`}>{s.name}</a>, {s.out ? `released on ${fullDate(s.released)}. Prices start once enough cards have sold.` : `in UK shops on ${fullDate(s.released)}.`}
@@ -109,12 +118,12 @@ export default async function SetsPage() {
 
         {rest.length > 0 && (
           <section className="setlist">
-            <h2>Every other set</h2>
+            <h2>{era ? `Every other ${era.label} set` : "Every other set"}</h2>
             <div className="pills">{rest.map((s) => <a className="pill" key={s.slug} href={`/set/${s.slug}`}><b>{s.name}</b>{s.released && <span>{s.released.slice(0, 4)}</span>}</a>)}</div>
           </section>
         )}
         <p className="body" style={{ marginTop: 26 }}>
-          Or browse <a className="link" href="/pokemon">cards by Pokémon</a>, <a className="link" href="/sealed">sealed boxes</a> and <a className="link" href="/japanese">Japanese cards</a>
+          Or browse <a className="link" href="/pokemon">cards by Pokémon</a>, <a className="link" href={era ? `/sealed?era=${era.key}` : "/sealed"}>{era ? `${era.label} sealed boxes` : "sealed boxes"}</a> and <a className="link" href="/japanese">Japanese cards</a>
         </p>
       </div></div>
     </main>

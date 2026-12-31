@@ -4,6 +4,7 @@ import { windowFromParam } from "@/lib/windows";
 import { pokemonLinks } from "../../pokemon/cached";
 import { pokemonInQuery, pokemonOn } from "@/lib/market/pokemon";
 import { articlePath, articlesAbout } from "@/lib/articles";
+import { knownCard } from "@/lib/known-card";
 import { rankedCards } from "@/lib/ranked-store";
 import { serverCard, findPublished, siblingsOf, cardPageDirectives } from "@/lib/card-page";
 
@@ -38,6 +39,10 @@ const cachedServerCard = unstable_cache(
   ["server-card"],
   { revalidate: 120, tags: ["soldcomps-cache"] }
 );
+
+/** Which card this is, for its picture and name while the price is looked up. Null when we can't say or can't look. */
+const cachedKnown = unstable_cache((query) => knownCard(query), ["known-card"], { revalidate: 3600 });
+const known = (query) => cachedKnown(query).catch((err) => { console.error("card page:", err?.message); return null; });
 
 export async function generateMetadata({ params }) {
   const { q } = await params;
@@ -103,8 +108,9 @@ export default async function CardPage({ params, searchParams }) {
   // the HTML. Everything else — and any published card not currently warm —
   // gets null and the browser fetches exactly as it did before. Reading only;
   // a crawler never costs a SoldComps request. See lib/card-page.js.
-  const [initial, pokemon] = await Promise.all([
+  const [initial, card, pokemon] = await Promise.all([
     cachedServerCard(query, window),
+    known(query),
     pokemonLinks(published ? pokemonOn(published.name) : pokemonInQuery(query))
   ]);
 
@@ -113,6 +119,6 @@ export default async function CardPage({ params, searchParams }) {
   // and the strip simply doesn't render.
   const { set, siblings } = siblingsOf(query, 6, ranked);
 
-  return <CardScreen query={query} initial={initial} set={set} siblings={siblings} pokemon={pokemon}
+  return <CardScreen query={query} initial={initial} known={card} set={set} siblings={siblings} pokemon={pokemon}
     articles={articlesAbout({ q: published?.q || query }).map((a) => ({ slug: a.slug, title: a.title, path: articlePath(a) }))} />;
 }

@@ -13,6 +13,8 @@
  * place) and the comp-matching tokens (or the engine filters them back out).
  */
 
+import { printingOf } from "./printing-of.js";
+
 export const VARIANTS = [
   {
     key: "any",
@@ -22,7 +24,7 @@ export const VARIANTS = [
     // standard printing" — named honestly rather than implying it spans them.
     hint: "Standard printing"
   },
-  { key: "reverse", label: "Reverse Holo", terms: ["reverse holo"], hint: "Foil pattern across the card body" },
+  { key: "reverse", label: "Reverse holo", terms: ["reverse holo"], hint: "Foil pattern across the card body" },
   { key: "cosmos", label: "Cosmos Holo", terms: ["cosmos holo"], hint: "Starry foil, mostly promos" },
   { key: "cracked", label: "Cracked Ice", terms: ["cracked ice"], hint: "Shattered-glass foil" },
   { key: "pokeball", label: "Poké Ball", terms: ["poke ball"], hint: "Ball-pattern foil" },
@@ -35,6 +37,49 @@ const BY_KEY = Object.fromEntries(VARIANTS.map((v) => [v.key, v]));
 
 export function variantByKey(key) {
   return BY_KEY[key] || BY_KEY.any;
+}
+
+const ENDS = [["reverse", /\s+rev(?:erse)?(?:[\s-]+(?:holo(?:foil)?|foil))?$/i], ["pokeball", /\s+pok[eé][\s-]*ball(?:\s+pattern)?$/i], ["masterball", /\s+master[\s-]*ball(?:\s+pattern)?$/i],
+  ["cosmos", /\s+cosmos(?:\s+holo)?$/i], ["cracked", /\s+cracked\s+ice$/i], ["firsted", /\s+1st\s+ed(?:ition)?$/i], ["shadowless", /\s+shadowless$/i]];
+
+/**
+ * "Oddish 001 Lost Origin reverse holo" as the card and the version asked for.
+ * Only off the end, and only after a card number: "Poke Ball" and "Master Ball"
+ * are cards too, and Reverse Valley is a Stadium.
+ */
+export function splitVariant(query) {
+  const text = String(query || "").replace(/\s+/g, " ").trim();
+  for (const [key, re] of ENDS) {
+    const base = text.replace(re, "");
+    if (base !== text && /\s\S*\d/.test(base)) return { base, key };
+  }
+  return { base: text, key: "any" };
+}
+
+/** The same card's address in one of its versions. "plain" is what the set sweeps call the ordinary copy. */
+export const withVariant = (q, key) => [q, ...variantByKey(key).terms].join(" ");
+
+const SAYS = { cosmos: /\bcosmos\b/i, cracked: /\bcracked[\s-]*ice\b/i, firsted: /\b1st[\s-]*ed/i, shadowless: /\bshadowless\b/i };
+
+/**
+ * The sales that are the version asked for, and the ones that aren't. The engine
+ * tells a reverse holo from an ordinary copy by itself; it knows nothing of ball
+ * patterns, so those are read here and handed over with the printing's words
+ * taken out, as the set sweeps do. `said` is each changed title as it was.
+ */
+export function onlyVariant(comps, key, name) {
+  const said = new Map();
+  if (!key || key === "any") return { mine: comps, others: [], said };
+  const mine = [], others = [];
+  for (const c of comps) {
+    if (SAYS[key]) { (SAYS[key].test(c.title || "") ? mine : others).push(c); continue; }
+    const p = printingOf(c.title, name);
+    if (key === "reverse" ? /ball$/.test(p.kind) : p.kind !== key) { others.push(c); continue; }
+    if (key === "reverse") { mine.push(c); continue; }
+    said.set(c._source, c.title);
+    mine.push({ ...c, title: p.title });
+  }
+  return { mine, others, said };
 }
 
 /** Extra words for the eBay search, so the right listings come back at all. */

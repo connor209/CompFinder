@@ -27,6 +27,13 @@ export const CHANGELOG = [
   {
     date: "2026-12-31",
     changes: [
+      "Tap a card and its picture and name are there straight away, while we're still finding the price. Some cards we have a picture for were coming up without one, like Oddish 001 from Lost Origin. When one request failed, the page carried on without knowing which card it was.",
+      "Which version is yours? That's now at the top of a card's page, and under each card on its set page, so you can go straight to the reverse holo or the Master Ball one.",
+      "Picking a Poke Ball, Master Ball, cosmos holo or 1st Edition copy used to show the ordinary card's price. Each is now priced on its own sales, and if there aren't enough we say so.",
+      "The search box shows a picture of each card it suggests.",
+      "Our charts are smoother and easier to read. On a card's page the line is what it's been selling for, the small dots are the sales, and most people paid between the two dashed lines.",
+      "Set pages have bigger pictures, rarities to filter by, how much of the set you own, and a tab for its boxes and packs.",
+      "You can look through sets and sealed product by era, from the menu under Sets or on the pages themselves. Sealed also shows which eras are going up or down, going by European prices.",
       "Older cards worth £50 or more are getting a separate price for near mint, lightly played, moderately played and heavily played, from the condition UK sellers picked on eBay. Each shows how many sold and when the last one did. We do a few each day, so it takes about a month to get round them all. Where fewer than three sold, we say so and don't guess.",
       "When a seller accepts a best offer, eBay's sold list still shows what they asked. That made some prices a little high. Where we can find what was really paid, we now use that, and the workings say so.",
       "Your collection ignored the condition you picked: a heavily played card counted for as much as a near mint one. Now it takes the price for that condition, where enough sold in it. Often they haven't, so other worn cards are marked \"not adjusted for wear\", and we tell you how much of your total that is.",

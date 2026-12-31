@@ -4,7 +4,7 @@ import Link from "next/link";
 import { CHANGED, readHoldings, readWatch, today, writeHoldings, writeWatch } from "@/lib/collection";
 
 /** Watch this card / I own this card. Both write to this device and nowhere else. */
-export default function KeepButtons({ card }) {
+export default function KeepButtons({ card, printing = "plain" }) {
   const [watching, setWatching] = useState(false);
   const [owned, setOwned] = useState(0);
   const [full, setFull] = useState(false);
@@ -30,8 +30,8 @@ export default function KeepButtons({ card }) {
       <button type="button" className="btn ghost"
         onClick={() => {
           const list = readHoldings();
-          const same = list.find((h) => h.id === card.id && (h.condition === "Unknown" || (h.condition === "NM" && !h.said)) && h.printing === "plain" && h.costPence == null && !h.ownPence);
-          save(writeHoldings(same ? list.map((h) => (h === same ? { ...h, qty: h.qty + 1 } : h)) : [{ ...row, key: `${card.id}-${Date.now()}`, qty: 1, condition: "Unknown" }, ...list]));
+          const same = list.find((h) => h.id === card.id && (h.condition === "Unknown" || (h.condition === "NM" && !h.said)) && h.printing === printing && h.costPence == null && !h.ownPence);
+          save(writeHoldings(same ? list.map((h) => (h === same ? { ...h, qty: h.qty + 1 } : h)) : [{ ...row, key: `${card.id}-${Date.now()}`, qty: 1, condition: "Unknown", printing }, ...list]));
         }}>
         {owned ? `I own ${owned}, add another` : "I own this"}
       </button>

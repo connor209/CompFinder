@@ -29,6 +29,22 @@ export function cardsOfSet(rows) {
   return [...by.values()].sort(byNumber);
 }
 
+/** The sealed product people ask about: the full booster box, or failing that an Elite Trainer Box. Never a half box or a shop's own. */
+export function headlineBox(sealed) {
+  for (const [type, label] of [["booster-box", "Booster box"], ["elite-trainer-box", "Elite Trainer Box"]]) {
+    const all = sealed.filter((s) => s.sealedType === type && s.pence > 0 && !/\(|pok[eé]mon center|1st edition|half|case/i.test(s.name));
+    if (all.length === 1) return { ...all[0], label };
+  }
+  return null;
+}
+
+/** Each rarity in the set and how many, most common first. */
+export function raritiesOf(cards) {
+  const n = new Map();
+  for (const c of cards) if (c.rarity) n.set(c.rarity, (n.get(c.rarity) || 0) + 1);
+  return [...n].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0], "en"));
+}
+
 /** The one figure a card is shown and ordered by, and what kind it is. UK sold prices come first; nothing else is ever called one. */
 export function figureOf(card) {
   const plain = card.versions.find((v) => v.printing === "plain");

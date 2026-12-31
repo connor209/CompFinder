@@ -14,6 +14,7 @@
 export const EXCLUSION_LABELS = {
   nameMismatch: "Different card",
   variantMismatch: "Reverse holo, not the plain print",
+  otherVersion: "Another version of this card",
   graded: "Graded slabs (PSA, ACE, CGC)",
   // The mirror image, for a search that named a grade: there the slabs are the
   // evidence and the raw copies are the contamination.
@@ -43,7 +44,7 @@ export const EXCLUSION_LABELS = {
 
 /** The same reasons in a word or two, for a short list. */
 const SHORT = {
-  nameMismatch: "Other card", variantMismatch: "Other printing", graded: "Slab", rawCopy: "Raw copy", otherGrade: "Other grade",
+  nameMismatch: "Other card", variantMismatch: "Other printing", otherVersion: "Other version", graded: "Slab", rawCopy: "Raw copy", otherGrade: "Other grade",
   multiCardLot: "Bundle", bundle: "Bundle", pickYourOwn: "Pick-list", notACard: "Not a card", proxy: "Fake", nonUkLocation: "Overseas",
   foreignPrint: "Not English", setMismatch: "Other set", catalogMismatch: "Other item", catalogSignal: "Other item",
   promoVariant: "Promo", stampedCopy: "Stamped", preorder: "Pre-order", reprint: "Reprint", likelyReprint: "Likely reprint", plainPrinting: "Unstamped", priceOutlier: "Far too dear", priceOutlierLow: "Far too cheap",

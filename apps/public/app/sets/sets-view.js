@@ -24,6 +24,9 @@ export async function setsView() {
   const [v, others] = await Promise.all([rankedSets(), facets().catch((err) => { console.error("/sets, the rest:", err?.message); return []; })]);
   const seen = withUpcoming(v.sets), has = new Set([...v.sets, ...(seen.soon || [])].map((s) => s.slug));
   // Every other English set we hold cards for. Each has a page listing them.
+  // A set off the hand-made list has no release date, and its era is read from one.
+  const dates = new Map(others.map((s) => [s.slug, s.released]));
+  seen.sets = (seen.sets || v.sets).map((s) => (s.released ? s : { ...s, released: dates.get(s.slug) || null }));
   return { ...v, ...seen, rest: others.filter((s) => !has.has(s.slug)) };
 }
 

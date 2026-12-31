@@ -603,6 +603,13 @@ stream` (the relay, only while streaming).
   filed under the number it prints, which printing it is off real titles, that UK-only
   searches are ours alone and kept where no page reads them, and that the test saves nothing.
 
+- `scripts/check-versions.mjs` — which card and which version of it an address means, mostly the
+  refusals ("Poke Ball 185" is a card, not a pattern), that a version is priced on its own sales,
+  and that the picture is up before the price.
+
+- `scripts/check-eras.mjs` — which era a set is in, how sealed has moved in each and when it says
+  too few, and that a smooth chart line never passes its own points.
+
 Every case in the first two is a real expansion code or a real sold-listing title. The
 false-positive cases matter more than the true ones: each is something a draft
 rule wrongly excluded, kept so a later "obvious" widening of a pattern fails
@@ -1442,8 +1449,11 @@ cards sitting at an angle. `apps/public/app/globals.css` holds the tokens.
   in a paragraph. New copy: one short line, and the rest in there.
 - **`app/Brand.js` is server-safe** (no `"use client"`): `Mark`, `Lockup` for
   the PNG routes, `Note`, `PageHead`. So is `app/Pct.js`.
-- **Every sale is a dot** on the card page (`SalesChart.js`), with a bar a day
-  under it for how many were left out; the reasons are listed below the chart.
+- **Charts are one smooth green line, filled underneath, with dashed lines and dates**
+  (2026-12-31, after Pulse's). `lib/smooth.js` draws it and never bulges past a point. Always
+  green on its own (`LINE`): a red chart beside "+10% in 30 days" says two things.
+- **Every sale is a dot** on the card page (`SalesChart.js`), small, around a line of the middle of
+  each day's sales; most people paid between the dashed lines. Sales left out are listed below it.
   A sale miles off its neighbours (`splitOdd()`) is named under the chart, not
   drawn, and still counts: chart only, never the price. `lib/sold-stats.js` owns the
   summaries: "most people paid" is the range less the top and bottom fifth, and
@@ -1765,6 +1775,23 @@ losing a price. Core has the same two gaps. The app has its own copy: next secti
   rule misses. ACE SPEC, "good for ace grading" and Ace Trainer are pinned as raw.
 - **"In 90 days" is only said when it is.** `salesSince()` gives the day a capped
   search really starts, and the page, picture and shared words use it.
+
+## Which card, which version, which era (Last Comp, 2026-12-31)
+
+- **`lib/known-card.js` works out the card on the server**, off its own address, so the picture and
+  name are in the page before eBay is asked. Only an exact match, or nobody. One failed
+  `/api/resolve` used to price the bare words with no picture, set or versions.
+- **A version is words at the end of the address** (`splitVariant()`): "... reverse holo", "... master
+  ball". Each is priced on its own sales alone (`onlyVariant()`); before this every version but the
+  reverse holo showed the ordinary card's price. Under three of them, one more search asks by name.
+- **Versions are picked at the top of the card page and under each card on a set page.** A set never
+  swept still offers the reverse, by `NO_REVERSE` in `lib/printings.js`. Those links are `nofollow`.
+- **`lib/eras.js` is the one list of eras**: dates, English and Japanese, plus names for promos and
+  kits. No date and no name means no era. The Sets menu, `/sets?era=` and `/sealed?era=` read it.
+- **How sealed has moved by era** is row 10 of `post_facets`, from `build-post-items.mjs`
+  (`lib/market/sealed-eras.js`). Cardmarket's sealed trend runs away on few sales (Diamond & Pearl
+  +55% against +9% for the cheapest box), so it is measured both ways and the smaller is shown, on 20
+  products or more. Until the job has run, nothing shows.
 
 ## The same two guards in the app's house pricing (2026-12-28)
 

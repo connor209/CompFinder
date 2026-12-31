@@ -30,7 +30,7 @@ if (!dry) try { await call("slab_sales?select=card_id&limit=1"); } catch (err) {
   console.log("::warning::Graded sales aren't kept yet: run supabase/migrations/068_slab_sales.sql."); process.exit(0);
 }
 
-const rules = fingerprint(["apps/public/lib/slab-sales.js", "scripts/lib/bulk-sold.mjs"]);
+const rules = fingerprint(["apps/public/lib/slab-sales.js", "apps/public/lib/printing-of.js", "scripts/lib/bulk-sold.mjs"]);
 const last = (await call(`post_facets?select=payload&id=eq.${ROW}`))[0]?.payload;
 // An hour's overlap: a search can be saved while this is reading.
 const since = !all && last?.rules === rules ? new Date(Date.parse(last.at) - 3600000).toISOString() : null;

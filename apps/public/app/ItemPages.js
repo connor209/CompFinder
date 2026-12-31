@@ -4,9 +4,11 @@ import { CardArt } from "./ui";
 import { MarketTabs } from "./market/parts";
 import { Pct } from "./Pct";
 import { Note, PageHead } from "./Brand";
+import { ERAS, eraByKey } from "@/lib/eras";
+import SealedEras from "./SealedEras";
 import { LANES } from "@/lib/market/facts";
 import { longDate, money } from "@/lib/market/format";
-import { LANGS, SEALED_TYPES, itemPath, loadFacets, loadItems } from "@/lib/market/items";
+import { LANGS, SEALED_TYPES, itemPath, loadFacets, loadItems, loadSealedEras } from "@/lib/market/items";
 import { siteUrl } from "@/lib/indexing";
 
 /**
@@ -34,7 +36,7 @@ const LISTS = {
     count: "Japanese cards", none: "No Japanese cards match that.", example: "Such as Pikachu"
   }
 };
-const FILTERS = ["q", "type", "lang", "set", "min", "max", "sort", "page"];
+const FILTERS = ["q", "type", "era", "lang", "set", "min", "max", "sort", "page"];
 const ORDERS = [["value", "Most expensive"], ["cheap", "Cheapest"], ["up", "Rising, 30 days"], ["new", "Newest"]];
 const SIZE = 48;
 
@@ -106,6 +108,7 @@ export async function ItemList({ which, searchParams }) {
   const f = {
     q: one(p, "q").slice(0, 60),
     type: sealed ? pick("type", SEALED_TYPES) : "",
+    era: sealed && eraByKey(one(p, "era")) ? one(p, "era") : "",
     lang: sealed ? pick("lang", LANGS) : "",
     set: /^[a-z0-9-]{1,80}$/.test(one(p, "set")) ? one(p, "set") : "",
     min: sealed || !pounds(one(p, "min")) ? "" : one(p, "min"),
@@ -113,9 +116,10 @@ export async function ItemList({ which, searchParams }) {
     sort: ORDERS.some(([k]) => k === one(p, "sort")) ? one(p, "sort") : "value"
   };
   const page = Math.min(1000, Math.max(1, parseInt(one(p, "page"), 10) || 1));
-  const [res, facets] = await Promise.all([
-    loadItems({ ...list.where, ...(f.lang && { lang: f.lang }), q: f.q, set: f.set, sealedType: f.type, min: pounds(f.min), max: pounds(f.max), sort: f.sort, page, size: SIZE }),
-    facetsOnce()
+  const [res, facets, moved] = await Promise.all([
+    loadItems({ ...list.where, ...(f.lang && { lang: f.lang }), q: f.q, set: f.set, era: f.era, sealedType: f.type, min: pounds(f.min), max: pounds(f.max), sort: f.sort, page, size: SIZE }),
+    facetsOnce(),
+    sealed ? loadSealedEras() : null
   ]);
   const sets = (facets?.sets || []).filter((s) => s.kind === list.where.kind && (sealed || s.lang === "ja"));
   const href = (n) => {
@@ -133,10 +137,13 @@ export async function ItemList({ which, searchParams }) {
         </>}>{list.lead}</PageHead>
       <div className="sheet"><div className="screen">
         <MarketTabs on={list.path} />
-        <form className={`panel filters${sealed ? " five" : ""}`} action={list.path}>
+        {/* Above the list, until somebody is looking for something in it. */}
+        {moved && !f.q && !f.set && page === 1 && <SealedEras data={moved} era={f.era} />}
+        <form className={`panel filters${sealed ? " six" : ""}`} action={list.path}>
           <label>Name<input name="q" defaultValue={f.q} placeholder={list.example} /></label>
           {sealed ? (
             <>
+              <label>Era<select name="era" defaultValue={f.era}><option value="">All eras</option>{ERAS.map((e) => <option key={e.key} value={e.key}>{e.label}</option>)}</select></label>
               <label>Type<select name="type" defaultValue={f.type}><option value="">All types</option>{Object.entries(SEALED_TYPES).map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select></label>
               <label>Language<select name="lang" defaultValue={f.lang}><option value="">Any</option>{Object.entries(LANGS).map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select></label>
             </>

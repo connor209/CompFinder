@@ -5,6 +5,7 @@ import { loadSetBoard } from "@/lib/set-board-store";
 import { MIN_RANKED, TOP } from "@/lib/set-board";
 import { findUpcoming } from "@/lib/upcoming";
 import { loadSetVersions } from "@/lib/printings-store";
+import { loadItems } from "@/lib/market/items";
 import { versionsOf } from "@/lib/printings";
 
 /**
@@ -22,7 +23,7 @@ const published = unstable_cache((slug) => loadSetCards(slug), ["set-cards"], TE
 /**
  * Every card in the set, or null when it can't be read, and then the page shows
  * the cards `view` has. A card priced there keeps that price here. Reverse holos
- * and ball patterns are only for sets the sweeps have been over.
+ * and ball patterns only have prices in sets the sweeps have been over.
  */
 export const everyCard = cache(async (view) => {
   let all = null;
@@ -32,9 +33,13 @@ export const everyCard = cache(async (view) => {
   return { to: all.to, cards: all.cards.map(({ found, ...c }) => {
     const k = known.get(c.q), price = k?.pence ? k : null;
     return { ...c, page: Boolean(k), versions: all.to ? versionsOf({ set: view.name, row: c, found, gauges: all.gauges, guide: c.guide, known: price })
-      : [{ printing: "plain", label: "Ordinary", ...(price && { pence: price.pence, used: price.used }) }] };
+      : versionsOf({ set: view.name, row: c, known: price }) };
   }) };
 });
+
+/** The set's boxes, tins and packs, most expensive first. None when they can't be read: the cards are what the page is for. */
+const sealed = unstable_cache(async (slug) => { const r = await loadItems({ kind: "sealed", lang: "en", set: slug, size: 60 }); if (!r) throw new Error("couldn't read them"); return r.rows; }, ["set-sealed"], { revalidate: 3600 });
+export const sealedOf = (slug) => sealed(slug).catch((err) => { console.error("set sealed:", err?.message); return []; });
 
 /** null is "no such set". A read that failed on a set only the ranking knows throws, so it is never a 404. */
 export const setView = cache(async (slug) => {

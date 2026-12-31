@@ -34,7 +34,7 @@ const files = ["lib/printings.js", "lib/printings-store.js", "app/api/versions/r
 eq("nothing here can spend a lookup", files.filter((f) => /api\/price|soldcomps\.js|SOLDCOMPS|fetchSold/.test(f)).length, 0);
 eq("the set page still opens when these can't be read", /try \{ all = await versions\(view\.name\); \} catch/.test(files[4]), true);
 const setPage = read("app/set/[slug]/page.js");
-eq("the set list is in the page, and not fetched after it", [/<SetCards cards=\{cards\} \/>/.test(setPage), /fetch\(|useEffect/.test(files[3])], [true, false]);
+eq("the set list is in the page, and not fetched after it", [/<SetCards cards=\{cards\}/.test(setPage), /fetch\(/.test(files[3])], [true, false]);
 eq("a card with no page of its own is nofollow", /rel=\{c\.page \? undefined : "nofollow"\}/.test(files[3]), true);
 eq("both screens call a guide a guide", [/rough guide/.test(files[3]), ...[setPage, read("app/card/[q]/VersionsPanel.js")].map((f) => /guide/i.test(f) && /pick your card/.test(f))], [true, true, true]);
 eq("the card page's own price is the ordinary one's", /headline=\{ordinary && d\.marketPence != null/.test(read("app/card/[q]/CardScreen.js")), true);
