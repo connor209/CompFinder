@@ -150,6 +150,11 @@ async function sweep({ set, total, rows, held, guide, tracked }, passes, { most 
     console.log(`\nevery card: ordinary | reverse | Poke Ball | Master Ball, each a price and how many sales`);
     for (const r of rows) console.log(`  ${r.collector_number} ${r.name.slice(0, 27).padEnd(28)}${["plain", "reverse", "pokeball", "masterball"].map((k) => { const p = prices.get(r.cardmarket_id)[k]; return (p ? `${p.pence == null ? "-" : pounds(p.pence)} (${p.used})` : "").padEnd(16); }).join("")}`);
   }
+  // Every list, so somebody can see which ones a guide was made of.
+  if (listed(set)) for (const c of [...new Map(lists.map((x) => [x._source?.itemId, x])).values()]) {
+    const kind = listKind(c.title), mine = listIsFor(set, c.title);
+    console.log(`    ${(mine ? kind || "a mix" : "not this set").padEnd(13)}${pounds((Number(c.itemPricePence) || 0) + (Number(c.postagePence) || 0)).padStart(8)}  ${c.title}`);
+  }
   // Against what is kept for every version, when a rule has changed.
   if (again) {
     const was = new Map();
