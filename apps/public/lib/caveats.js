@@ -48,6 +48,27 @@ export function plainWarning(text, bands = null) {
 }
 
 /**
+ * Whether a sale's title says it is from this promo set. Core looks for the
+ * set's whole name, and nobody types "MEP Black Star Promos": all 25 Zarude
+ * sales said "MEP 088" or "Black Star Promo", and the page doubted 24 of them.
+ * A code like SM or XY is also an era, so it only counts joined to the number.
+ */
+export function namesPromo(card, title) {
+  const t = String(title || ""), code = String(card.code || "").replace(/PR$/i, ""), n = String(card.number || "").match(/(\d+)\D*$/);
+  if (/\bblack\s*star\b/i.test(t) && /\bpromos?\b/i.test(t)) return true;
+  if (!/^[a-z]{2,5}$/i.test(code)) return false;
+  if (/^(?:MEP|SVP)$/i.test(code) && new RegExp(`\\b${code}\\b`, "i").test(t)) return true;
+  return !!n && new RegExp(`\\b${code}[\\s#-]*0*${Number(n[1])}\\b(?!\\s*/)`, "i").test(t);
+}
+
+/** Core's "confirmed in only" warning, counted again for a promo. Null when every sale names it. */
+function promoRecount(text, card, used) {
+  if (!/confirmed in only/i.test(text) || !/black star promos/i.test((card && card.set) || "")) return text;
+  const n = used.filter((c) => namesPromo(card, c.title)).length;
+  return n >= used.length ? null : text.replace(/only \d+\/\d+/, `only ${n}/${used.length}`);
+}
+
+/**
  * `more` goes behind the "i" beside it. The warning itself never does.
  * @returns {Array<{ tone: "warn"|"info", text: string, more?: string }>}
  */
@@ -55,7 +76,10 @@ export function caveatsFor({ rec, derived, card }) {
   const out = [];
   const used = (rec && rec.included) || [];
 
-  for (const w of engineWarnings(rec)) out.push({ tone: "warn", text: plainWarning(w, derived.bands) });
+  for (const raw of engineWarnings(rec)) {
+    const w = promoRecount(raw, card, used);
+    if (w) out.push({ tone: "warn", text: plainWarning(w, derived.bands) });
+  }
 
   // Sales with this card's number that were really the anniversary reprint
   // (lib/reprints.js). Said out loud, because whoever holds the reprint typed

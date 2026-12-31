@@ -32,7 +32,9 @@ export const CHANGELOG = [
       "Your collection ignored the condition you picked: a heavily played card counted for as much as a near mint one. Now it takes the price for that condition, where enough sold in it. Often they haven't, so other worn cards are marked \"not adjusted for wear\", and we tell you how much of your total that is.",
       "Loading a CSV put anything it didn't recognise down as near mint, even \"Played\". Played now loads as played, and if we can't read a condition we leave it as Not set.",
       "Pick a condition from a list, on the search box or on a card's page, and the price changes to that condition. Where we don't have a price for it, the list tells you and the price stays as every condition together.",
-      "Some cards were sold twice under one number, once ordinary and once with a stamp. Zarude 088 said £7.14, which was a £3.75 card mixed with the £11 Pokémon Center one. The stamped ones are now left out, and the page tells you what they go for."
+      "Some cards were sold twice under one number, once ordinary and once with a stamp. Zarude 088 said £7.14, which was a £3.75 card mixed with the £11 Pokémon Center one. The stamped ones are now left out, and the page tells you what they go for.",
+      "Promo cards often warned that their sales might be another printing when they weren't. Sellers write \"MEP 088\", not the set's full name, and now that counts.",
+      "A slab's price no longer shows when it comes from one sale at over ten times the grade below. Zarude's only PSA 10 sale said £828.90, next to £44.54 for a PSA 9."
     ]
   },
   {

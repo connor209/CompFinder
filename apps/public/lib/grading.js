@@ -98,6 +98,19 @@ export function inOrder(tiers) {
   return { kept, odd };
 }
 
+/**
+ * A grade resting on one sale at over ten times any grade below it: one PSA 10
+ * at £828.90 stood beside a £44.54 PSA 9. Measured 31 December 2026 on PSA 10s
+ * against 9s: with five sales or more, 99 in 100 were under 11 times. With one,
+ * nearly a third were over 10. The sale is still counted, just not priced.
+ */
+export const LONE_TIMES = 10;
+export const loneHigh = (tier, tiers) => {
+  if (tier.count !== 1) return false;
+  const below = (tiers || []).filter((t) => t.grade < tier.grade && t.medianPence > 0).map((t) => t.medianPence);
+  return below.length > 0 && tier.medianPence > Math.max(...below) * LONE_TIMES;
+};
+
 /** Under a tenth of the raw price either way, and the next sale could settle it differently. */
 const CLOSE = 0.1;
 

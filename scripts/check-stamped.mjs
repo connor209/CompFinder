@@ -6,7 +6,7 @@
 import { APART, EACH, saysStamped, twoVersions } from "../apps/public/lib/stamped.js";
 import { priceCard } from "../apps/public/lib/price.js";
 import { labelFor, shortLabel } from "../apps/public/lib/exclusions.js";
-import { caveatsFor } from "../apps/public/lib/caveats.js";
+import { caveatsFor, namesPromo } from "../apps/public/lib/caveats.js";
 
 let failures = 0, ran = 0;
 const eq = (what, got, want) => { ran++; if (JSON.stringify(got) !== JSON.stringify(want)) { failures++; console.error(`  ${what}: wanted ${JSON.stringify(want)}, got ${JSON.stringify(got)}`); } };
@@ -44,6 +44,14 @@ const main = { ...card, set: "Pitch Black", rarity: "Common", number: "012", q: 
 eq("a set card with a stamped twin is the same", priceCard(main, comps.map((c) => ({ ...c, title: swap(c.title) }))).stamped, { pence: 970, used: 5 });
 const said = caveatsFor({ rec: p.rec, derived: { stamped: p.stamped }, card });
 eq("the page says what a stamped one goes for", said.some((c) => c.text === "If yours has a stamp on it, like Pokémon Center's, it's worth more than this: about £9.70."), true);
+
+/* -- whether the sales name the promo set ------------------------------------ */
+const mep = { ...card, code: "MEP" }, sm = { number: "SM60", code: "SM", set: "SM Black Star Promos" }, xy = { number: "XY17", code: "XYPR", set: "XY Black Star Promos" };
+eq("how sellers name a promo set", [[mep, "Zarude MEP 088 NM"], [mep, "Zarude - MEP088"], [mep, "Zarude 088 MEP Promo Pitch Black Black Star Holo"], [sm, "Charizard GX SM60 Hidden Fates"], [xy, "Charizard EX XY17 promo"]].map(([c, t]) => namesPromo(c, t)), [true, true, true, true, true]);
+eq("and what doesn't name one", [[mep, "Zarude 088 Pitch Black NM"], [mep, "Zarude Promo 088"], [sm, "Charizard GX SM Burning Shadows"], [sm, "Charizard SM 60/147"], [sm, "Charizard SM600"], [mep, null]].map(([c, t]) => namesPromo(c, t)), [false, false, false, false, false, false]);
+const doubt = (c, titles) => caveatsFor({ rec: { note: `x ⚠ Set "${c.set}" confirmed in only 0/${titles.length} comps used — some may be a different print, worth a quick check.`, included: titles.map((title) => ({ title })) }, derived: {}, card: c }).filter((x) => /may be another printing/.test(x.text)).map((x) => x.text);
+eq("no warning when every sale names it, and a true count when some don't", [doubt(mep, ["Zarude MEP 088", "Zarude 088 Black Star Promo"]), doubt(mep, ["Zarude MEP 088", "Zarude 088"])], [[], ["1 of the 2 sales name MEP Black Star Promos. The rest may be another printing."]]);
+eq("a set card's warning is left alone", doubt({ set: "Evolving Skies", number: "215", code: "EVS" }, ["Umbreon 215 EVS", "Umbreon 215"]).length, 1);
 
 console.log(failures ? `check-stamped: ${failures} of ${ran} FAILED` : `check-stamped: ${ran} cases pass`);
 process.exit(failures ? 1 : 0);

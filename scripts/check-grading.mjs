@@ -15,6 +15,7 @@ import {
   BOARD_SIZE, EXAMPLE_FEE, MIN_BOARD, MIN_SALES, boardRow, companiesIn, costWords, forgetCosts,
   gradingAnswer, gradingBoard, inOrder, parseCost, rawSide, rawTooLow, readCosts, saveCosts, ukTiers
 } from "../apps/public/lib/grading.js";
+import { loneHigh } from "../apps/public/lib/grading.js";
 import { derive } from "../apps/public/lib/use-card.js";
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
@@ -146,6 +147,14 @@ ok("the privacy page says what is kept", /What grading costs you\./.test(read("a
 
 /* -- the list -------------------------------------------------------------- */
 const row = (id, top) => ({ id, asOf: `2026-12-${String(10 + (id % 9)).padStart(2, "0")}`, ...boardRow({ raw: raw(5000), tiers: [tier(10, top), tier(9, 5000)] }) });
+{
+  // One sale at over ten times the grade below isn't a price. Zarude 088's own figures, December 2026.
+  const z = [tier(10, 82890, 1), tier(9, 4454, 1), tier(8, 4611, 1), tier(9, 2505, 1, "CGC")];
+  eq("one sale miles over the grade below has no price", z.map((t) => loneHigh(t, z)), [true, false, false, false]);
+  const lone = (pence, count, rest) => { const t = tier(10, pence, count); return loneHigh(t, [t, ...rest]); };
+  eq("two sales, ten times exactly, or nothing below to judge it by all keep theirs", [lone(82890, 2, [tier(9, 4454)]), lone(50000, 1, [tier(9, 5000)]), lone(82890, 1, [])], [false, false, false]);
+  ok("the card page asks it", /loneHigh\(g, d\.graded\)/.test(readFileSync(new URL("../apps/public/app/card/[q]/CardScreen.js", import.meta.url), "utf8")));
+}
 const many = (n) => Array.from({ length: n }, (_, i) => row(i, 20000 + i * 100));
 eq("one card short isn't a list", gradingBoard({ grading: many(MIN_BOARD - 1) }).ready, false);
 eq("enough is", gradingBoard({ grading: many(MIN_BOARD) }).ready, true);

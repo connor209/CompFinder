@@ -26,6 +26,7 @@ import GuidePanel from "./GuidePanel";
 import VersionsPanel from "./VersionsPanel";
 import SalesChart from "./SalesChart";
 import SaleLink, { hasListing } from "../../SaleLink";
+import { loneHigh } from "@/lib/grading";
 import GradingPanel from "./GradingPanel";
 import { Info, H2 } from "../../Info";
 import { AdNote, Note, PageHead } from "../../Brand";
@@ -226,7 +227,7 @@ function Answer({ query, card, d, set = null, siblings = [], pokemon = [], artic
   // played, or graded?" is one question. None of the slabs feed the price above.
   const kinds = [
     ...(pricedCount(d.bands) ? CONDITION_CHOICES.map(([key, label]) => ({ label, why: d.bands.why[key], pence: d.bands.by[key]?.pence, n: d.bands.by[key]?.used, last: d.bands.by[key]?.last })) : []),
-    ...d.graded.slice(0, 8).map((g) => ({ label: g.label, pence: g.medianPence, n: g.count }))
+    ...d.graded.slice(0, 8).map((g) => (loneHigh(g, d.graded) ? { label: g.label, pence: null, why: "lone" } : { label: g.label, pence: g.medianPence, n: g.count }))
   ];
   const about = d.conditions && conditionLine(condition, d.bands, d.conditions.abroad, d.conditions.close);
   const listedSales = d.sales.slice(0, 6);
@@ -355,7 +356,7 @@ function Answer({ query, card, d, set = null, siblings = [], pokemon = [], artic
                 {d.subjectGrade && <span>What other grades sold for. They aren&rsquo;t in the price above.</span>}
               </>}>{d.graded.length > 0 ? "By condition and grade" : "By condition"}</H2>
               <div className="kinds">
-                {kinds.map((k) => <div key={k.label}><span>{k.label}</span><b>{k.pence ? gbp(k.pence) : "–"}</b><span>{k.pence ? <>{k.n} sale{k.n === 1 ? "" : "s"}{k.last && <>, last {when(k.last)}</>}</> : k.why === "odd" ? "No clear price" : "Too few sales"}</span></div>)}
+                {kinds.map((k) => <div key={k.label}><span>{k.label}</span><b>{k.pence ? gbp(k.pence) : "–"}</b><span>{k.pence ? <>{k.n} sale{k.n === 1 ? "" : "s"}{k.last && <>, last {when(k.last)}</>}</> : k.why === "lone" ? "1 sale, no clear price" : k.why === "odd" ? "No clear price" : "Too few sales"}</span></div>)}
               </div>
             </section>
           )}

@@ -2108,6 +2108,8 @@ Zarude MEP 088 read £7.14, made of a £3 card and the £10 Pokémon Center one:
 Cardmarket, so only titles tell them apart. When three counted titles say stamped or Pokémon Center, three don't, and
 the first make 1.4 times the second, the stamped ones go as `stampedCopy` and the page says what they sell for.
 
+- **"MEP 088" or "Black Star Promo" names the promo set** (`namesPromo()` in `caveats.js`). Core wants the
+  whole set name, so the page used to doubt nearly every promo sale.
 - **The gap is the point.** Plenty of promos were only ever sold at the Pokémon Center, and keep every sale.
 - **Set cards too**, because a stamped promo shares their page: Skitty 64 read £35 for a £2 card.
 - Asked for the stamped one, it is the other way round.
@@ -2185,6 +2187,8 @@ less the visitor's own grading cost and postage. No request of its own, ever.
 - **Grades are priced off `withSlabs`, never `allComps`** (`priceCard()`). On 29 December slabs
   were taken out of the raw list and the grades went with them: the panel, the PSA 10 prices and
   `/grading` were near empty for a day.
+- **One slab sale at over ten times the grade below shows no price** on the card page (`loneHigh()`,
+  2026-12-31). With five sales or more, 99 in 100 PSA 10s were under 11 times the 9; with one, 31% were over 10.
 - **Slab sales go through `slabTiers()`**, which judges each as if that slab
   were the card. Core's `gradedBreakdown()` only checks the name, so Japanese,
   proxy and other-number slabs got in. The Studio uses it too.
