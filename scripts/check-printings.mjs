@@ -4,6 +4,7 @@
  */
 import { readFileSync } from "node:fs";
 import { MIN_SALES, printingsOf, rangeOf, versionsOf } from "../apps/public/lib/printings.js";
+import { VARIANTS } from "../apps/public/lib/variants.js";
 import { ordinary } from "../apps/public/lib/printings-store.js";
 
 let n = 0, bad = 0;
@@ -35,6 +36,9 @@ eq("nothing here can spend a lookup", files.filter((f) => /api\/price|soldcomps\
 eq("the set page still opens when these can't be read", /try \{ all = await versions\(view\.name\); \} catch/.test(files[4]), true);
 const setPage = read("app/set/[slug]/page.js");
 eq("the set list is in the page, and not fetched after it", [/<SetCards cards=\{cards\}/.test(setPage), /fetch\(/.test(files[3])], [true, false]);
+const drawn = read("app/VersionIcon.js");
+eq("every version has a picture of its own", VARIANTS.filter((v) => !new RegExp(`^  ${v.key}: `, "m").test(drawn)).map((v) => v.key), []);
+eq("and it is never there without the name", ["app/set/[slug]/SetCards.js", "app/card/[q]/VersionsPanel.js"].map((f) => /<VersionIcon[^>]*\/>\s*<span[^>]*>(?:<b>)?\{v\.label\}/.test(read(f))), [true, true]);
 eq("a card with no page of its own is nofollow", /rel=\{c\.page \? undefined : "nofollow"\}/.test(files[3]), true);
 eq("both screens call a guide a guide", [/rough guide/.test(files[3]), ...[setPage, read("app/card/[q]/VersionsPanel.js")].map((f) => /guide/i.test(f) && /pick your card/.test(f))], [true, true, true]);
 eq("the card page's own price is the ordinary one's", /headline=\{ordinary && d\.marketPence != null/.test(read("app/card/[q]/CardScreen.js")), true);

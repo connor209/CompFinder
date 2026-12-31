@@ -1,6 +1,7 @@
 "use client";
 import { useEffect, useState } from "react";
 import { Info } from "../../Info";
+import VersionIcon from "../../VersionIcon";
 import { gbp } from "@/lib/money";
 import { longDate } from "@/lib/market/format";
 import { rangeOf } from "@/lib/printings";
@@ -27,7 +28,7 @@ export default function VersionsPanel({ id, q, on, days = null, condition = null
   const key = (v) => (v.printing === "plain" ? "any" : v.printing);
   const kept = (card?.versions || []).map((v) => ({ ...v, key: key(v) })), has = new Set(kept.map((v) => v.key));
   const others = VARIANTS.filter((v) => v.key !== "any" && !has.has(v.key) && (v.key === on || (!/ball$/.test(v.key) && v.key !== "reverse" && seen[v.key] >= 2))).map((v) => ({ key: v.key, label: v.label }));
-  const all = [...(has.has("any") ? [] : [{ key: "any", label: "Ordinary" }]), ...kept, ...others].map((v) => (v.key === on && headline ? { key: v.key, label: v.label, ...headline } : v));
+  const all = [...(has.has("any") ? [] : [{ key: "any", label: "Standard" }]), ...kept, ...others].map((v) => (v.key === on && headline ? { key: v.key, label: v.label, ...headline } : v));
   if (all.length < 2) return null;
   const guide = all.some((v) => v.low), dated = kept.some((v) => v.pence);
   return (
@@ -40,8 +41,9 @@ export default function VersionsPanel({ id, q, on, days = null, condition = null
         {all.map((v) => (
           // Never one for Google: the ordinary copy's page is.
           <a key={v.key} href={cardHref(withVariant(q, v.key), days, "", condition)} rel="nofollow" aria-current={v.key === on ? "page" : undefined}>
-            <b>{v.label}</b>
-            {v.pence ? <span>{gbp(v.pence)}</span> : v.low ? <span>{rangeOf(v)}, a guide</span> : null}
+            <VersionIcon kind={v.key} />
+            <span className="vname"><b>{v.label}</b>
+            {v.pence ? <span>{gbp(v.pence)}</span> : v.low ? <span>{rangeOf(v)}, a guide</span> : null}</span>
           </a>
         ))}
       </div>

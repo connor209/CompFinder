@@ -18,7 +18,7 @@ const SURE = 5, FAR = 3;
 const USUAL = 150;
 
 export const PRINTING_KEYS = ["plain", "reverse", "pokeball", "masterball"];
-export const PRINTINGS = [["plain", "Ordinary"], ["reverse", "Reverse holo"], ["pokeball", "Poke Ball"], ["masterball", "Master Ball"]];
+export const PRINTINGS = [["plain", "Standard"], ["reverse", "Reverse holo"], ["pokeball", "Poke Ball"], ["masterball", "Master Ball"]];
 
 /** Commons, uncommons and plain rares: the cards that also come as a reverse holo. */
 export const isLow = (r) => /^(?:common|uncommon|rare|holo rare|rare holo)$/i.test(r?.rarity || "");

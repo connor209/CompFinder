@@ -1,6 +1,7 @@
 "use client";
 import { useEffect, useMemo, useState } from "react";
 import { CardArt } from "../../ui";
+import VersionIcon from "../../VersionIcon";
 import { gbp } from "@/lib/money";
 import { cardPath } from "@/lib/market/format";
 import { rangeOf } from "@/lib/printings";
@@ -57,7 +58,9 @@ export default function SetCards({ cards, sealed = 0, children }) {
             <span>{[c.number, c.rarity].filter(Boolean).join(", ")}</span>
             {KIND[c.fig.kind] && <span>{KIND[c.fig.kind](c.fig)}</span>}
           </a>
-          {c.others.length > 0 && <span className="vers">{c.others.map((v) => <a key={v.key} href={cardPath(withVariant(c.q, v.key))} rel="nofollow" aria-label={`${c.name} ${c.number || ""}, ${v.label}`}>{v.label}{v.pence ? <b>{gbp(v.pence)}</b> : null}</a>)}</span>}
+          {c.others.length > 0 && <span className="vers">{[{ key: "any", label: "Standard", pence: c.fig.kind === "sold" && c.others.some((v) => v.pence) ? c.fig.pence : null }, ...c.others].map((v) => (
+            <a key={v.key} href={cardPath(withVariant(c.q, v.key))} rel={v.key === "any" && c.page ? undefined : "nofollow"} aria-label={`${c.name} ${c.number || ""}, ${v.label}${v.pence ? `, ${gbp(v.pence)}` : ""}`}><VersionIcon kind={v.key} /><span>{v.label}{v.pence ? <b>{gbp(v.pence)}</b> : null}</span></a>
+          ))}</span>}
           </div>
         ))}
       </div>
