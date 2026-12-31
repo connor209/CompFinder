@@ -1,7 +1,7 @@
 "use client";
 import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
-import { CONDITIONS, LIMIT, cleanHoldings, readCollectionCsv, readHoldings, summarise, toCsv, today, unitValue, worthOverTime, writeHoldings } from "@/lib/collection";
+import { CONDITIONS, LIMIT, cleanHoldings, conditionLabel, readCollectionCsv, readHoldings, summarise, toCsv, today, unitValue, worthOverTime, writeHoldings } from "@/lib/collection";
 import { compareVisits, dayWords, forgetVisits, localDay, readVisits, rollVisits, snapshot, writeVisits } from "@/lib/since";
 import { queryForCard } from "@/lib/card-query";
 import { useLive } from "@/lib/use-live";
@@ -96,10 +96,11 @@ export default function Collection() {
         } catch { /* listed as missed below */ }
       }
       if (!card) { missed.push([r.name, r.number, r.set].filter(Boolean).join(" ")); continue; }
-      added.push({ ...card, key: `${card.id}-${Date.now()}-${i}`, added: today(), qty: r.qty, condition: r.condition, printing: r.printing, costPence: r.costPence, ownPence: r.ownPence });
+      added.push({ ...card, key: `${card.id}-${Date.now()}-${i}`, added: today(), qty: r.qty, condition: r.condition, said: r.condition !== "Unknown", printing: r.printing, costPence: r.costPence, ownPence: r.ownPence });
     }
     save([...added, ...readHoldings()]);
-    setNote(`${added.length} added.${missed.length ? ` ${missed.length} we couldn't be sure of, so add those by hand: ${missed.slice(0, 8).join("; ")}${missed.length > 8 ? `; and ${missed.length - 8} more` : ""}.` : ""}`);
+    const unsaid = added.filter((c) => c.condition === "Unknown").length;
+    setNote(`${added.length} added.${unsaid ? ` ${unsaid} had no condition we could read, so ${unsaid === 1 ? "it's" : "they're"} down as Not set.` : ""}${missed.length ? ` ${missed.length} we couldn't be sure of, so add those by hand: ${missed.slice(0, 8).join("; ")}${missed.length > 8 ? `; and ${missed.length - 8} more` : ""}.` : ""}`);
   }
 
   return (
@@ -107,7 +108,7 @@ export default function Collection() {
       <PageHead title="Collection" info={
         <>
           <span><b>UK sold</b> is real eBay UK sales, postage included. <b>Guide price</b> is Cardmarket&rsquo;s European average, all conditions together. <b>Rough guide</b> is what &ldquo;pick your card&rdquo; listings charge for that kind of card.</span>
-          <span>None of them change with the condition you pick. If yours is played or graded, type your own figure under Worth.</span>
+          <span>Set a card&rsquo;s condition and it takes the near mint or played price, where enough sellers said which theirs was. Most don&rsquo;t, so a worn card without one says <b>not adjusted for wear</b>: it&rsquo;s at the price for every condition together, and yours may be worth less. Type your own figure under Worth for those, and for graded cards.</span>
           <span>Scarlet &amp; Violet cards have a Version, because a reverse holo or a Master Ball pattern sells for its own price.</span>
         </>}>Kept on this device only, so save a copy now and then.</PageHead>
       <div className="sheet"><div className="screen">
@@ -127,6 +128,7 @@ export default function Collection() {
               {t.costed ? (t.costed < t.cards && `What you paid covers ${t.costed} of ${t.cards} cards. `) : "Add what you paid to see how far up you are. "}
               {t.unvalued > 0 && `${t.unvalued} ${t.unvalued === 1 ? "has" : "have"} no price yet.`}
             </p>}
+            {t.worn > 0 && <p className="micro"><b>{money(t.wornPence)}</b> of this is {t.worn} worn {t.worn === 1 ? "card" : "cards"} we couldn&rsquo;t adjust for wear, so it may be less.</p>}
           </div>
           {worth.points.length > 1 && (
             <div>
@@ -155,7 +157,7 @@ export default function Collection() {
         </section>
       )}
 
-      <AddCard label="Add a card you own" onPick={(c) => save([{ ...c, key: `${c.id}-${Date.now()}`, qty: 1, condition: "NM", costPence: null, ownPence: null }, ...holdings])} />
+      <AddCard label="Add a card you own" onPick={(c) => save([{ ...c, key: `${c.id}-${Date.now()}`, qty: 1, condition: "Unknown", costPence: null, ownPence: null }, ...holdings])} />
       <div className="keep" style={{ marginTop: 10 }}>
         <button type="button" className="btn ghost" onClick={() => file.current.click()}>Load a CSV</button><Info about="loading a CSV">A list saved from another app. It needs a Name column, and Number and Set make the match certain. Anything we can&rsquo;t be sure of is named for you to add by hand.</Info>
         {holdings.length > 0 && <button type="button" className="btn ghost" onClick={download}>Save as CSV</button>}
@@ -175,12 +177,12 @@ export default function Collection() {
           return (
             <div className="keeprow" key={h.key}>
               <Link href={cardPath(h.q)} className="keepcard"><CardArt src={h.image || c?.image} alt={h.name} className="xs" /><span className="who"><b>{h.name}{h.qty > 1 ? ` ×${h.qty}` : ""}</b><span>{[h.number, h.set, h.printing !== "plain" && labelOf(h.printing)].filter(Boolean).join(" · ")}</span></span></Link>
-              <span className="fig"><b className="big">{v.pence == null ? (state === "loading" && !c ? "…" : "—") : money(v.pence * h.qty)}</b><span>{FROM[v.from]}{gain != null && <> · <span className="pct" data-tone={tone(gain)}>{gain < 0 ? "−" : "+"}{money(Math.abs(gain))}</span></>}</span></span>
+              <span className="fig"><b className="big">{v.pence == null ? (state === "loading" && !c ? "…" : "—") : money(v.pence * h.qty)}</b><span>{FROM[v.from]}{v.band && (v.band === "nm" ? ", near mint" : ", played")}{gain != null && <> · <span className="pct" data-tone={tone(gain)}>{gain < 0 ? "−" : "+"}{money(Math.abs(gain))}</span></>}</span>{v.unadjusted && <span>not adjusted for wear</span>}</span>
               <span className="keeptools">
                 {(c?.versions?.length > 1 || h.printing !== "plain") && <label><span>Version</span><select value={h.printing} aria-label={`Version of ${h.name}`} onChange={(e) => edit(h.key, { printing: e.target.value })}>
                   {PRINTINGS.filter(([k]) => k === h.printing || k === "plain" || c?.versions?.some((x) => x.printing === k)).map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select></label>}
                 <label><span>Qty</span><input key={h.qty} style={{ width: 48 }} inputMode="numeric" defaultValue={h.qty} aria-label={`Quantity of ${h.name}`} onBlur={(e) => { const n = Math.min(9999, Math.max(1, parseInt(e.target.value, 10) || 1)); if (n !== h.qty) edit(h.key, { qty: n }); else e.target.value = h.qty; }} /></label>
-                <label><span>Condition</span><select value={h.condition} onChange={(e) => edit(h.key, { condition: e.target.value })}>{CONDITIONS.map((x) => <option key={x}>{x}</option>)}</select></label>
+                <label><span>Condition</span><select value={h.condition} onChange={(e) => edit(h.key, { condition: e.target.value, said: true })}>{CONDITIONS.map((x) => <option key={x} value={x}>{conditionLabel(x)}</option>)}</select></label>
                 {box("Paid £", h.costPence, (n) => edit(h.key, { costPence: n }))}
                 {box("Worth £", h.ownPence, (n) => edit(h.key, { ownPence: n || null }))}
                 <button type="button" className="link quiet" onClick={() => save(holdings.filter((x) => x.key !== h.key))}>Remove</button>

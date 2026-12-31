@@ -10,7 +10,7 @@ import { cardCustomId } from "@/lib/epn-tag";
 import { assessAsk } from "@/lib/verdict";
 import { useCard, queryForCard } from "@/lib/use-card";
 import { rememberSearch } from "@/lib/recent-searches";
-import { carryGrade } from "@/lib/grade-ask";
+import { carryAsk, carryGrade } from "@/lib/grade-ask";
 import { remember as rememberHandoff } from "@/lib/card-handoff";
 import { SOLD_WINDOWS, cardHref, windowFromParam } from "@/lib/windows";
 import { VARIANTS, variantQueryTerms } from "@/lib/variants";
@@ -126,13 +126,13 @@ function WhichOne({ query, candidates, fuzzy }) {
   const count = candidates.length;
   const spelled = ["", "One", "Two", "Three", "Four", "Five", "Six"][count] || String(count);
 
-  // carryGrade: the visitor may have typed a grade into the search that led
+  // carryAsk: the visitor may have typed a grade or a condition into the search that led
   // here, and picking which printing they meant is not withdrawing that
   // question. The handoff saves the pick a second resolve, same as the
   // dropdown's does.
   const go = (c) => {
     rememberHandoff(c);
-    router.push(`/card/${encodeURIComponent(carryGrade(query, queryForCard(c)))}`);
+    router.push(`/card/${encodeURIComponent(carryAsk(query, queryForCard(c)))}`);
   };
   const name = candidates[0] ? candidates[0].name : query;
 
@@ -323,6 +323,7 @@ function Answer({ query, card, d, set = null, siblings = [], pokemon = [], artic
           ) : (
             <p className="says">We couldn&rsquo;t find enough good sales in the last {days} days to put a price on this one.</p>
           )}
+          {d.aboutCondition && <p className="caveat" data-tone="info">{d.aboutCondition}</p>}
           {d.caveats.map((c, i) => <p className="caveat" data-tone={c.tone} key={i}>{c.text}{c.more && <> <Info about="this">{c.more}</Info></>}</p>)}
           <SalesChart sales={d.sales} leftOut={d.leftOut} windowDays={days} />
         </section>

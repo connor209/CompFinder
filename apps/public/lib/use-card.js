@@ -9,7 +9,8 @@ import { priceCard } from "./price.js";
 import { assessLiquidity, salesSince } from "./liquidity.js";
 import { assessConfidence } from "./confidence.js";
 import { groupExclusions, shortLabel } from "./exclusions.js";
-import { conditionBands } from "./condition.js";
+import { bothSaid, conditionBands, conditionLine } from "./condition.js";
+import { conditionAskFrom, stripCondition } from "./condition-ask.js";
 import { variantsPresent } from "./variants.js";
 import { caveatsFor } from "./caveats.js";
 import { isAuction, safeListings, saysRead } from "./listings.js";
@@ -235,8 +236,10 @@ export function useCard(query, windowDays = DEFAULT_SOLD_WINDOW, initial = null)
         }
       }
 
-      const card = resolved || { name: query, q: query };
-      const searchText = resolved ? queryForCard(resolved) : query;
+      // The condition comes off, or only sales with that very word in the title would count.
+      const typed = stripCondition(query);
+      const card = resolved || { name: typed, q: typed };
+      const searchText = resolved ? queryForCard(resolved) : typed;
 
       // The loading copy advances here rather than on a timer, because this is
       // a real event: the card is settled and the only thing left is the
@@ -404,6 +407,8 @@ export function derive(card, searchText, soldRes, liveRes, windowDays = DEFAULT_
   // £167 Near Mint against £54 played — and on a modern card there is no gap
   // at all, so nothing is shown. See lib/condition.js.
   const bands = conditionBands(used, settings, tokens, card.number, card.set);
+  const everyone = priced.ukLeads ? conditionBands(priced.wide.rec?.included, settings, tokens, card.number, card.set) : null;
+  const aboutCondition = settings.subjectGrade || priced.pence == null ? null : conditionLine(conditionAskFrom(withQ.asked), bands, everyone, !bands && bothSaid(used));
 
   const sales = used
     .map((c) => ({
@@ -427,6 +432,7 @@ export function derive(card, searchText, soldRes, liveRes, windowDays = DEFAULT_
     widePence: priced.wide.pence,
     wideUsed: priced.wide.used,
     bands,
+    aboutCondition,
     gradedTiers: rec ? (rec.graded || []).length : 0,
     // The search asked about a SLAB, so the answer is about a slab: raw copies
     // were excluded rather than the other way round. The page has to say so —

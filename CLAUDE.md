@@ -2057,6 +2057,18 @@ history yet.
   the card's row.
 - Five failures in a row stops the run, since a spent month fails every card.
 
+## Condition (Last Comp, 2026-12-31)
+
+- **Few sellers say.** Of 439 published cards, 7 had three sales each saying near mint and played,
+  with a real gap, among those the price is made of; 37 with every seller counted. So the headline stays every condition together.
+- **Typed with a card** ("Gyarados 123 LP"), it comes off before the search and rides in our address
+  like a grade: `lib/condition-ask.js`, `carryAsk()`. eBay links use `carryGrade()`, without it.
+  "120 HP" is the Pokémon's; "4/102 HP" is a condition.
+- **`conditionLine()` answers under the price.** Where UK sellers lead, overseas sales only give a percentage gap, never pounds.
+- **The collection takes the played price, or says "not adjusted for wear".** Never a made-up
+  percentage off. Near mint prices only where the owner picked it (`said`): before this every card
+  was put down as NM without being asked. New ones start as Not set.
+
 ## Shared searches: a dozen cards at once (Last Comp, being tested, 2026-12-29)
 
 eBay reads `ascended heroes (001,002,003)` as any of those numbers, so one lookup can

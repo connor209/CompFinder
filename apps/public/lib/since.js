@@ -16,7 +16,9 @@ import { labelOf } from "./printings.js";
 
 const VISITS = "lc-visits";
 const DAY = 86400000;
-const KINDS = { uk: "UK sold", world: "UK sold", guide: "guide price" };
+const KINDS = { nm: "UK sold, near mint", played: "UK sold, played", uk: "UK sold", world: "UK sold", guide: "guide price" };
+/** Not set used to be put down as NM. Where that changes the price, the kind of price changes too. */
+const sameCondition = (a, b) => a === b || [a, b].every((c) => c === "NM" || c === "Unknown");
 /** Past two and a half times either way it's a bad average, as on the market pages. */
 const TOO_FAR = 2.5;
 
@@ -27,7 +29,7 @@ function rowOf(h, live) {
   const c = live.get(h.id);
   const v = unitValue(h, c);
   if (v.pence == null || v.from === "own" || v.from === "range") return null;
-  return { key: h.key, id: h.id, qty: h.qty, condition: h.condition, printing: h.printing || "plain", pence: v.pence, kind: v.from === "sold" ? (c.soldUk || (h.printing && h.printing !== "plain") ? "uk" : "world") : "guide" };
+  return { key: h.key, id: h.id, qty: h.qty, condition: h.condition, printing: h.printing || "plain", pence: v.pence, kind: v.band ? v.band : v.from === "sold" ? (c.soldUk || (h.printing && h.printing !== "plain") ? "uk" : "world") : "guide" };
 }
 export const snapshot = (holdings, live) => holdings.map((h) => rowOf(h, live)).filter(Boolean);
 
@@ -56,7 +58,7 @@ export function compareVisits(prev, holdings, live) {
   for (const h of holdings) {
     t.total += h.qty;
     const now = rowOf(h, live), was = then.get(h.key);
-    if (!now || !was || was.id !== h.id || was.qty !== h.qty || was.condition !== h.condition || (was.printing || "plain") !== now.printing || was.kind !== now.kind) continue;
+    if (!now || !was || was.id !== h.id || was.qty !== h.qty || !sameCondition(was.condition, h.condition) || (was.printing || "plain") !== now.printing || was.kind !== now.kind) continue;
     if (now.pence > was.pence * TOO_FAR || now.pence * TOO_FAR < was.pence) { t.doubted += h.qty; continue; }
     t.compared += h.qty;
     t.wasPence += was.pence * h.qty;

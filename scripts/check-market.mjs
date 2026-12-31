@@ -17,6 +17,7 @@ import { buildMarket, indexDates, isBoardCard, isSleeper, guideEur, plainCards }
 import { laneForDate } from "../apps/public/lib/market/facts.js";
 import { WEEK, buildPost, postsFor, slotTime } from "../apps/public/lib/market/posts.js";
 import { weeklyFrom, weeksToDraw } from "../apps/public/lib/sold-weekly.js";
+import { conditionLine } from "../apps/public/lib/condition.js";
 import { cleanHoldings, cleanWatch, parseCsv, readCollectionCsv, readCondition, summarise, toCsv, unitValue, worthOverTime } from "../apps/public/lib/collection.js";
 import { cleanVisits, compareVisits, dayWords, localDay, rollVisits, snapshot } from "../apps/public/lib/since.js";
 import { middleLine, mostPaid, soldMove, splitOdd } from "../apps/public/lib/sold-stats.js";
@@ -196,6 +197,34 @@ ok("a formula is defused", file.includes("'=cmd()"));
 eq("another app's columns", readCollectionCsv("Product Name,Card Number,Set,Card Condition,Average Cost Paid,Quantity,Grade\nGengar,5/62,Fossil,Lightly Played,£12.50,2,Ungraded").rows[0], { id: null, name: "Gengar", number: "5/62", set: "Fossil", qty: 2, condition: "LP", printing: "plain", costPence: 1250, ownPence: null });
 ok("a file without names is refused", readCollectionCsv("a,b\n1,2").error);
 eq("grades", [readCondition("Near Mint", "PSA 10"), readCondition("Near Mint", "Ungraded"), readCondition("Heavily Played")], ["Graded", "NM", "HP"]);
+eq("other apps' conditions, and never a guess", ["Played", "Near Mint or Better", "Excellent", "Good", "Poor", "PL", "NM", "", "Holo", "Unplayed"].map((c) => readCondition(c)), ["Played", "NM", "LP", "MP", "DMG", "Played", "NM", "Unknown", "Unknown", "Unknown"]);
+eq("Card No. is a number", readCollectionCsv("Name,Card No.\nGengar,5").rows[0].number, "5");
+{
+  const of = (over) => cleanHoldings([{ id: 1, name: "Gyarados", key: "g", qty: 1, ...over }])[0];
+  const full = { soldPence: 9000, soldUk: true, guidePence: 7000, nmPence: 13900, playedPence: 1500 }, bare = { ...full, nmPence: null, playedPence: null };
+  eq("a played copy is at the played price", ["LP", "MP", "HP", "Played"].map((condition) => unitValue(of({ condition }), full).pence), [1500, 1500, 1500, 1500]);
+  eq("a damaged one too, and it's said to be too high", unitValue(of({ condition: "DMG" }), full), { pence: 1500, from: "sold", band: "played", unadjusted: true });
+  eq("no played price is said, never discounted", unitValue(of({ condition: "HP" }), bare), { pence: 9000, from: "sold", unadjusted: true });
+  eq("nor is a guide price", unitValue(of({ condition: "LP" }), { guidePence: 700 }), { pence: 700, from: "guide", unadjusted: true });
+  eq("another version never takes the ordinary copy's played price", unitValue(of({ condition: "LP", printing: "reverse" }), { ...full, versions: [{ printing: "reverse", pence: 800 }] }), { pence: 800, from: "sold", unadjusted: true });
+  eq("near mint only when its owner said so", [of({ condition: "NM" }), of({ condition: "NM", said: true }), of({})].map((h) => unitValue(h, full).pence), [9000, 13900, 9000]);
+  eq("your own figure needs no warning", unitValue(of({ condition: "HP", ownPence: 5 }), bare), { pence: 5, from: "own" });
+  const sum = summarise([of({ condition: "HP", qty: 2 }), of({ condition: "NM" })], new Map([[1, bare]]));
+  eq("the total says how much of it is worn", [sum.valuePence, sum.worn, sum.wornPence], [27000, 2, 18000]);
+  eq("not set stays not set through a file", readCollectionCsv(toCsv([of({})])).rows[0].condition, "Unknown");
+  const l = new Map([[1, full]]), then = { date: "2026-12-22", rows: snapshot([of({ condition: "NM" })], l) };
+  eq("saying it's near mint isn't a gain", compareVisits(then, [of({ condition: "NM", said: true })], l), null);
+  eq("a card that never said compares across the change", compareVisits(then, [of({})], new Map([[1, { ...full, soldPence: 9900 }]])).deltaPence, 900);
+}
+{
+  const uk = { nmPence: 39415, playedPence: 10270, nmCount: 4, playedCount: 6 }, all = { nmPence: 94071, playedPence: 39006 };
+  ok("asked for played, the UK played price", /^Played copies usually sell for £102\.70, from 6 sales/.test(conditionLine("played", uk, null)));
+  ok("asked for near mint, its own", /£394\.15, from 4/.test(conditionLine("near mint", uk, null)));
+  ok("overseas sales give the gap and never a price", /59% less/.test(conditionLine("played", null, all)) && ![null, "played", "near mint"].some((a) => conditionLine(a, null, all).includes("£")));
+  ok("nobody said", /^Too few sellers/.test(conditionLine("played", null, null)));
+  ok("enough said, but no gap, isn't too few", !/Too few/.test(conditionLine("played", null, null, true)));
+  eq("not asked and nothing to say is no line", [conditionLine(null, null, null), conditionLine(null, uk, null)], [null, null]);
+}
 eq("quoted commas", parseCsv('a,"b,c"\r\n'), [["a", "b,c"]]);
 
 /* -- what moved since the last visit --------------------------------------- */

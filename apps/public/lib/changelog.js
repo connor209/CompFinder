@@ -25,6 +25,14 @@
  */
 export const CHANGELOG = [
   {
+    date: "2026-12-31",
+    changes: [
+      "Your collection ignored the condition you picked: a heavily played card counted for as much as a near mint one. Now it takes the played or near mint price where enough sellers said which theirs was. Most don't say, so other worn cards are marked \"not adjusted for wear\", and we tell you how much of your total that is.",
+      "Loading a CSV put anything it didn't recognise down as near mint, even \"Played\". Played now loads as played, and if we can't read a condition we leave it as Not set.",
+      "You can type a condition with a card, like \"Gyarados 123 LP\" or \"near mint Charizard 4/102\". We'll find the card and tell you what we know about that condition, or say when too few sellers gave one."
+    ]
+  },
+  {
     date: "2026-12-30",
     changes: [
       "Worth grading has a proper list. It now covers every card we have a UK price for, compares UK sales with UK sales, and can show the ones that pay without a 10, or cards under £20. It leaves out old cards where only worn copies sell raw, because the gap would look bigger than it is.",

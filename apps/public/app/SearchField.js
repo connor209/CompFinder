@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { queryForCard } from "@/lib/card-query";
-import { carryGrade } from "@/lib/grade-ask";
+import { carryAsk } from "@/lib/grade-ask";
 import { remember } from "@/lib/card-handoff";
 import { readRecent, clearRecent } from "@/lib/recent-searches";
 
@@ -60,14 +60,14 @@ export default function SearchField({ home = false }) {
    * queryForCard rather than joining the fields here: that string is what the
    * cache key hashes, and it wants one definition.
    *
-   * carryGrade, because picking from the dropdown must not change the
+   * carryAsk, because picking from the dropdown must not change the
    * question. Someone who typed "PSA 10 umbreon" and tapped the suggestion has
    * still asked about the slab; navigating with the bare canonical string
    * silently priced the raw card instead — in the largest type on the page.
    */
   function goToCard(card) {
     remember(card);
-    go(carryGrade(q, queryForCard(card)));
+    go(carryAsk(q, queryForCard(card)));
   }
 
   /**

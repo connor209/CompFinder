@@ -4,6 +4,7 @@ import { parseQuery, rankCards } from "@/lib/resolve";
 import { rgbNumber } from "@/lib/rgb";
 import { selectCatalog } from "@/lib/catalog-select";
 import { cardFromRow } from "@/lib/card-query";
+import { stripCondition } from "@/lib/condition-ask";
 
 /**
  * Card typeahead for the public search box. Reads card_catalog with the anon
@@ -18,7 +19,8 @@ import { cardFromRow } from "@/lib/card-query";
  * GET /api/suggest?q=charizard  ->  { ok, cards: [...] }
  */
 export async function GET(request) {
-  const q = (request.nextUrl.searchParams.get("q") || "").trim();
+  // "gyarados lp" is a Gyarados: every word left here has to be in the card's name.
+  const q = stripCondition(request.nextUrl.searchParams.get("q") || "").trim();
   if (q.length < 2) return NextResponse.json({ ok: true, cards: [] });
 
   const supabase = createPublicClient();

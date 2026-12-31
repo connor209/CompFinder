@@ -1,7 +1,7 @@
 "use client";
 
 import { normaliseQuery } from "./card-query.js";
-import { carryGrade, stripAsk } from "./grade-ask.js";
+import { carryAsk, stripAsk } from "./grade-ask.js";
 
 /**
  * The cards this visitor has actually looked at, on their own device.
@@ -74,7 +74,7 @@ export function rememberSearch(card, query) {
   // the graded and the raw search of one card are one row, and the latest way
   // it was asked is the way the row asks it. Old rows carry no ask and strip
   // to themselves, so a list written by an earlier build dedupes the same.
-  const q = carryGrade(query || canonical, canonical);
+  const q = carryAsk(query || canonical, canonical);
   const key = normaliseQuery(stripAsk(q));
   const next = [trim(card, q), ...load().filter((r) => normaliseQuery(stripAsk(r.q)) !== key)].slice(0, RECENT_LIMIT);
   try {

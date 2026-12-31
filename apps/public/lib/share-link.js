@@ -7,7 +7,7 @@
  */
 import CompFinderPricing from "@compfinder/core/pricing.js";
 import { cardHref } from "./windows.js";
-import { carryGrade, gradeAskFrom } from "./grade-ask.js";
+import { carryAsk, gradeAskFrom } from "./grade-ask.js";
 import { shortDate } from "./share-card.js";
 import { gbp } from "./money.js";
 
@@ -20,7 +20,7 @@ const facts = (text) => JSON.stringify(CompFinderPricing.subjectFactsFrom(text))
  * address stays as it was typed.
  */
 export function shareLink({ site, query, q, days }) {
-  const proper = q ? carryGrade(query, q) : query;
+  const proper = q ? carryAsk(query, q) : query;
   return site + cardHref(facts(proper) === facts(query) ? proper : query, days);
 }
 

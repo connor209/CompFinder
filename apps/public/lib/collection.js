@@ -14,7 +14,10 @@ import { PRINTING_KEYS, labelOf, readPrinting } from "./printings.js";
 const WATCH = "lc-watch";
 const HOLD = "lc-portfolio";
 export const LIMIT = 500;
-export const CONDITIONS = ["NM", "LP", "MP", "HP", "DMG", "Graded"];
+export const CONDITIONS = ["Unknown", "NM", "LP", "MP", "HP", "Played", "DMG", "Graded"];
+/** "Played" is what other apps' files say when they don't say how played. */
+export const conditionLabel = (c) => (c === "Unknown" ? "Not set" : c);
+const WORN = new Set(["LP", "MP", "HP", "Played", "DMG"]);
 export const CHANGED = "lc-collection";
 
 const int = (v) => (Number.isFinite(Number(v)) && v !== null && v !== "" ? Math.round(Number(v)) : null);
@@ -37,7 +40,7 @@ export function cleanHoldings(list) {
   return (Array.isArray(list) ? list : []).map((r, i) => {
     const b = base(r);
     return b && { ...b, key: text(r.key) || `${b.id}-${i}-${b.added}`, qty: Math.min(9999, Math.max(1, int(r.qty) || 1)),
-      condition: CONDITIONS.includes(r.condition) ? r.condition : "NM", printing: PRINTING_KEYS.includes(r.printing) ? r.printing : "plain", costPence: pence(r.costPence), ownPence: pence(r.ownPence) || null };
+      condition: CONDITIONS.includes(r.condition) ? r.condition : "Unknown", said: r.said === true, printing: PRINTING_KEYS.includes(r.printing) ? r.printing : "plain", costPence: pence(r.costPence), ownPence: pence(r.ownPence) || null };
   }).filter(Boolean).slice(0, LIMIT);
 }
 
@@ -58,8 +61,22 @@ export const writeHoldings = (list) => write(HOLD, cleanHoldings(list));
  * three different claims. A slab is never given a raw card's price, and a reverse
  * holo or a ball pattern is never given the ordinary copy's: it has its own, or a
  * "range" (the middle of what lists charge for that kind of card), or nothing.
+ *
+ * A played copy takes the played price where enough sellers said (`band`). Everywhere
+ * else a worn card is at the price for every condition together, and `unadjusted` says
+ * so: a percentage off would be made up, since the gap runs from nothing to nine times.
+ * Near mint only takes the near mint price when the owner said it (`said`), because
+ * every card added before 31 December 2026 was put down as NM without being asked.
  */
 export function unitValue(h, live) {
+  const v = plainValue(h, live), worn = WORN.has(h.condition);
+  if (v.pence == null || v.from === "own") return v;
+  const ordinary = v.from === "sold" && (!h.printing || h.printing === "plain");
+  if (ordinary && worn && live.playedPence) return { pence: live.playedPence, from: "sold", band: "played", ...(h.condition === "DMG" ? { unadjusted: true } : {}) };
+  if (ordinary && h.condition === "NM" && h.said && live.nmPence) return { pence: live.nmPence, from: "sold", band: "nm" };
+  return worn ? { ...v, unadjusted: true } : v;
+}
+function plainValue(h, live) {
   if (h.ownPence) return { pence: h.ownPence, from: "own" };
   if (h.condition === "Graded") return { pence: null, from: "graded" };
   const v = live?.versions?.find((x) => x.printing === (h.printing || "plain")), range = v?.low ? { pence: Math.round((v.low + v.high) / 2), from: "range" } : null;
@@ -71,7 +88,7 @@ export function unitValue(h, live) {
 
 /** Totals. Gain is only ever over cards carrying both a value and a cost. */
 export function summarise(holdings, live) {
-  const t = { cards: 0, valuePence: 0, costPence: 0, gainPence: 0, costed: 0, unvalued: 0, soldPence: 0, guidePence: 0, rangePence: 0, ownPence: 0 };
+  const t = { cards: 0, valuePence: 0, costPence: 0, gainPence: 0, costed: 0, unvalued: 0, soldPence: 0, guidePence: 0, rangePence: 0, ownPence: 0, worn: 0, wornPence: 0 };
   let costedCost = 0;
   for (const h of holdings) {
     t.cards += h.qty;
@@ -80,6 +97,7 @@ export function summarise(holdings, live) {
     if (v.pence == null) { t.unvalued += h.qty; continue; }
     t.valuePence += v.pence * h.qty;
     t[`${v.from}Pence`] += v.pence * h.qty;
+    if (v.unadjusted) { t.worn += h.qty; t.wornPence += v.pence * h.qty; }
     if (h.costPence != null) { t.gainPence += (v.pence - h.costPence) * h.qty; t.costed += h.qty; costedCost += h.costPence * h.qty; }
   }
   t.gainPct = costedCost ? t.gainPence / costedCost : null;
@@ -124,7 +142,7 @@ export function toCsv(holdings, live = new Map()) {
   const head = ["Name", "Number", "Set", "Quantity", "Condition", "Version", "Cost each", "Your value each", "Value each", "Value from", "Added", "Card ID"];
   const rows = holdings.map((h) => {
     const v = unitValue(h, live.get(h.id));
-    return [h.name, h.number, h.set, h.qty, h.condition, labelOf(h.printing), pounds(h.costPence), pounds(h.ownPence), pounds(v.pence), v.from, h.added, h.id];
+    return [h.name, h.number, h.set, h.qty, h.condition === "Unknown" ? "" : h.condition, labelOf(h.printing), pounds(h.costPence), pounds(h.ownPence), pounds(v.pence), v.from, h.added, h.id];
   });
   return [head, ...rows].map((r) => r.map(cell).join(",")).join("\r\n");
 }
@@ -147,7 +165,7 @@ export function parseCsv(textIn) {
 
 const COLUMNS = {
   name: ["name", "productname", "cardname", "card", "product"],
-  number: ["number", "cardnumber", "collectornumber", "no"],
+  number: ["number", "cardnumber", "collectornumber", "no", "cardno"],
   set: ["set", "setname", "expansion", "edition"],
   qty: ["quantity", "qty", "count", "amount"],
   condition: ["condition", "cardcondition"],
@@ -164,11 +182,13 @@ export function readCondition(v, grade = "") {
   if (/\b(psa|cgc|bgs|ace|sgc|tag)\b|\d/.test(g)) return "Graded";
   const s = String(v || "").toLowerCase();
   if (/\b(psa|cgc|bgs|ace|graded)\b/.test(s)) return "Graded";
-  if (/damag|dmg|poor/.test(s)) return "DMG";
+  if (/damag|\bdmg\b|\bpoor\b|^po$/.test(s)) return "DMG";
   if (/heav|\bhp\b/.test(s)) return "HP";
-  if (/moder|\bmp\b/.test(s)) return "MP";
-  if (/light|\blp\b|excellent/.test(s)) return "LP";
-  return "NM";
+  if (/moder|\bmp\b|\bgood\b|^gd$/.test(s)) return "MP";
+  if (/light|\blp\b|excellent|^exc?$/.test(s)) return "LP";
+  if (/\bplayed\b|^pl$/.test(s)) return "Played";
+  if (/\bmint\b|\bnm\b|^m$/.test(s)) return "NM";
+  return "Unknown";
 }
 
 /**

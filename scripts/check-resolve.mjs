@@ -12,9 +12,28 @@
  * runs offline and deterministically.
  */
 import { parseQuery, rankCards, scoreCard, looksWeak } from "../apps/public/lib/resolve.js";
+import { conditionAskFrom, stripCondition } from "../apps/public/lib/condition-ask.js";
+import { carryAsk, carryGrade, stripAsk } from "../apps/public/lib/grade-ask.js";
 
 let failed = 0;
 const fail = (msg) => { failed++; console.error(`FAIL  ${msg}`); };
+
+// --- a condition typed beside the card ---------------------------------------
+const same = (what, got, want) => { if (JSON.stringify(got) !== JSON.stringify(want)) fail(`${what}: got ${JSON.stringify(got)}, wanted ${JSON.stringify(want)}`); };
+for (const [q, ask, card] of [
+  ["Gyarados 123/123 LP", "played", "Gyarados 123/123"], ["lightly played Gyarados 123", "played", "Gyarados 123"],
+  ["Heavily-Played Gyarados", "played", "Gyarados"], ["near mint Charizard 4/102", "near mint", "Charizard 4/102"],
+  ["Charizard 4/102 NM condition", "near mint", "Charizard 4/102"], ["Charizard 4/102 HP", "played", "Charizard 4/102"],
+  ["Gyarados 123 hp", "played", "Gyarados 123"], ["Damaged Mew 8", "damaged", "Mew 8"], ["Mew 8 NM/LP", "played", "Mew 8 /"],
+  // The Pokémon's own HP, and names that only look like a condition.
+  ["Charizard 120 HP", null, "Charizard 120 HP"], ["Charizard HP 120", null, "Charizard HP 120"],
+  ["Mimikyu 81", null, "Mimikyu 81"], ["Flying Pikachu Lv.12 113", null, "Flying Pikachu Lv.12 113"], ["played", "played", "played"]
+]) same(`condition in "${q}"`, [conditionAskFrom(q), stripCondition(q)], [ask, card]);
+same("a condition isn't part of the card", parseQuery("Gyarados LP 123"), parseQuery("Gyarados 123"));
+same("it goes with you to the card, once", [carryAsk("gyarados lp", "Gyarados 123 HGSS"), carryAsk("lp", "played Gyarados 123")], ["played Gyarados 123 HGSS", "played Gyarados 123"]);
+same("a grade beats it", carryAsk("PSA 9 mew played", "Mew 8"), carryGrade("PSA 9 mew", "Mew 8"));
+same("and it comes off again", stripAsk("played Gyarados 123 HGSS"), "Gyarados 123 HGSS");
+same("eBay is never sent the word", carryGrade("gyarados lp", "Gyarados 123"), "Gyarados 123");
 
 // --- parseQuery --------------------------------------------------------------
 const PARSE = [
