@@ -1,16 +1,17 @@
 /**
- * Promos printed twice under one number: the ordinary one, and the one with a
- * Pokémon Center stamp.
+ * Cards sold twice under one number: the ordinary one, and the one with a stamp,
+ * most often Pokémon Center's.
  *
  * Zarude MEP 088 (31 Dec 2026) read £7.14: about £3 for the ordinary card and £9.74
  * for the stamped one, both in one price. Cardmarket lists both with the same name
  * and number, so only the titles say which is which.
+ * Set cards have it too: Skitty 64 from EX Legend Maker read £35 for a £2 card.
  *
  * Plenty of promos were ONLY ever sold at the Pokémon Center, and there "Pokémon
  * Center" in a title says nothing about the version. So it has to be seen twice
  * over: enough sales that say it and enough that don't, a good way apart.
  *
- * Pure. scripts/check-promos.mjs pins it.
+ * Pure. scripts/check-stamped.mjs pins it.
  */
 const STAMPED = /pok[eé]\s*mon\s*cent(?:er|re)|pok[eé]\s*cent(?:er|re)|\bstamp(?:ed)?\b(?!\s*(?:addressed|envelope|s?ae))/i;
 export const saysStamped = (title) => STAMPED.test(String(title || "")) && !/\bun-?stamped\b|\b(?:not|no|non|without)[\s-]+(?:(?:a|the)\s+)?(?:pok[eé]\s*mon\s*cent(?:er|re)|stamp)/i.test(title);

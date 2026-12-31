@@ -33,9 +33,9 @@ const card = { id: 895779, name: "Zarude", number: "088", set: "MEP Black Star P
 const comps = [...ST.map((t, i) => sale(t, 950 + i * 10)), ...OR.map((t, i) => sale(t, 280 + i * 10))];
 const p = priceCard(card, comps);
 eq("the ordinary one is priced alone", [p.pence >= 280 && p.pence <= 330, p.used, p.stamped], [true, 6, { pence: 970, used: 5 }]);
-eq("the stamped ones are left out and named", p.excludedComps.map((c) => c.exclusionReason), STAMPED.map(() => "otherVersion"));
+eq("the stamped ones are left out and named", p.excludedComps.map((c) => c.exclusionReason), STAMPED.map(() => "stampedCopy"));
 eq("every sale once", p.used + p.excluded, comps.length);
-eq("and it has words", [labelFor("otherVersion"), shortLabel("otherVersion")], ["The other version of this promo", "Other version"]);
+eq("and it has words", [labelFor("stampedCopy"), shortLabel("stampedCopy")], ["The other version of this promo", "Other version"]);
 const asked = priceCard({ ...card, asked: "Zarude 088 Pokemon Center" }, comps);
 eq("asked for the stamped one, it's the other way round", [asked.pence >= 950, asked.used, asked.stamped, asked.excluded], [true, 5, null, 6]);
 const only = priceCard(card, [...ST.map((t, i) => sale(t, 950 + i * 10)), ...OR.map((t, i) => sale(t, 900 + i * 10))]);

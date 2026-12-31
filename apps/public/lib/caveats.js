@@ -68,11 +68,11 @@ export function caveatsFor({ rec, derived, card }) {
     });
   }
 
-  // A promo printed twice (promo-versions.js): whoever holds the stamped one typed the same number.
+  // Sold with a stamp and without (stamped.js): whoever holds the stamped one typed the same number.
   if (derived.stamped) {
     out.push({
       tone: "info",
-      text: `If yours has a Pokémon Center stamp, it's worth more than this: about ${gbp(derived.stamped.pence)}.`,
+      text: `If yours has a stamp on it, like Pokémon Center's, it's worth more than this: about ${gbp(derived.stamped.pence)}.`,
       more: `That's the middle of ${derived.stamped.used} sales whose sellers said theirs was stamped. We left those out of the price above.`
     });
   }
