@@ -16,7 +16,8 @@
 import CompFinderPricing from "@compfinder/core/pricing.js";
 import { buildCompTokens, sameNumber } from "./tokens.js";
 import { UK, splitByMarket } from "./markets.js";
-import { settingsForCard } from "./settings.js";
+import { isPromoCard, settingsForCard } from "./settings.js";
+import { saysStamped, twoVersions } from "./promo-versions.js";
 import { knownCut, reprintCut } from "./reprints.js";
 import { otherSets } from "./set-totals.js";
 import { missedSlab } from "./slabs.js";
@@ -51,13 +52,18 @@ export function priceCard(card, comps = [], { market = UK } = {}) {
   const aceSpec = numbered.some((c) => /\bace\s*-?\s*spec\b/i.test(c.title || ""));
   const slabs = new Set(settings.subjectGrade ? [] : numbered.filter((c) => declaredSlab(c) || missedSlab(c.title, { ...card, aceSpec })));
   const early = new Set(preorders(numbered, card.set));
-  const guarded = numbered.filter((c) => !elsewhere.has(c) && !slabs.has(c) && !early.has(c));
+  const ours = numbered.filter((c) => !elsewhere.has(c) && !slabs.has(c) && !early.has(c));
+  const plain = (list) => CompFinderPricing.recommend(list, settings, tokens, "sold", card.number, card.set);
+  // The other version of a promo printed twice (promo-versions.js). UK sales settle
+  // it where they can: postage alone puts an overseas copy well above one from here.
+  const versions = isPromoCard(card) && !settings.subjectGrade && !settings.subjectStamp ? [splitByMarket(ours, market).chosen, ours].reduce((found, l) => found || (l.length ? twoVersions(plain(l).included.map((c) => ({ title: c.title, pence: totalOf(c) }))) : null), null) : null;
+  const askedStamped = saysStamped(card.asked || card.q), wrongVersion = (c) => !!versions && saysStamped(c.title) !== askedStamped;
+  const guarded = ours.filter((c) => !wrongVersion(c));
   const { chosen, rest } = splitByMarket(guarded, market);
   // Out of a raw price, but they are what a graded one is made of.
-  const withSlabs = numbered.filter((c) => !elsewhere.has(c) && !early.has(c));
+  const withSlabs = numbered.filter((c) => !elsewhere.has(c) && !early.has(c) && !wrongVersion(c));
   const all = [...chosen, ...rest];
 
-  const plain = (list) => CompFinderPricing.recommend(list, settings, tokens, "sold", card.number, card.set);
   // Each side is judged by itself: pooled, eBay's product ids can throw out
   // good UK sales, and the gap has to be read with those in it. The answer is
   // then used on every list, so the figures agree about which are the reprint.
@@ -126,7 +132,7 @@ export function priceCard(card, comps = [], { market = UK } = {}) {
   // Another card's number in the title goes before anything is priced. It is a
   // sale we left out like any other, and "every sale we left out" has to be true.
   const kept = new Set(guarded);
-  excludedComps = [...excludedComps, ...comps.filter((c) => !kept.has(c)).map((c) => ({ ...c, totalPence: totalOf(c), exclusionReason: slabs.has(c) ? "graded" : elsewhere.has(c) ? "setMismatch" : early.has(c) ? "preorder" : "nameMismatch" }))];
+  excludedComps = [...excludedComps, ...comps.filter((c) => !kept.has(c)).map((c) => ({ ...c, totalPence: totalOf(c), exclusionReason: slabs.has(c) ? "graded" : elsewhere.has(c) ? "setMismatch" : early.has(c) ? "preorder" : wrongVersion(c) && numbered.includes(c) ? "otherVersion" : "nameMismatch" }))];
   const lead = ukLeads ? marketRec : rec;
   const leadUsed = lead ? lead.included || [] : [];
   const totals = leadUsed.map((c) => c.totalPence);
@@ -151,6 +157,8 @@ export function priceCard(card, comps = [], { market = UK } = {}) {
     used: leadUsed.length,
     marketUsed,
     viaName,
+    // What the stamped copies of a promo printed twice went for, when they are the ones left out.
+    stamped: versions && !askedStamped ? versions : null,
     lo: totals.length ? Math.min(...totals) : null,
     hi: totals.length ? Math.max(...totals) : null,
     excludedComps,

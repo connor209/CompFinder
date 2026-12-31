@@ -47,7 +47,7 @@ await pool(chunks(cards, 20), 4, async (some) => {
 });
 const priced = out.filter((o) => o.was?.pence != null), lost = priced.filter((o) => o.row.pence == null), different = priced.filter((o) => o.row.pence != null && Math.abs(o.row.pence / o.was.pence - 1) >= 0.01);
 console.log(`${out.length} worked out, ${gone} with no saved search to use · ${different.length} prices changed by 1% or more, ${lost.length} lost, ${out.filter((o) => o.was?.pence == null && o.row.pence != null).length} new`);
-[...different].sort((a, b) => Math.abs(Math.log(b.row.pence / b.was.pence)) - Math.abs(Math.log(a.row.pence / a.was.pence))).slice(0, 25).forEach((o) => console.log(`  ${gbp(o.was.pence)} to ${gbp(o.row.pence)}  ${o.name}`));
+[...different].sort((a, b) => Math.abs(Math.log(b.row.pence / b.was.pence)) - Math.abs(Math.log(a.row.pence / a.was.pence))).slice(0, dry ? 120 : 25).forEach((o) => console.log(`  ${gbp(o.was.pence)} to ${gbp(o.row.pence)}  ${o.name}`));
 lost.slice(0, 15).forEach((o) => console.log(`  ${gbp(o.was.pence)} to no price  ${o.name}`));
 if (tooManyLost(priced.length, lost.length)) { console.log("::error::That many prices going at once looks like a fault, so nothing was saved."); process.exit(1); }
 if (dry) { console.log("dry run: nothing saved."); process.exit(0); }

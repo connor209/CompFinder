@@ -1,0 +1,49 @@
+/**
+ * Promos printed twice under one number, the ordinary one and the stamped one.
+ *
+ *   node scripts/check-promos.mjs      (or: npm run check)
+ */
+import { APART, EACH, saysStamped, twoVersions } from "../apps/public/lib/promo-versions.js";
+import { priceCard } from "../apps/public/lib/price.js";
+import { labelFor, shortLabel } from "../apps/public/lib/exclusions.js";
+import { caveatsFor } from "../apps/public/lib/caveats.js";
+
+let failures = 0, ran = 0;
+const eq = (what, got, want) => { ran++; if (JSON.stringify(got) !== JSON.stringify(want)) { failures++; console.error(`  ${what}: wanted ${JSON.stringify(want)}, got ${JSON.stringify(got)}`); } };
+
+/* Real titles, Zarude MEP 088, December 2026. */
+const STAMPED = ["Pokémon TCG - Zarude 088 Promo - Pokémon Center Stamped - Pitch Black - NM", "Pokémon Centre stamped Zarude 088/ pitch black Promo Holo English", "Pokémon TCG Zarude Full Art Pitch Black Etb 088 Pokecentre Stamp Promo Sealed", "Zarude - Stamped Promo - Mega Evolutions - MEP088 - English", "Zarude 088 Pokemon Center Promo Holo Basic HP 130 EN Pokémon TCG"];
+const ORDINARY = ["Zarude 088 MEP Black Star Promos Promo NM Pokemon Card", "Pokémon TCG Zarude Promo 088 PITCH BLACK ETB PROMO", "Zarude MEP 088 Pokemon Card TCG. Black Star Promo", "Zarude - MEP088 - Black Star Promo - Pokémon TCG Combined Postage", "Zarude 088 Promo Mega Evolution Promo Pokemon Holo Near Mint", "Zarude MEP 088 Pitch Black ETB Promo Illustration Rare Pokemon NM"];
+eq("which titles say so", [...STAMPED, ...ORDINARY].map(saysStamped), [...STAMPED.map(() => true), ...ORDINARY.map(() => false)]);
+eq("and what isn't saying so", ["Zarude 088 unstamped", "Zarude 088 not Pokemon Center", "Zarude 088 non-stamped promo", "Send a stamped addressed envelope", "Pokemon Centre-parts jumbo", null].map(saysStamped), [false, false, false, false, true, false]);
+
+const of = (n, pence, stamped) => Array.from({ length: n }, (_, i) => ({ title: (stamped ? STAMPED : ORDINARY)[i % 5], pence: pence + i }));
+eq("far enough apart, and enough of each", twoVersions([...of(4, 1000, true), ...of(5, 300, false)]), { pence: 1002, used: 4 });
+eq("a promo only ever sold there: both kinds of title fetch the same", twoVersions([...of(4, 1000, true), ...of(5, 950, false)]), null);
+eq("too few either side", [twoVersions([...of(EACH - 1, 1000, true), ...of(9, 300, false)]), twoVersions([...of(9, 1000, true), ...of(EACH - 1, 300, false)])], [null, null]);
+eq("cheaper stamped ones aren't a second version", twoVersions([...of(4, 300, true), ...of(4, 900, false)]), null);
+eq("the line", [APART, EACH], [1.4, 3]);
+
+/* -- through the pipeline ---------------------------------------------------- */
+// "MEP088" run together isn't read as 088 by the name rule, so those are respelled here.
+let id = 0;
+const [ST, OR] = [STAMPED, ORDINARY].map((l) => l.map((t) => t.replace("MEP088", "MEP 088").replace("088/ ", "088 ")));
+const sale = (title, pence, from = "") => ({ title, itemPricePence: pence, postagePence: 0, condition: "", itemLocation: from, _source: { itemId: String(++id), endedAt: new Date(Date.now() - id * 3600e3).toISOString(), currency: "GBP" } });
+const card = { id: 895779, name: "Zarude", number: "088", set: "MEP Black Star Promos", rarity: "Promo", game: "pokemon", language: "English", q: "Zarude 088 MEP Black Star Promos" };
+const comps = [...ST.map((t, i) => sale(t, 950 + i * 10)), ...OR.map((t, i) => sale(t, 280 + i * 10))];
+const p = priceCard(card, comps);
+eq("the ordinary one is priced alone", [p.pence >= 280 && p.pence <= 330, p.used, p.stamped], [true, 6, { pence: 970, used: 5 }]);
+eq("the stamped ones are left out and named", p.excludedComps.map((c) => c.exclusionReason), STAMPED.map(() => "otherVersion"));
+eq("every sale once", p.used + p.excluded, comps.length);
+eq("and it has words", [labelFor("otherVersion"), shortLabel("otherVersion")], ["The other version of this promo", "Other version"]);
+const asked = priceCard({ ...card, asked: "Zarude 088 Pokemon Center" }, comps);
+eq("asked for the stamped one, it's the other way round", [asked.pence >= 950, asked.used, asked.stamped, asked.excluded], [true, 5, null, 6]);
+const only = priceCard(card, [...ST.map((t, i) => sale(t, 950 + i * 10)), ...OR.map((t, i) => sale(t, 900 + i * 10))]);
+eq("a promo with one version keeps every sale", [only.used, only.stamped], [11, null]);
+const main = { ...card, set: "Pitch Black", rarity: "Common", number: "012", q: "Zarude 012 Pitch Black" }, swap = (t) => t.replace(/(?:MEP)?088\/?/, "012");
+eq("cards from ordinary sets are left alone", priceCard(main, comps.map((c) => ({ ...c, title: swap(c.title) }))).stamped, null);
+const said = caveatsFor({ rec: p.rec, derived: { stamped: p.stamped }, card });
+eq("the page says what a stamped one goes for", said.some((c) => c.text === "If yours has a Pokémon Center stamp, it's worth more than this: about £9.70."), true);
+
+console.log(failures ? `check-promos: ${failures} of ${ran} FAILED` : `check-promos: ${ran} cases pass`);
+process.exit(failures ? 1 : 0);

@@ -474,6 +474,7 @@ export function derive(card, searchText, soldRes, liveRes, windowDays = DEFAULT_
     })).filter((x) => x.t),
     excludedCount: priced.excluded,
     viaName: priced.viaName,
+    stamped: priced.stamped,
     lo: priced.lo,
     hi: priced.hi,
     windowDays,

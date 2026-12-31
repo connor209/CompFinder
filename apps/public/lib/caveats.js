@@ -68,6 +68,15 @@ export function caveatsFor({ rec, derived, card }) {
     });
   }
 
+  // A promo printed twice (promo-versions.js): whoever holds the stamped one typed the same number.
+  if (derived.stamped) {
+    out.push({
+      tone: "info",
+      text: `If yours has a Pokémon Center stamp, it's worth more than this: about ${gbp(derived.stamped.pence)}.`,
+      more: `That's the middle of ${derived.stamped.used} sales whose sellers said theirs was stamped. We left those out of the price above.`
+    });
+  }
+
   // How the page searched, which the engine can't know about.
   if (derived.viaName) {
     out.push({
