@@ -35,7 +35,7 @@ export default function VersionsPanel({ id, q, on, days = null, condition = null
     <nav className="cd-vers" aria-label="Which version is yours?">
       <p>Which version is yours? <Info about="these prices">
         <span>Each version has its own page and its own price. {dated ? `Prices here are what they sold for on eBay UK, postage included${card.to ? `, looked up by ${longDate(card.to)}` : ""}.` : "Tap one to look its price up."}</span>
-        {guide && <span>A guide isn&rsquo;t this card&rsquo;s own price. It&rsquo;s what &ldquo;pick your card&rdquo; listings usually charge for that kind of card in this set.</span>}
+        {guide && <span>A guide isn&rsquo;t this card&rsquo;s own price. It&rsquo;s what &ldquo;pick your card&rdquo; listings usually charge for that kind of card in this set, or in its era if this one has too few.</span>}
       </Info></p>
       <div>
         {all.map((v) => (

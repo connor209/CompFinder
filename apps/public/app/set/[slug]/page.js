@@ -97,7 +97,7 @@ export default async function SetPage({ params }) {
         <>
           <span><b>A price with sales under it</b> is what the card sold for on eBay UK, postage included. Graded, damaged, fake and bundled copies aren&rsquo;t counted.{set.ranked && <> Looked up {set.from === set.to ? `on ${longDate(set.to)}` : `between ${longDate(set.from)} and ${longDate(set.to)}`}.</>}</span>
           {(has("guide") || has("under")) && <span><b>European average</b> is Cardmarket&rsquo;s, for every condition together. We use it where too few have sold here to say.</span>}
-          {has("range") && <span><b>Rough guide</b> is what &ldquo;pick your card&rdquo; listings usually charge for that kind of card in this set.</span>}
+          {has("range") && <span><b>Rough guide</b> is what &ldquo;pick your card&rdquo; listings usually charge for that kind of card in this set, or in its era if this one has too few.</span>}
           <span>Tap a card for every sale behind its price, or the version you have under it.</span>
         </>}>
         {set.released && `Released ${fullDate(set.released)}`}

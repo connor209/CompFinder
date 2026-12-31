@@ -4,7 +4,7 @@ import { cacheKeyFor } from "../apps/public/lib/cache-key.js";
 import { priceCard } from "../apps/public/lib/price.js";
 import { fromUk, ukSales } from "../apps/public/lib/uk-only.js";
 import { gaugeFor, gaugesFrom, listKind } from "../apps/public/lib/price-gauge.js";
-import { GUIDE_SETS, TRIED_SETS, guideSearches, listIsFor } from "./lib/guide-sets.mjs";
+import { ERA_LISTS, GUIDE_SETS, TRIED_SETS, eraGuides, guideSearches, listIsFor } from "./lib/guide-sets.mjs";
 import { setTotal } from "../apps/public/lib/set-totals.js";
 import { anotherThing, ERA, LONGEST, VALUABLE, dueSweeps, fromKept, gaugeSearches, cardsOf, gapsIn, isLow, passesFor, printingOf, salesOf, searchesFor } from "./lib/bulk-sold.mjs";
 
@@ -115,6 +115,8 @@ for (const [set, title, mine] of [
   ["Sword & Shield", "Sword & Shield Base Set Common Uncommon Choose Your Card", true],
   ["Sword & Shield", "Sword & Shield Common Uncommon Choose Your Card", false],
   ["Sword & Shield", "Sword & Shield Base, Rebel Clash Commons Choose", false],
+  ["Perfect Order", "Perfect Order Base Set Reverse Holo Choose Your Own", true],
+  ["Hidden Fates", "Sun & Moon Hidden Fates /68 Base Reverse Holos Choose", true],
   ["Evolutions", "Pokemon XY Evolutions Reverse Holo Pick Your Card", true],
   ["Evolutions", "Prismatic Evolutions Reverse Holo Pick Your Card", false],
   ["Mega Evolution", "Mega Evolution Phantasmal Flames Reverse Holo Singles", false],
@@ -126,6 +128,13 @@ for (const [set, title, mine] of [
   ["EX Unseen Forces", "Pokemon EX Unseen Forces Reverse Holo Choose", true]
 ]) eq(`${mine ? "" : "not "}${set}: ${title}`, listIsFor(set, title), mine);
 eq("none of them is swept in full as well, or twice", [GUIDE_SETS.filter((s) => ERA.includes(s) || TRIED_SETS.includes(s)), new Set(GUIDE_SETS).size], [[], GUIDE_SETS.length]);
+{
+  let id = 0;
+  const lists = (set, n, pence) => Array.from({ length: n }, () => ({ title: `${set} Reverse Holo Choose Your Card`, itemPricePence: pence, postagePence: 0, _source: { itemId: String(++id) } }));
+  const got = eraGuides(new Map([["Team Up", lists("Team Up", 12, 200)], ["Lost Thunder", lists("Lost Thunder", 3, 200)], ["Hidden Fates", lists("Hidden Fates", 5, 200)], ["Lost Origin", lists("Lost Origin", 3, 900)], ["30th Celebration", []]]));
+  eq("a thin set takes its era's guide, one with its own doesn't, and another era's never", got, ["Lost Thunder", "Hidden Fates"].map((set) => ({ set, printing: "reverse", low: 200, high: 200, lists: 20 })));
+  eq("and only off plenty of them", [ERA_LISTS, eraGuides(new Map([["Lost Thunder", lists("Lost Thunder", 7, 200)], ["Hidden Fates", lists("Hidden Fates", 7, 200)]]))], [20, []]);
+}
 eq("two searches a set, one where there are no reverse holos", ["Lost Origin", "30th Celebration", "Jungle"].map((s) => guideSearches(s).length), [2, 1, 1]);
 eq("an era's own set is asked for as the base set", guideSearches("Sword & Shield")[0].query, "sword shield base (choose,pick,select,singles) (common,uncommon) -reverse -ball");
 eq("each fits, and is under 130 lookups all told", [GUIDE_SETS.flatMap(guideSearches).filter((s) => s.query.length > LONGEST), GUIDE_SETS.flatMap(guideSearches).length < 130], [[], true]);
@@ -173,7 +182,7 @@ eq("no country is unsaid", fromUk({}), null);
   eq("a visitor's search is sent exactly as before", /\$\{seller && `&sellerCountry=\$\{seller\}`\}/.test(route), true);
   const job = readFileSync(new URL("./sweep-set.mjs", import.meta.url), "utf8");
 const kept = job.slice(job.indexOf("async function keep("), job.indexOf("const showPlan"));
-  eq("prices are kept in one place, in the sweep's own tables", [[...job.matchAll(/upsert\("(\w+)"/g)].map((m) => m[1]), [...kept.matchAll(/upsert\("(\w+)"/g)].length], [["swept_sales", "swept_prices", "swept_gauges"], 3]);
+  eq("prices are kept in one place, in the sweep's own tables", [[...job.matchAll(/upsert\("(\w+)"/g)].map((m) => m[1]), [...kept.matchAll(/upsert\("(\w+)"/g)].length], [["swept_sales", "swept_prices", "swept_gauges", "swept_gauges"], 3]);
   eq("and only when asked", /if \(save\) await keep\(/.test(job) && job.match(/await keep\(/g).length === 1, true);
   eq("a price is only kept for a card that was searched for", /answered\.has\(`\$\{printing\}\|\$\{id\}`\)/.test(kept), true);
   eq("half a set is never written down as done", /if \(whole\) await call\("sweep_runs"/.test(kept), true);

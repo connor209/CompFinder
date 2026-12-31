@@ -7,11 +7,13 @@
  * Evolutions", every Sword & Shield set's lists say "Sword & Shield", and plenty
  * of lists cover several sets at once. So a list counts only when it names this set
  * and no other. Naming the era as well is fine. Naming only the era is nobody's,
- * which is why an era's own first set has to be called the base set.
+ * which is why an era's own first set has to be called the base set. "Perfect Order
+ * base set" is Perfect Order's, so those two words never make a list another set's.
  *
  * Titles are read by plainly(): lower case, no accents or apostrophes, "&" gone.
  */
 import { SV_ERA } from "../../apps/public/lib/strays.js";
+import { gaugesFrom } from "../../apps/public/lib/price-gauge.js";
 import { printingsOf } from "../../apps/public/lib/printings.js";
 
 export const plainly = (s) => String(s || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f'’]/g, "").replace(/\band\b/g, " ").replace(/[^\p{L}\p{N}]+/gu, " ").trim();
@@ -51,7 +53,27 @@ function names(set, t) {
 /** Is a "pick your card" list for this set alone? */
 export function listIsFor(set, title) {
   const t = plainly(title);
-  return names(set, t) && !EVERY.some((o) => o !== set && names(o, t) && !` ${bare(set)} `.includes(` ${bare(o)} `));
+  return names(set, t) && !EVERY.some((o) => o !== set && !ERA_NAME[o] && o !== "Base Set" && names(o, t) && !` ${bare(set)} `.includes(` ${bare(o)} `));
+}
+
+/** Sets of one era charge much the same, so a thin set takes its era's. 30th Celebration is all holos, so its cards aren't like the rest. */
+const ERAS = [["Mega Evolution", "Sword & Shield"], ["Sword & Shield", "Sun & Moon"], ["Sun & Moon", "XY"], ["XY", "Black & White"], ["Black & White", null]]
+  .map(([from, to]) => GUIDE_SETS.slice(GUIDE_SETS.indexOf(from), to ? GUIDE_SETS.indexOf(to) : undefined).filter((s) => s !== "30th Celebration"));
+/** An era's guide wants more lists than a set's own: they are several sets' together. */
+export const ERA_LISTS = 20;
+/**
+ * The guides to fill in where a set has too few lists of its own, off every list
+ * its era has. `bySet` is set name to the sales its searches found.
+ */
+export function eraGuides(bySet) {
+  return ERAS.flatMap((sets) => {
+    const whose = new Map(sets.flatMap((s) => (bySet.get(s) || []).filter((x) => listIsFor(s, x.title)).map((x) => [x, s])));
+    const pooled = gaugesFrom([...whose.keys()], "", () => true).filter((g) => g.lists >= ERA_LISTS && ["plain", "reverse"].includes(g.printing));
+    return sets.filter((s) => bySet.has(s)).flatMap((set) => {
+      const own = new Set(gaugesFrom(bySet.get(set), set, (t) => listIsFor(set, t)).map((g) => g.printing));
+      return pooled.filter((g) => !own.has(g.printing)).map((g) => ({ set, ...g }));
+    });
+  });
 }
 
 /** One search a kind. A set with no reverse holos only has the ordinary one. */

@@ -2174,6 +2174,11 @@ wide, and two thirds of what came back was from abroad, whose postage makes a 99
   lists charge for commons, reverse holos or Poke Ball patterns in a set, one vote a listing, eight
   at least. eBay doesn't say which card went, and the price is likely the list's lowest. Only
   for a cheap card with under three sales, never in a history or a ranking.
+- **Sets from Mega Evolution back to Black & White get those guides alone** (`scripts/lib/guide-sets.mjs`,
+  2026-12-31): two lookups a set, 125 in all, monthly. A list counts only if it names that set and no
+  other. On the first run 21 of 63 had a guide of their own; a thin set takes its whole era's (20 lists or more),
+  and Black & White had too few even so. Older sets are not looked up. Under a euro on Cardmarket
+  and no guide says "Under £1".
 - **Pages show them through `lib/printings.js`** (set pages' "Every card", card pages' "Each
   version"): three sales or a guide or a dash. Under five sales, a price over 3x the going rate
   isn't shown (Okidogi's ordinary copy read £11.62). The ordinary copy takes the price its page

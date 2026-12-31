@@ -32,6 +32,7 @@ export const CHANGELOG = [
       "Picking a Poke Ball, Master Ball, cosmos holo or 1st Edition copy used to show the ordinary card's price. Each is now priced on its own sales, and if there aren't enough we say so.",
       "On recent sets, a sale at more than twice what a card normally goes for no longer counts. One £9.95 sale was pulling a £4 Exeggcute up to £4.63. Most prices this changes come down by pennies.",
       "Each version of a card has its own little icon. They're under each card on set pages, with a key at the top saying which is which.",
+      "Lots of cheap cards on older set pages said \"No price yet\", as if we knew nothing about them. Sets back to XY now show a rough guide for commons, uncommons and reverse holos, and a card that averages under a pound in Europe says so.",
       "The search box shows a picture of each card it suggests.",
       "Our charts are smoother and easier to read. On a card's page the line is what it's been selling for, the small dots are the sales, and most people paid between the two dashed lines.",
       "Set pages have bigger pictures, rarities to filter by, how much of the set you own, and a tab for its boxes and packs.",

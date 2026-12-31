@@ -36,7 +36,9 @@ import { gaugesFrom, listKind } from "../apps/public/lib/price-gauge.js";
 import { HELD_A_DAY, daysLeft, ours } from "../apps/public/lib/budget.js";
 import { DAILY_LIMIT, leftToday } from "./lib/track-sold.mjs";
 import { ERA, VALUABLE, cardsOf, dueSweeps, fromKept, gapsIn, gaugeSearches, isLow, passesFor, salesOf } from "./lib/bulk-sold.mjs";
-import { GUIDE_SETS, TRIED_SETS, guideSearches, listIsFor } from "./lib/guide-sets.mjs";
+import { cacheKeyFor } from "../apps/public/lib/cache-key.js";
+import { UK_SELLERS } from "../apps/public/lib/uk-only.js";
+import { GUIDE_SETS, TRIED_SETS, eraGuides, guideSearches, listIsFor } from "./lib/guide-sets.mjs";
 import { chunks, makeRest, pool } from "./lib/rest.mjs";
 import { lookups } from "./lib/usage.mjs";
 
@@ -257,6 +259,18 @@ if (!auto) {
   for (const p of plans) {
     const mine = p.passes.filter((x) => picked.some((t) => t.set === p.set && t.pass === x.name));
     if (mine.length) await sweep(p, mine, { list: false });
+  }
+  // Off the searches we hold, whichever morning each was looked up, so it spends nothing.
+  if (picked.some((t) => GUIDE_SETS.includes(t.set))) {
+    const asked = new Map(GUIDE_SETS.flatMap((set) => guideSearches(set).map((s) => [cacheKeyFor(s.query, true, DEFAULT_SOLD_WINDOW, UK_SELLERS), set]))), bySet = new Map(), since = new Date(Date.now() - 45 * 86400000).toISOString();
+    for (const ks of chunks([...asked.keys()], 20)) for (const r of await call(`soldcomps_cache?select=cache_key,payload&cache_key=in.(${ks.join(",")})&fetched_at=gte.${since}`)) {
+      const set = asked.get(r.cache_key);
+      bySet.set(set, [...(bySet.get(set) || []), ...(r.payload?.comps || [])]);
+    }
+    const more = eraGuides(bySet);
+    if (save && more.length) await upsert("swept_gauges", more.map((g) => ({ set_name: g.set, printing: g.printing, low_pence: g.low, high_pence: g.high, lists: g.lists, looked_at: new Date().toISOString() })), "set_name,printing");
+    console.log(`\n${more.length} guides off the whole era, for sets with too few lists of their own (${bySet.size} sets read)`);
+    for (const g of more) console.log(`  ${g.set}: ${g.printing} ${pounds(g.low)} to ${pounds(g.high)} (${g.lists} lists)`);
   }
 }
 console.log(`\n${spent} lookups spent`);
