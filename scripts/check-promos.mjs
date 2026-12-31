@@ -25,9 +25,9 @@ eq("cheaper stamped ones aren't a second version", twoVersions([...of(4, 300, tr
 eq("the line", [APART, EACH], [1.4, 3]);
 
 /* -- through the pipeline ---------------------------------------------------- */
-// "MEP088" run together isn't read as 088 by the name rule, so those are respelled here.
+// "MEP088" run together isn't read as 088 by the name rule, and core takes "088 … HP 130 EN" for a lot, so those are respelled here.
 let id = 0;
-const [ST, OR] = [STAMPED, ORDINARY].map((l) => l.map((t) => t.replace("MEP088", "MEP 088").replace("088/ ", "088 ")));
+const [ST, OR] = [STAMPED, ORDINARY].map((l) => l.map((t) => t.replace("MEP088", "MEP 088").replace("088/ ", "088 ").replace(" HP 130 EN", "")));
 const sale = (title, pence, from = "") => ({ title, itemPricePence: pence, postagePence: 0, condition: "", itemLocation: from, _source: { itemId: String(++id), endedAt: new Date(Date.now() - id * 3600e3).toISOString(), currency: "GBP" } });
 const card = { id: 895779, name: "Zarude", number: "088", set: "MEP Black Star Promos", rarity: "Promo", game: "pokemon", language: "English", q: "Zarude 088 MEP Black Star Promos" };
 const comps = [...ST.map((t, i) => sale(t, 950 + i * 10)), ...OR.map((t, i) => sale(t, 280 + i * 10))];
