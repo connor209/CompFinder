@@ -26,7 +26,7 @@ eq("on five it is", say({ number: "057", rarity: "Rare" }, { plain: { pence: 116
 eq("nor is it swapped for a guide on a rare", say({ number: "057", rarity: "Rare" }, {})[0], "plain");
 eq("a dear common gets no guide", say(common, {}, { guide: 900 }), ["plain", "reverse", "pokeball", "masterball"]);
 eq("the page's own price wins", say(common, { plain: { pence: 300, used: 9 } }, { known: { pence: 250, used: 12 } })[0], "plain 250/12");
-eq("a guide with one price says about", [rangeOf({ low: 99, high: 99 }), rangeOf({ low: 99, high: 146 })], ["about £0.99", "£0.99 to £1.46"]);
+eq("a guide with one price says about", [rangeOf({ low: 99, high: 99 }), rangeOf({ low: 99, high: 100 }), rangeOf({ low: 99, high: 146 })], ["about £0.99", "about £0.99", "£0.99 to £1.46"]);
 eq("an ex never gets a guide", say({ number: "006", rarity: "Double Rare" }, {}), ["plain"]);
 eq("a number is read by its first ordinary product", [...ordinary([{ cardmarket_id: 9, collector_number: "004", rarity: "Common" }, { cardmarket_id: 3, collector_number: "004", rarity: "Promo" }, { cardmarket_id: 5, collector_number: "004", rarity: "Common" }, { cardmarket_id: 1, collector_number: "SV1", rarity: "Common" }]).values()].map((r) => r.cardmarket_id), [5]);
 

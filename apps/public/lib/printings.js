@@ -64,6 +64,6 @@ export function readPrinting(v) {
 export const labelOf = (printing) => PRINTINGS.find(([k]) => k === printing)?.[1] || PRINTINGS[0][1];
 
 /** A guide in words. Half the lists for some sets are all at £0.99. */
-export const rangeOf = (v) => (v.low === v.high ? `about ${gbp(v.low)}` : `${gbp(v.low)} to ${gbp(v.high)}`);
+export const rangeOf = (v) => (v.high - v.low <= 5 ? `about ${gbp(v.low)}` : `${gbp(v.low)} to ${gbp(v.high)}`);
 
 export default { MIN_SALES, PRINTINGS, PATTERN_SETS, isLow, printingsOf, versionsOf, readPrinting, labelOf, rangeOf };
