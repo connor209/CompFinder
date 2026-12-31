@@ -27,11 +27,12 @@ export const CHANGELOG = [
   {
     date: "2026-12-31",
     changes: [
-      "Older cards worth £50 or more are getting a near mint price and a played price, from the condition UK sellers picked on eBay. We do a few each day, so it takes about a month to get round them all. Where too few sold, or the two don't make sense together, we don't show them.",
+      "Older cards worth £50 or more are getting a separate price for near mint, lightly played, moderately played and heavily played, from the condition UK sellers picked on eBay. Each shows how many sold and when the last one did. We do a few each day, so it takes about a month to get round them all. Where fewer than three sold, we say so and don't guess.",
       "When a seller accepts a best offer, eBay's sold list still shows what they asked. That made some prices a little high. Where we can find what was really paid, we now use that, and the workings say so.",
-      "Your collection ignored the condition you picked: a heavily played card counted for as much as a near mint one. Now it takes the played or near mint price where enough sellers said which theirs was. Most don't say, so other worn cards are marked \"not adjusted for wear\", and we tell you how much of your total that is.",
+      "Your collection ignored the condition you picked: a heavily played card counted for as much as a near mint one. Now it takes the price for that condition, where enough sold in it. Often they haven't, so other worn cards are marked \"not adjusted for wear\", and we tell you how much of your total that is.",
       "Loading a CSV put anything it didn't recognise down as near mint, even \"Played\". Played now loads as played, and if we can't read a condition we leave it as Not set.",
-      "Pick near mint or played from a list, on the search box or on a card's page, and the price changes to that condition. Where too few have sold to say, the list tells you and the price stays as every condition together."
+      "Pick a condition from a list, on the search box or on a card's page, and the price changes to that condition. Where we don't have a price for it, the list tells you and the price stays as every condition together.",
+      "Some cards were sold twice under one number, once ordinary and once with a stamp. Zarude 088 said £7.14, which was a £3.75 card mixed with the £11 Pokémon Center one. The stamped ones are now left out, and the page tells you what they go for."
     ]
   },
   {

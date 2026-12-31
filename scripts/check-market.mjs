@@ -223,9 +223,9 @@ eq("Card No. is a number", readCollectionCsv("Name,Card No.\nGengar,5").rows[0].
   eq("priced, it needs no line", [conditionLine("heavily-played", uk, null), conditionLine("near-mint", uk, all)], [null, null]);
   ok("overseas sales give the gap and never a price", /59% less/.test(conditionLine("lightly-played", null, all)) && ![null, "lightly-played", "near-mint", "heavily-played"].some((a) => conditionLine(a, null, all).includes("£")));
   ok("nor a gap for a condition they don't have", !/%/.test(conditionLine("moderately-played", null, all)));
-  ok("nobody said", /^Too few sellers/.test(conditionLine("moderately-played", null, null)));
+  ok("nobody said", /^We don't have a price for moderately played/.test(conditionLine("moderately-played", null, null)));
   ok("too few when we asked eBay, and one that doesn't fit", /^Fewer than three UK sellers sold one as lightly played/.test(conditionLine("lightly-played", uk, null)) && /don't fit/.test(conditionLine("moderately-played", uk, null)));
-  ok("enough said, but no gap, isn't too few", !/Too few/.test(conditionLine("lightly-played", null, null, true)));
+  ok("enough said, but no gap, isn't too few", !/too few/i.test(conditionLine("lightly-played", null, null, true)));
   eq("not asked and nothing to say is no line", [conditionLine(null, null, null), conditionLine(null, uk, null)], [null, null]);
 }
 eq("quoted commas", parseCsv('a,"b,c"\r\n'), [["a", "b,c"]]);

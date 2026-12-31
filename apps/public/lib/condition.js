@@ -115,7 +115,7 @@ export function conditionLine(ask, bands, abroad, close = false) {
   if (bands?.why?.[ask] === "odd") return `The ${name} sales we found don't fit with the other conditions, so we haven't put a price on them. ${together}.`;
   if (close) return `Near mint and worn copies of this one sold too close together to price apart. ${together}.`;
   const nm = abroad?.by?.["near-mint"], its = abroad?.by?.[ask], gap = nm && its && its !== nm ? Math.round((1 - its.pence / nm.pence) * 100) : 0;
-  const few = bands?.picked ? `Fewer than three UK sellers sold one as ${name} in 90 days, so we can't price that.` : `Too few sellers here said theirs was ${name} to price one.`;
+  const few = bands?.picked ? `Fewer than three UK sellers sold one as ${name} in 90 days, so we can't price that.` : `We don't have a price for ${name} copies of this one, because too few sellers said what condition theirs was in.`;
   return `${few} ${together}${ask !== "near-mint" && !gap ? ", so a worn one may go for less" : ""}.${gap ? ` With overseas sellers counted, ${name} copies went for about ${gap}% less than near mint ones.` : ""}`;
 }
 

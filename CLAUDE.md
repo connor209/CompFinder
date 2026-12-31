@@ -588,7 +588,10 @@ stream` (the relay, only while streaming).
   never called a sold price, and that the "i" buttons work by keyboard, hold only spans and
   never hide the ad line.
 
-- `scripts/check-conditions.mjs` — near mint and played prices off eBay's own condition list, and
+- `scripts/check-stamped.mjs` — stamped and ordinary copies of one card priced apart: which titles say so,
+  that a promo with one version keeps every sale, and that every sale is counted or left out once.
+
+- `scripts/check-conditions.mjs` — a price for each of eBay's four conditions, and
   accepted Best Offers: the exact wording, that fakes and an ignored filter are caught, when a page
   says nothing, and that a sale takes only its own accepted price.
 
@@ -2065,34 +2068,50 @@ history yet.
 
 - **Few sellers say.** Of 439 published cards, 7 had three sales each saying near mint and played,
   with a real gap, among those the price is made of; 37 with every seller counted. So the headline stays every condition together.
-- **It is picked from a list, never typed** (31 December): Any, Near mint or Played, on the big search
+- **It is picked from a list, never typed** (31 December): Any, or one of eBay's four (near mint, lightly,
+  moderately, heavily played), each on its own. **Never two as one**, decided 31 December. On the big search
   box and on a card's page, kept in the address as `?condition=`. `lib/condition-ask.js`. A typed "LP"
   only comes off so the card is found. "120 HP" is the Pokémon's; "4/102 HP" is a condition.
 - **Picking one changes the price itself** (`pickedPrice()`): the big number, the offer verdict and the
   shared picture and link. The chart and the workings stay every condition, and say so.
 - **`conditionLine()` answers where we have no price for it.** Where UK sellers lead, overseas sales only give a percentage gap, never pounds.
-- **The collection takes the played price, or says "not adjusted for wear".** Never a made-up
-  percentage off. Near mint prices only where the owner picked it (`said`): before this every card
+- **The collection takes the price of the card's own condition, or says "not adjusted for wear"**: also for
+  "Played", which doesn't say how played, and damaged, which eBay hasn't got. Never a made-up percentage off. Near mint prices only where the owner picked it (`said`): before this every card
   was put down as NM without being asked. New ones start as Not set.
 
-### Condition off eBay's own list, and accepted offers (migration 069)
+### Condition off eBay's own list, and accepted offers (migrations 069 and 070)
 
-`scripts/price-conditions.mjs`, in the tracker's workflow between the sweep and the tracker: UK near
-mint and played prices for cards from before 2017 at £50 or more (about 450), each every four weeks,
-64 lookups a day at most out of the 260. Rules in `lib/card-condition.js` and `lib/offers.js`.
+`scripts/price-conditions.mjs`, in the tracker's workflow between the sweep and the tracker: a UK price
+for each condition, for cards from before 2017 at £50 or more (about 450), each about once a month,
+80 lookups a day at most out of the 260. Rules in `lib/card-condition.js` and `lib/offers.js`.
 
 - **SoldComps ignores a condition it doesn't know, without an error**, and sends every sale. "Lightly
-  Played (Excellent)" needs both capitals. So nothing is saved unless the two searches differ.
-- **Fakes are listed as near mint** (Shining Charizard at £6 to £17), so near mint has to make half the
-  played price, and a sale under both conditions is in neither. Three sales a side.
-- **A page shows them only when its own price sits between the two** (`keptBands()`). They ride on the
-  sales as `kept`, so every page has both or neither.
+  Played (Excellent)" needs both capitals. So nothing is saved unless every pair of searches differs.
+- **Four searches a card, six lookups**: near mint, the other three together, then lightly and moderately only
+  to say which sale is which. What is left is heavily played: the same list as asking, but for 1 sale in 164.
+- **Fakes are listed as near mint** (Shining Charizard at £6 to £17), so near mint has to make half what
+  worn ones do, and a sale under two conditions is in neither. Three sales a side.
+- **`keptBands()` drops only the one that doesn't fit**: near mint under the page's own price, moderately or
+  heavily played over it, or a worse condition over a better one. They ride on the sales as `kept`. A card we never
+  searched this way says "no price", not "too few sales".
+- **On ten cards** near mint had a price on all, lightly on 8, moderately on 4 and heavily on 2.
 - **An accepted Best Offer comes back at the ASKING price.** `hydrateBoa` finds about half of what was
   paid, for one more lookup a search. Kept in `offer_prices` and put on the same sale wherever it turns
   up. About 1% off a price, usually, but Kyogre ex 94 went from £245 to £128: with the real prices in, a
   £600 sale was far enough out to be dropped.
 - **SoldComps' terms (read 31 December 2026) let us show and keep the data**, and forbid selling it on
   as a feed or an API.
+
+### Stamped copies are priced apart (`lib/stamped.js`, 2026-12-31)
+
+Zarude MEP 088 read £7.14, made of a £3 card and the £10 Pokémon Center one: the same name, number and set on
+Cardmarket, so only titles tell them apart. When three counted titles say stamped or Pokémon Center, three don't, and
+the first make 1.4 times the second, the stamped ones go as `stampedCopy` and the page says what they sell for.
+
+- **The gap is the point.** Plenty of promos were only ever sold at the Pokémon Center, and keep every sale.
+- **Set cards too**, because a stamped promo shares their page: Skitty 64 read £35 for a £2 card.
+- Asked for the stamped one, it is the other way round.
+- Measured on 3,303 kept prices: 27 moved, none lost, nearly all down.
 
 ## Shared searches: a dozen cards at once (Last Comp, being tested, 2026-12-29)
 

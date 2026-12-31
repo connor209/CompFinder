@@ -313,7 +313,7 @@ function Answer({ query, card, d, set = null, siblings = [], pokemon = [], artic
             <label className="pick"><span>Condition</span>
               <select value={condition || ""} onChange={(e) => show(days, e.target.value)}>
                 <option value="">Any</option>
-                {CONDITION_CHOICES.map(([key, name]) => <option key={key} value={key}>{name}{pickedPrice(key, d.bands) ? "" : d.conditions.close || d.bands?.why[key] === "odd" ? " (no price)" : " (too few sales)"}</option>)}
+                {CONDITION_CHOICES.map(([key, name]) => <option key={key} value={key}>{name}{pickedPrice(key, d.bands) ? "" : d.bands?.why[key] === "few" ? " (too few sales)" : " (no price)"}</option>)}
               </select>
             </label>
           )}
