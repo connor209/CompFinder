@@ -27,6 +27,8 @@ export const CHANGELOG = [
   {
     date: "2026-12-31",
     changes: [
+      "Older cards worth £50 or more are getting a near mint price and a played price, from the condition UK sellers picked on eBay. We do a few each day, so it takes about a month to get round them all. Where too few sold, or the two don't make sense together, we don't show them.",
+      "When a seller accepts a best offer, eBay's sold list still shows what they asked. That made some prices a little high. Where we can find what was really paid, we now use that, and the workings say so.",
       "Your collection ignored the condition you picked: a heavily played card counted for as much as a near mint one. Now it takes the played or near mint price where enough sellers said which theirs was. Most don't say, so other worn cards are marked \"not adjusted for wear\", and we tell you how much of your total that is.",
       "Loading a CSV put anything it didn't recognise down as near mint, even \"Played\". Played now loads as played, and if we can't read a condition we leave it as Not set.",
       "You can type a condition with a card, like \"Gyarados 123 LP\" or \"near mint Charizard 4/102\". We'll find the card and tell you what we know about that condition, or say when too few sellers gave one."

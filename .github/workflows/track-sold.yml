@@ -71,6 +71,21 @@ jobs:
         run: |
           set -o pipefail
           node scripts/sweep-set.mjs --due --save ${{ inputs.dry_run && '--dry-run' || '' }} | tee sweep.log
+      # Near mint and played prices for a few older cards, out of what the sweep left.
+      # Before the tracker, for the same reason. scripts/price-conditions.mjs.
+      - name: Price by condition
+        id: conditions
+        if: ${{ !inputs.extra || inputs.extra == '0' }}
+        continue-on-error: true
+        timeout-minutes: 15
+        env:
+          NEXT_PUBLIC_SUPABASE_URL: ${{ secrets.NEXT_PUBLIC_SUPABASE_URL }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+          AUDIT_TOKEN: ${{ secrets.AUDIT_TOKEN }}
+          PUBLIC_SITE_URL: ${{ vars.PUBLIC_SITE_URL }}
+        run: |
+          set -o pipefail
+          node scripts/price-conditions.mjs ${{ inputs.dry_run && '--dry-run' || '' }} | tee conditions.log
       - name: Track
         id: track
         env:
@@ -110,12 +125,12 @@ jobs:
       - name: Summary
         if: always()
         run: |
-          { echo '```'; cat sweep.log run.log slabs.log 2>/dev/null || echo "(no output)"; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+          { echo '```'; cat sweep.log conditions.log run.log slabs.log 2>/dev/null || echo "(no output)"; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
       # Not on a dry run, which loses nothing and is watched by whoever pressed it.
-      - if: ${{ (failure() || cancelled() || steps.rework.outcome == 'failure' || steps.sweep.outcome == 'failure' || steps.slabs.outcome == 'failure') && !inputs.dry_run }}
+      - if: ${{ (failure() || cancelled() || steps.rework.outcome == 'failure' || steps.sweep.outcome == 'failure' || steps.slabs.outcome == 'failure' || steps.conditions.outcome == 'failure') && !inputs.dry_run }}
         env:
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
-          WHAT: ${{ steps.track.outcome == 'success' && job.status == 'success' && steps.sweep.outcome == 'failure' && 'Sweeping whole sets for eBay prices on Last Comp stopped early. The daily tracker still ran.' || steps.track.outcome == 'success' && job.status == 'success' && steps.rework.outcome != 'failure' && 'The graded sales found on eBay were not saved this morning. Prices are fine, and it tries again tomorrow.' || steps.track.outcome == 'success' && job.status == 'success' && 'Old eBay prices on Last Comp could not be worked out again, so some set pages may differ from the card pages.' || steps.track.outcome == 'success' && 'The eBay prices were looked up, but the list of sets on Last Comp was not refreshed.' || 'The sold tracker stopped early. Some eBay prices were not looked up.' }}
+          WHAT: ${{ steps.track.outcome == 'success' && job.status == 'success' && steps.sweep.outcome == 'failure' && 'Sweeping whole sets for eBay prices on Last Comp stopped early. The daily tracker still ran.' || steps.track.outcome == 'success' && job.status == 'success' && steps.slabs.outcome == 'failure' && 'The graded sales found on eBay were not saved this morning. Prices are fine, and it tries again tomorrow.' || steps.track.outcome == 'success' && job.status == 'success' && steps.rework.outcome != 'failure' && 'Near mint and played prices stopped early on Last Comp this morning. Other prices are fine.' || steps.track.outcome == 'success' && job.status == 'success' && 'Old eBay prices on Last Comp could not be worked out again, so some set pages may differ from the card pages.' || steps.track.outcome == 'success' && 'The eBay prices were looked up, but the list of sets on Last Comp was not refreshed.' || 'The sold tracker stopped early. Some eBay prices were not looked up.' }}
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
         run: node scripts/tell-social.mjs "$WHAT"

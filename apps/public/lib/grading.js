@@ -61,11 +61,12 @@ export function slabTiers(comps, settings, tokens, number) {
  * between two countries a reason to grade. So it is UK against UK when some
  * grade has enough UK sales to answer, and everyone against everyone if not.
  */
-export function gradingSides(priced, card, settings, tokens) {
+export function gradingSides(priced, card, settings, tokens, picked = null) {
   const uk = priced.ukLeads ? slabTiers(priced.ukWithSlabs, settings, tokens, card.number) : [];
   const ukOnly = uk.some((t) => t.count >= MIN_SALES);
   const from = ukOnly ? { rec: priced.rec, pence: priced.pence, used: priced.used } : priced.wide;
-  const bands = conditionBands((from.rec && from.rec.included) || [], settings, tokens, card.number, card.set);
+  // UK sellers' own near mint price where we keep one: only ever against UK slabs.
+  const bands = ukOnly && picked?.nmPence ? picked : conditionBands((from.rec && from.rec.included) || [], settings, tokens, card.number, card.set);
   return {
     tiers: ukOnly ? uk : slabTiers(priced.withSlabs, settings, tokens, card.number),
     raw: { ...rawSide({ bands, pence: from.pence, used: from.used, viaName: priced.viaName }), uk: ukOnly }

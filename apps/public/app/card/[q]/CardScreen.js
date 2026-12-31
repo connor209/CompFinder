@@ -220,7 +220,7 @@ function Answer({ query, card, d, set = null, siblings = [], pokemon = [], artic
     ...(d.bands ? [
       { label: "Near mint", pence: d.bands.nmPence, n: d.bands.nmCount },
       { label: "Played", pence: d.bands.playedPence, n: d.bands.playedCount }
-    ] : []),
+    ].filter((k) => k.pence) : []),
     ...d.graded.map((g) => ({ label: g.label, pence: g.medianPence, n: g.count }))
   ].slice(0, 8);
   const listedSales = d.sales.slice(0, 6);
@@ -332,7 +332,7 @@ function Answer({ query, card, d, set = null, siblings = [], pokemon = [], artic
           {kinds.length > 0 && (
             <section className="kinds-w">
               <H2 about="these prices" info={<>
-                {d.bands && <span>Condition only counts sellers who stated one.</span>}
+                {d.bands && <span>{d.bands.picked ? `Condition is what UK sellers picked from eBay’s list, over 90 days, looked up ${longDate(String(d.bands.at).slice(0, 10))}. Played covers light to heavy wear.` : "Condition only counts sellers who stated one."}</span>}
                 {d.graded.length > 0 && !d.subjectGrade && <span>Slabs are a different market, and none of them are in the price above.{d.ukLeads && !d.rawSide.uk && " Too few sold from the UK, so slab prices count overseas sellers too."}</span>}
                 {d.subjectGrade && <span>What other grades sold for. They aren&rsquo;t in the price above.</span>}
               </>}>{d.graded.length > 0 ? "By condition and grade" : "By condition"}</H2>

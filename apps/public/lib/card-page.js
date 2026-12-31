@@ -19,6 +19,7 @@
  * card with nothing cached renders exactly as it does today — the browser
  * fetches — rather than a crawler triggering an upstream call.
  */
+import { keptConditions } from "./condition-store.js";
 import { receiptRow } from "./receipts.js";
 import { createServiceClient, createPublicClient } from "./supabase.js";
 import { selectCatalog } from "./catalog-select.js";
@@ -90,14 +91,17 @@ export async function loadCachedSold(card, { windowDays = DEFAULT_SOLD_WINDOW, m
     // page renders and the browser fetches, exactly as before this existed.
     return null;
   }
-  const key = cacheKeyFor(queryForCard(card), true, windowDays);
+  const q = queryForCard(card), key = cacheKeyFor(q, true, windowDays);
   const notBefore = new Date(Date.now() - maxAgeDays * 86400000).toISOString();
-  const { data, error } = await supabase
-    .from("soldcomps_cache")
-    .select("payload, fetched_at")
-    .eq("cache_key", key)
-    .gte("fetched_at", notBefore)
-    .maybeSingle();
+  const [{ data, error }, kept] = await Promise.all([
+    supabase
+      .from("soldcomps_cache")
+      .select("payload, fetched_at")
+      .eq("cache_key", key)
+      .gte("fetched_at", notBefore)
+      .maybeSingle(),
+    keptConditions(supabase, [q])
+  ]);
   if (error || !data) return null;
   return {
     comps: data.payload?.comps || [],
@@ -106,6 +110,7 @@ export async function loadCachedSold(card, { windowDays = DEFAULT_SOLD_WINDOW, m
     // whether the set was capped, and a fast card reads as slow if you coerce.
     hasNextPage: data.payload?.hasNextPage ?? null,
     rawItemCount: data.payload?.rawItemCount ?? (data.payload?.comps || []).length,
+    kept: kept.get(q) || null,
     fetchedAt: data.fetched_at
   };
 }

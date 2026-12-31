@@ -588,6 +588,10 @@ stream` (the relay, only while streaming).
   never called a sold price, and that the "i" buttons work by keyboard, hold only spans and
   never hide the ad line.
 
+- `scripts/check-conditions.mjs` — near mint and played prices off eBay's own condition list, and
+  accepted Best Offers: the exact wording, that fakes and an ignored filter are caught, when a page
+  says nothing, and that a sale takes only its own accepted price.
+
 - `scripts/check-slabsales.mjs` — the graded sales we keep: company and grade off real
   titles, mostly the refusals, that only this card's are filed, and that it spends no lookup.
 
@@ -2068,6 +2072,25 @@ history yet.
 - **The collection takes the played price, or says "not adjusted for wear".** Never a made-up
   percentage off. Near mint prices only where the owner picked it (`said`): before this every card
   was put down as NM without being asked. New ones start as Not set.
+
+### Condition off eBay's own list, and accepted offers (migration 069)
+
+`scripts/price-conditions.mjs`, in the tracker's workflow between the sweep and the tracker: UK near
+mint and played prices for cards from before 2017 at £50 or more (about 450), each every four weeks,
+64 lookups a day at most out of the 260. Rules in `lib/card-condition.js` and `lib/offers.js`.
+
+- **SoldComps ignores a condition it doesn't know, without an error**, and sends every sale. "Lightly
+  Played (Excellent)" needs both capitals. So nothing is saved unless the two searches differ.
+- **Fakes are listed as near mint** (Shining Charizard at £6 to £17), so near mint has to make half the
+  played price, and a sale under both conditions is in neither. Three sales a side.
+- **A page shows them only when its own price sits between the two** (`keptBands()`). They ride on the
+  sales as `kept`, so every page has both or neither.
+- **An accepted Best Offer comes back at the ASKING price.** `hydrateBoa` finds about half of what was
+  paid, for one more lookup a search. Kept in `offer_prices` and put on the same sale wherever it turns
+  up. About 1% off a price, usually, but Kyogre ex 94 went from £245 to £128: with the real prices in, a
+  £600 sale was far enough out to be dropped.
+- **SoldComps' terms (read 31 December 2026) let us show and keep the data**, and forbid selling it on
+  as a feed or an API.
 
 ## Shared searches: a dozen cards at once (Last Comp, being tested, 2026-12-29)
 

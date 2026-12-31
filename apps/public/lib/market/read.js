@@ -5,6 +5,8 @@
  * a day, so "no snapshot yet" is an ordinary answer and never an error page.
  * None of this can reach SoldComps.
  */
+import { keptBands } from "../card-condition.js";
+import { keptConditions } from "../condition-store.js";
 import { weeksToDraw } from "../sold-weekly.js";
 import { loadSoldWeekly, loadVersionsFor } from "../printings-store.js";
 import { createPublicClient, createServiceClient } from "../supabase.js";
@@ -123,10 +125,11 @@ export async function loadHoldingsData(ids) {
     const list = [...keys.keys()];
     for (let i = 0; i < list.length; i += 20) {
       const { data } = await service.from("soldcomps_cache").select("cache_key,payload,fetched_at").in("cache_key", list.slice(i, i + 20)).gte("fetched_at", since);
+      const kept = await keptConditions(service, (data || []).map((row) => keys.get(row.cache_key)?.q).filter(Boolean));
       for (const row of data || []) {
         const c = keys.get(row.cache_key);
         const p = c && priceCard(c, row.payload?.comps || []);
-        const by = p?.rec && conditionBands(p.rec.included, settingsForCard(c), buildCompTokens({ name: c.name, number: c.number }, c.q), c.number, c.set);
+        const picked = p && keptBands(kept.get(c.q), p.pence), by = picked || (p?.rec && conditionBands(p.rec.included, settingsForCard(c), buildCompTokens({ name: c.name, number: c.number }, c.q), c.number, c.set));
         if (p && p.pence != null && p.used >= 3) sold.set(c.id, { pence: p.pence, used: p.used, uk: p.ukLeads, at: row.fetched_at, nmPence: by?.nmPence ?? null, playedPence: by?.playedPence ?? null });
       }
     }

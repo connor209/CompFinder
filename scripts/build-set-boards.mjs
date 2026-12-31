@@ -7,6 +7,7 @@
  *   node scripts/build-set-boards.mjs --dry-run         # print it, write nothing
  *   node scripts/build-set-boards.mjs --dry-run 151     # and one set in full
  */
+import { keptBands } from "../apps/public/lib/card-condition.js";
 import { indexRow, setBoard } from "../apps/public/lib/set-board.js";
 import { chartCards, soldBoards } from "../apps/public/lib/market/sold-board.js";
 import { CHART_ROW, LOOK_COLUMNS, PLAY_ROW, PUBLISHED_ROW, RANKED_ROW, SETS_ROW, lookOf } from "../apps/public/lib/set-board-store.js";
@@ -86,7 +87,7 @@ const worth = async () => {
     const l = by.get(Number(x.id)), mine = slabs.get(Number(x.id)), got = await serverCard(x.q, undefined, ranked);
     let raw = { pence: l.uk_pence, count: l.uk_used, nm: false };
     if (got) {
-      const p = priceCard(got.card, got.sold.comps), side = gradingSides(p, got.card, settingsForCard(got.card), buildCompTokens({ name: got.card.name, number: got.card.number }, got.card.q));
+      const p = priceCard(got.card, got.sold.comps), side = gradingSides(p, got.card, settingsForCard(got.card), buildCompTokens({ name: got.card.name, number: got.card.number }, got.card.q), keptBands(got.sold.kept, p.pence));
       // Near mint where sellers said so often enough, exactly as the card's own page has it.
       if (p.ukLeads && side.raw.uk && side.raw.nm && side.raw.count >= BOARD_SALES) raw = side.raw;
       if (!companiesIn(side.tiers).some((c) => c.enough)) quiet.push(x.q);

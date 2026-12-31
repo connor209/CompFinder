@@ -11,6 +11,8 @@
  * shows them because a mock can. The API doesn't return them, so they are not
  * here rather than being inferred from a title that may not mention them.
  */
+import { gbp } from "./money.js";
+
 const SIGNALS = [
   [/\b(gem\s*)?mint\b(?!\s*condition\s*\d)/i, "mint"],
   [/near\s*mint|\bnm\b/i, "near mint"],
@@ -46,6 +48,8 @@ export function noteFor(sale) {
 
   // The seller's own condition field, when the title said nothing.
   if (!bits.length && sale.condition) bits.push(String(sale.condition).toLowerCase());
+
+  if (sale.askedPence) bits.push(`best offer accepted on ${gbp(sale.askedPence)}`);
 
   if (typeof sale.postagePence === "number") {
     bits.push(sale.postagePence === 0 ? "free postage" : null);

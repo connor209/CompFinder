@@ -10,6 +10,7 @@ import { assessLiquidity, salesSince } from "./liquidity.js";
 import { assessConfidence } from "./confidence.js";
 import { groupExclusions, shortLabel } from "./exclusions.js";
 import { bothSaid, conditionBands, conditionLine } from "./condition.js";
+import { keptBands } from "./card-condition.js";
 import { conditionAskFrom, stripCondition } from "./condition-ask.js";
 import { variantsPresent } from "./variants.js";
 import { caveatsFor } from "./caveats.js";
@@ -400,15 +401,18 @@ export function derive(card, searchText, soldRes, liveRes, windowDays = DEFAULT_
   }));
   const buyNow = listings.filter((l) => !l.auction);
 
-  const sides = gradingSides(priced, card, settings, tokens);
+  // What sellers picked from eBay's list, where we have looked. Not for a slab.
+  const picked = settings.subjectGrade ? null : keptBands(soldRes.kept, priced.pence);
+  const sides = gradingSides(priced, card, settings, tokens, picked);
 
   // Two condition figures, but only where the comps can support them. On a
   // vintage card the gap is the whole story — Meganium ex EX Unseen Forces is
   // £167 Near Mint against £54 played — and on a modern card there is no gap
   // at all, so nothing is shown. See lib/condition.js.
-  const bands = conditionBands(used, settings, tokens, card.number, card.set);
-  const everyone = priced.ukLeads ? conditionBands(priced.wide.rec?.included, settings, tokens, card.number, card.set) : null;
-  const aboutCondition = settings.subjectGrade || priced.pence == null ? null : conditionLine(conditionAskFrom(withQ.asked), bands, everyone, !bands && bothSaid(used));
+  // Better evidence than titles, so it wins, also when it says there is no gap.
+  const bands = picked ? (picked.close ? null : picked) : conditionBands(used, settings, tokens, card.number, card.set);
+  const everyone = priced.ukLeads && !picked?.close ? conditionBands(priced.wide.rec?.included, settings, tokens, card.number, card.set) : null;
+  const aboutCondition = settings.subjectGrade || priced.pence == null ? null : conditionLine(conditionAskFrom(withQ.asked), bands, everyone, !bands && (!!picked?.close || bothSaid(used)));
 
   const sales = used
     .map((c) => ({
@@ -417,7 +421,8 @@ export function derive(card, searchText, soldRes, liveRes, windowDays = DEFAULT_
       t: c._source && c._source.endedAt ? new Date(c._source.endedAt).getTime() : 0,
       title: c.title,
       condition: c.condition && c.condition !== "Unknown" ? c.condition : null,
-      url: c._source && c._source.url
+      url: c._source && c._source.url,
+      askedPence: c._source?.askedPence || null
     }))
     .sort((a, b) => b.t - a.t);
 

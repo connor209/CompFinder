@@ -13,6 +13,9 @@ import { KEPT_DAYS, VISITORS, dayStart, visitorMode } from "@/lib/budget";
 import { soldCompsUsage } from "@/lib/soldcomps-usage";
 import { isTrustedCaller } from "@/lib/trusted";
 import { UK_SELLERS, ukSales } from "@/lib/uk-only";
+import { CONDITION_FILTERS, conditionParams } from "@/lib/card-condition";
+import { keptConditions, offersFor } from "@/lib/condition-store";
+import { applyOffers, markOffers } from "@/lib/offers";
 import { SOLD_WINDOWS, DEFAULT_SOLD_WINDOW } from "@/lib/windows";
 
 /**
@@ -60,6 +63,9 @@ const MAX_REQUESTS_PER_HOUR = Number(process.env.PUBLIC_RATE_LIMIT_PER_HOUR) > 0
 const QUERY_OPTIONS = { ebaySite: "ebay.co.uk", itemLocation: "worldwide" };
 
 
+// A condition search looks each accepted offer up, and has taken 13 seconds.
+export const maxDuration = 60;
+
 export async function POST(request) {
   let body;
   try {
@@ -98,7 +104,9 @@ export async function POST(request) {
   const trusted = isTrustedCaller(request);
   // UK sellers alone (lib/uk-only.js). Our own jobs only: a visitor can't ask.
   const seller = trusted && sold && body.ukOnly === true ? UK_SELLERS : "";
-  const key = cacheKeyFor(query, sold, sold ? soldAfterDays : 0, seller);
+  // Near mint or played alone (lib/card-condition.js). Only ever on those.
+  const condition = seller && Object.hasOwn(CONDITION_FILTERS, body.condition) ? body.condition : "";
+  const key = cacheKeyFor(query, sold, sold ? soldAfterDays : 0, condition ? `${seller}|${condition}` : seller);
   // The daily tracker runs at much the same minute every day, so a full day's
   // TTL would hand it yesterday's sales. Ours only: a visitor can't ask.
   const ttl = trusted && sold && body.daily === true ? TTL_SECONDS.sold / 2 : sold ? (trusted ? TTL_SECONDS.sold : TTL_SECONDS.visitor) : TTL_SECONDS.active;
@@ -107,12 +115,17 @@ export async function POST(request) {
   // Deliberate: a cached answer costs us nothing, so there's no reason to deny
   // it to someone who has been searching a lot. Only misses are gated.
   // An older one is held on to: it's what a visitor gets if we can't look it up.
-  const { data: held } = await supabase
-    .from("soldcomps_cache")
-    .select("payload, fetched_at")
-    .eq("cache_key", key)
-    .gte("fetched_at", new Date(Date.now() - KEPT_DAYS * 86400000).toISOString())
-    .maybeSingle();
+  const [{ data: held }, byCondition] = await Promise.all([
+    supabase
+      .from("soldcomps_cache")
+      .select("payload, fetched_at")
+      .eq("cache_key", key)
+      .gte("fetched_at", new Date(Date.now() - KEPT_DAYS * 86400000).toISOString())
+      .maybeSingle(),
+    // What we keep on this card's condition rides with its sales, so a page has both or neither.
+    sold && !seller ? keptConditions(supabase, [query]) : null
+  ]);
+  const kept = byCondition?.get(query) || null;
 
   const answer = (hit) =>
     NextResponse.json({
@@ -125,6 +138,8 @@ export async function POST(request) {
       hasNextPage: hit.payload.hasNextPage ?? null,
       rawItemCount: hit.payload.rawItemCount ?? (hit.payload.comps || []).length,
       ...(seller ? { ukOnly: true } : {}),
+      ...(condition ? { condition } : {}),
+      kept,
       cached: true,
       fetchedAt: hit.fetched_at
     });
@@ -188,7 +203,9 @@ export async function POST(request) {
 
   let parsed;
   try {
-    parsed = await fetchFromSoldComps(supabase, apiKey, query, sold, soldAfterDays, seller);
+    parsed = await fetchFromSoldComps(supabase, apiKey, query, sold, soldAfterDays, seller, condition);
+    // A Best Offer comes back at the price asked. Where we have found what was paid, that.
+    if (sold && !condition) parsed.comps = applyOffers(parsed.comps, await offersFor(supabase, parsed.comps)).comps;
   } catch (err) {
     // A price from last week beats an error. Not for our own runs, which would file it as today's.
     if (held && sold && !trusted) {
@@ -217,7 +234,7 @@ export async function POST(request) {
   const { error: writeError } = await supabase.from("soldcomps_cache").upsert(
     {
       cache_key: key,
-      query: seller ? `uk sellers only: ${normaliseQuery(query)}` : normaliseQuery(query),
+      query: seller ? `uk sellers only: ${condition && `${condition}: `}${normaliseQuery(query)}` : normaliseQuery(query),
       ebay_site: QUERY_OPTIONS.ebaySite,
       sold,
       payload: { comps: parsed.comps, hasNextPage: parsed.hasNextPage, rawItemCount: parsed.rawItemCount },
@@ -234,6 +251,8 @@ export async function POST(request) {
     hasNextPage: parsed.hasNextPage ?? null,
     rawItemCount: parsed.rawItemCount,
     ...(seller ? { ukOnly: true, sellers: parsed.sellers } : {}),
+    ...(condition ? { condition, lookups: parsed.lookups } : {}),
+    kept,
     cached: false,
     fetchedAt: new Date().toISOString()
   });
@@ -255,7 +274,7 @@ const ATTEMPT_TIMEOUT_MS = 10000;
 
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
-async function fetchFromSoldComps(supabase, apiKey, query, sold, soldAfterDays, seller) {
+async function fetchFromSoldComps(supabase, apiKey, query, sold, soldAfterDays, seller, condition) {
   let lastError;
   for (let attempt = 0; attempt <= RETRY_DELAYS_MS.length; attempt++) {
     // Every attempt claims a slot, not just the first. A retry is a request to
@@ -272,7 +291,7 @@ async function fetchFromSoldComps(supabase, apiKey, query, sold, soldAfterDays, 
       throw busy;
     }
     try {
-      return await attemptSoldComps(apiKey, query, sold, soldAfterDays, seller);
+      return await attemptSoldComps(apiKey, query, sold, soldAfterDays, seller, condition);
     } catch (err) {
       lastError = err;
       const retryable = err.httpStatus && RETRY_STATUSES.has(err.httpStatus);
@@ -296,7 +315,7 @@ function markAuctions(comps, items) {
   }
 }
 
-async function attemptSoldComps(apiKey, query, sold, soldAfterDays, seller) {
+async function attemptSoldComps(apiKey, query, sold, soldAfterDays, seller, condition) {
   const url = SoldCompsApi.buildRequestUrl({
     keyword: query,
     count: 240,
@@ -307,7 +326,8 @@ async function attemptSoldComps(apiKey, query, sold, soldAfterDays, seller) {
     soldAfterDays: sold ? soldAfterDays : 0,
     itemCondition: "any"
   });
-  const fullUrl = `${url}${sold ? "" : "&sold=false"}${seller && `&sellerCountry=${seller}`}`;
+  const fullUrl = `${url}${sold ? "" : "&sold=false"}${seller && `&sellerCountry=${seller}`}${condition && conditionParams(condition)}`;
+  const patience = condition ? 40000 : ATTEMPT_TIMEOUT_MS;
 
   let response;
   try {
@@ -315,13 +335,13 @@ async function attemptSoldComps(apiKey, query, sold, soldAfterDays, seller) {
       headers: { Authorization: `Bearer ${apiKey}` },
       // Without this a hung upstream holds the function open until the platform
       // kills it, and the visitor watches a spinner the whole time.
-      signal: AbortSignal.timeout(ATTEMPT_TIMEOUT_MS)
+      signal: AbortSignal.timeout(patience)
     });
   } catch (networkErr) {
     // No httpStatus, so the retry loop won't spend another attempt on it.
     const e = new Error(
       networkErr.name === "TimeoutError" || networkErr.name === "AbortError"
-        ? `SoldComps didn't respond within ${ATTEMPT_TIMEOUT_MS / 1000}s`
+        ? `SoldComps didn't respond within ${patience / 1000}s`
         : `Network error calling SoldComps: ${networkErr.message}`
     );
     throw e;
@@ -338,6 +358,11 @@ async function attemptSoldComps(apiKey, query, sold, soldAfterDays, seller) {
   // 40" — without it a saturated result set reads as a complete one, and any
   // volume figure built on it silently understates a fast-moving card.
   if (!sold) markAuctions(parsed.comps, json.items);
+  if (condition) {
+    parsed.comps = markOffers(parsed.comps, json.items);
+    // Finding even one accepted price is charged as a second request.
+    parsed.lookups = (json.items || []).some((i) => i.boaHydrated) ? 2 : 1;
+  }
   if (seller) {
     const uk = ukSales(parsed.comps, json.items);
     parsed.comps = uk.comps;

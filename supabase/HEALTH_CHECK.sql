@@ -188,6 +188,9 @@ with schema_checks as (
     (44, 'SCHEMA · 067 Prices for every printing', 'swept_prices, swept_sales, swept_gauges + sweep_runs tables',
       case when to_regclass('public.swept_prices') is not null and to_regclass('public.swept_sales') is not null
         and to_regclass('public.swept_gauges') is not null and to_regclass('public.sweep_runs') is not null
+        then '✅ present' else '❌ missing' end),
+    (45, 'SCHEMA · 069 Near mint and played prices', 'condition_prices + offer_prices tables',
+      case when to_regclass('public.condition_prices') is not null and to_regclass('public.offer_prices') is not null
         then '✅ present' else '❌ missing' end)
   ) as v(sort, area, item, detail)
 ),
