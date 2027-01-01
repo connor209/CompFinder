@@ -116,6 +116,20 @@ export function toRework(looks, items, { everything = false } = {}) {
   return { moved, ids: [...(everything ? has : []), ...moved] };
 }
 
+/**
+ * Cards somebody searched on the site since we last kept a price for them. The
+ * lookup is already paid for, so its price and sales are kept as if it were ours,
+ * and the tracker counts the card as done.
+ *
+ * `known` is Map of card id to its saved search's key, one or more cards a key;
+ * `saved` is Map of key to when that search was made. A card already being worked
+ * out is left to that.
+ */
+export function searchedSince(looks, known, saved) {
+  const had = new Map(looks.map((l) => [Number(l.id), Date.parse(l.looked_at) || 0]));
+  return [...known].filter(([id, key]) => saved.has(key) && Date.parse(saved.get(key)) > (had.get(id) || 0)).map(([id]) => id);
+}
+
 /** Too many prices lost at once is a broken rule or a bad read, and keeping the old ones is safer. */
 export const tooManyLost = (before, lost) => before >= 50 && lost > before * 0.1;
 

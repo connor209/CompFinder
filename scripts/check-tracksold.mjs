@@ -4,7 +4,7 @@
  *   node scripts/check-tracksold.mjs      (or: npm run check)
  */
 import { readFileSync } from "node:fs";
-import { BUSY, DAILY_LIMIT, catchUp, chooseCards, dueCards, leftToday, readLook, toRework, tooManyLost, trackedCards, wholeSets } from "./lib/track-sold.mjs";
+import { BUSY, DAILY_LIMIT, catchUp, chooseCards, dueCards, leftToday, readLook, searchedSince, toRework, tooManyLost, trackedCards, wholeSets } from "./lib/track-sold.mjs";
 import { filesBehind, fingerprint } from "./lib/fingerprint.mjs";
 import { cleanBuild, costOf, eraOf, hasLook, inBuild, progressOf, rankCards } from "../apps/public/lib/studio/builds.js";
 import { priceCard } from "../apps/public/lib/price.js";
@@ -30,6 +30,10 @@ eq("pressing Run again doesn't spend the day twice", [leftToday(st({ 1: [0.1, 1]
   const items = [{ id: 273699, q: "Charizard 4 Base Set" }, { id: 7, q: "Seven" }, { id: 8, q: "Tried only" }, { id: 9, q: "Never looked up" }];
   eq("a card whose search is held under another product gets its price", toRework(looks, items).ids, [273699]);
   eq("and a changed rule means every kept price", toRework(looks, items, { everything: true }).ids, [660224, 7, 273699]);
+  const at = (d) => new Date(Date.parse(ago(0)) - d * DAY).toISOString(), known = new Map([[7, "k7"], [8, "k8"], [9, "k9"], [10, "k10"], [660224, "k4"]]);
+  eq("a visitor's search is kept when it is newer than ours or we have none, and never an older one",
+    searchedSince(looks, known, new Map([["k7", at(0.2)], ["k8", at(3)], ["k9", at(20)], ["k4", at(5)]])), [7, 8, 9]);
+  eq("and then the tracker counts it as done", dueCards([item(7, "a", 900)], new Map([[7, { looked_at: at(0.2), sales_week: 0 }]]), { now: +NOW }).today, []);
   eq("losing a lot at once is a fault", [tooManyLost(2900, 291), tooManyLost(2900, 100), tooManyLost(5, 5)], [true, false, false]);
   const behind = filesBehind(["apps/public/lib/price.js"]);
   eq("a rule in any of these counts as a change", ["reprints", "slabs", "strays", "set-totals", "tokens", "settings", "upcoming"].every((f) => behind.includes(`apps/public/lib/${f}.js`)) && behind.includes("packages/core/pricing.js"), true);

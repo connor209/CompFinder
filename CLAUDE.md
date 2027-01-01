@@ -2051,6 +2051,9 @@ is one on a Tuesday (`docs/LAST_COMP_REVIEW.md`, section 5).
   `noindex` under five prices.
 - **`/receipts` and `/grading` read row 8 of `post_facets`**, summed in the morning
   by `build-set-boards.mjs`. Row 7 is the rework's mark.
+- **Visitors' searches are kept too** (`searchedSince()`, 2027-01-01). The tracker went by its own list
+  and paid again for cards the site had just looked up. The same step now takes in any card's ordinary
+  search from the last 35 days newer than the price we hold, so its price, sales and set page follow.
 - **What a seller keeps**: every price here already has postage in it, so
   `netPence()` never adds it. `privateNetPence()` is for people selling their own
   cards: no fee, but Buyer Protection is inside the price a buyer sees.

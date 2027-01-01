@@ -3,19 +3,23 @@
  * hold, so set pages, the front page's chart and Higher or Lower give the card
  * page's answer. Spends no lookups: it never asks for a price, only reads saved ones.
  *
- *   node scripts/rework-sold.mjs             # if a pricing rule changed, or a card moved
+ *   node scripts/rework-sold.mjs             # if a pricing rule changed, a card moved or somebody searched one
  *   node scripts/rework-sold.mjs --all       # everything, whatever has changed
  *   node scripts/rework-sold.mjs --dry-run   # say what would change, save nothing
  *
- * Runs each morning before the lookups (track-sold.yml). Most days it has nothing to do.
+ * It also takes in what visitors searched since yesterday (searchedSince()), so a card
+ * somebody has already had looked up isn't paid for again, and its sales are kept after
+ * the saved search is replaced. Runs each morning before the lookups (track-sold.yml).
  */
 import { cacheKeyFor } from "../apps/public/lib/cache-key.js";
 import { cardFromRow, queryForCard } from "../apps/public/lib/card-query.js";
+import { KEPT_DAYS } from "../apps/public/lib/budget.js";
+import { cardsOfSet } from "../apps/public/lib/set-cards.js";
 import { REWORK_ROW } from "../apps/public/lib/set-board-store.js";
 import { DEFAULT_SOLD_WINDOW } from "../apps/public/lib/windows.js";
 import { fingerprint } from "./lib/fingerprint.mjs";
 import { chunks, makeRest, pool } from "./lib/rest.mjs";
-import { readLook, toRework, tooManyLost } from "./lib/track-sold.mjs";
+import { readLook, searchedSince, toRework, tooManyLost } from "./lib/track-sold.mjs";
 
 const dry = process.argv.includes("--dry-run"), all = process.argv.includes("--all");
 const url = process.env.NEXT_PUBLIC_SUPABASE_URL, key = process.env.SUPABASE_SERVICE_ROLE_KEY;
@@ -28,7 +32,25 @@ const [looks, items, saved] = await Promise.all([
   call(`post_facets?select=payload&id=eq.${REWORK_ROW}`)
 ]).catch((err) => { if (!err.missing) throw err; console.log("::warning::Kept prices need migrations 053 and 054."); process.exit(0); });
 const rules = fingerprint(["apps/public/lib/price.js", "apps/public/lib/grading.js", "apps/public/lib/card-query.js"]), changed = saved[0]?.payload?.rules !== rules;
-const { ids, moved } = toRework(looks, items, { everything: all || changed }), had = new Map(looks.map((l) => [Number(l.id), l]));
+const { ids: again, moved } = toRework(looks, items, { everything: all || changed }), had = new Map(looks.map((l) => [Number(l.id), l]));
+
+// Every English card we could have been asked for, and the searches saved lately. One product a search: ours if we keep one, then the one with a page.
+const rows = await keyset("card_catalog", "cardmarket_id,name,collector_number,rarity,expansion,expansion_code,game", "game=eq.pokemon");
+const byId = new Map(rows.map((r) => [Number(r.cardmarket_id), r])), known = new Map(), taken = new Set();
+const english = new Set(items.map((x) => byId.get(Number(x.id))?.expansion).filter(Boolean));
+const know = (ids) => { const now = []; for (const id of ids) { const row = byId.get(id); if (!row || known.has(id)) continue; const k = cacheKeyFor(queryForCard(cardFromRow(row)), true, DEFAULT_SOLD_WINDOW); if (!taken.has(k)) { known.set(id, k); now.push(k); } } now.forEach((k) => taken.add(k)); };
+know(looks.map((l) => Number(l.id)));
+know(items.map((x) => Number(x.id)));
+for (const [set, xs] of Map.groupBy(rows, (r) => r.expansion)) if (english.has(set)) know(cardsOfSet(xs).map((c) => c.id));
+const saves = new Map();
+for (let after = ""; ;) {
+  const page = await call(`soldcomps_cache?select=cache_key,fetched_at&sold=is.true&cache_key=gt.${after}&fetched_at=gte.${new Date(Date.now() - KEPT_DAYS * 86400000).toISOString()}&order=cache_key.asc&limit=1000`);
+  if (!page.length) break;
+  page.forEach((r) => saves.set(r.cache_key, r.fetched_at));
+  after = page.at(-1).cache_key;
+}
+const searched = searchedSince(looks, known, saves), ids = [...new Set([...again, ...searched])];
+console.log(`${searched.length} cards looked up on the site since we last kept their price, ${searched.filter((id) => !had.get(id)?.looked_at).length} of them new to us`);
 console.log(`${looks.length} kept prices · the pricing rules have ${changed ? "changed" : "not changed"} since the last time · ${moved.length} cards whose search is held under another product · working out ${ids.length}`);
 if (!ids.length) process.exit(0);
 

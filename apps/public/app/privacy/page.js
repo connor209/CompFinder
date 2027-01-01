@@ -55,6 +55,7 @@ export default function PrivacyPage() {
             <b>The card searches themselves.</b> Results are cached in our database so a repeat lookup costs nothing
             and comes back faster. What&rsquo;s stored is the search text and the sold listings that came back — not
             who searched it. The cache is shared by everyone and kept for up to 180 days.
+            A card&rsquo;s price and what its copies sold for are kept for longer, so we can see how it has moved.
           </li>
           <li>
             <b>How many times each kind of page is opened.</b> When a page is asked for, our server adds one

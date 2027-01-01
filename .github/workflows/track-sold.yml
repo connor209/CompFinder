@@ -48,7 +48,8 @@ jobs:
           cache: npm
       - name: Install
         run: npm ci --no-audit --no-fund
-      # Kept prices from before a pricing rule changed, worked out again. Spends nothing.
+      # Kept prices from before a pricing rule changed, worked out again, and what visitors
+      # have had looked up since yesterday. Spends nothing.
       - name: Rework kept prices
         id: rework
         continue-on-error: true
