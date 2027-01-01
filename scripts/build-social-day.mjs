@@ -52,6 +52,16 @@ async function salesFor(ids) {
   }
 }
 const sales = (await pool(chunks(looks.map((l) => l.id), 60), 4, salesFor)).flat().map((s) => ({ ...s, card_id: Number(s.card_id) }));
+/** Graded sales of the same cards. Migration 068; without it there is no Raw, 9 or 10 and another post takes its time. */
+async function slabsFor(ids) {
+  const rows = [];
+  for (;;) {
+    const page = await call(`slab_sales?select=card_id,printing,item_id,sold_on,company,grade,special,first,pence,uk&card_id=in.(${ids.join(",")})&uk=is.true&company=eq.PSA&grade=in.(9,10)&printing=eq.plain&sold_on=gte.${addDays(day, -CONFIG.gradedDays - 1)}&order=card_id.asc,printing.asc,item_id.asc,sold_on.asc&limit=1000&offset=${rows.length}`);
+    if (!page.length) return rows;
+    rows.push(...page);
+  }
+}
+const slabs = only ? [] : (await pool(chunks(looks.map((l) => l.id), 60), 4, slabsFor).catch((err) => { if (!err.missing) throw err; return []; })).flat().map((s) => ({ ...s, card_id: Number(s.card_id) }));
 console.log(`${day}: ${items.length} cards, ${looks.length} looked up lately, ${sales.length} UK sales, ${history.length} days saved`);
 if (dry) {
   // The Top 5 rests on lookups the night does first, so say which sets those are and whether what we already hold would stop them.
@@ -80,7 +90,7 @@ async function picture(src) {
   pictures.set(src, data);
   return data;
 }
-const cardsOn = (d) => [d.comp, ...(d.top?.cards || []), ...(d.moves?.up || []), ...(d.moves?.down || []), d.guess, d.quiz, d.answer].filter(Boolean);
+const cardsOn = (d) => [d.comp, ...(d.top?.cards || []), ...(d.moves?.up || []), ...(d.moves?.down || []), d.grades, ...(d.budget?.cards || []), ...(d.pair?.cards || []), d.guess, d.quiz, d.answer].filter(Boolean);
 
 // A card whose picture won't load has a reason against it like any other, so the day is picked again without it.
 const noPicture = new Set();
@@ -92,7 +102,7 @@ if (only) {
   if (!(await picture(picked[only].image))) { console.error("Not drawn again: its picture won't load."); process.exit(1); }
 }
 for (let go = 0; !only; go++) {
-  picked = pickDay({ day, items, looks, sales, history, asked, noPicture });
+  picked = pickDay({ day, items, looks, sales, slabs, history, asked, noPicture });
   const bad = (await pool(cardsOn(picked), 4, async (c) => ((await picture(c.image)) ? null : c.id))).filter(Boolean).filter((id) => !noPicture.has(id));
   if (!bad.length) break;
   if (go === 8) { console.log("::error::Too many pictures won't load. Is the picture site down?"); process.exit(1); }
@@ -112,13 +122,14 @@ async function withTotal(c) {
 /** The same day with `f` done to every card on it. */
 const each = async (d, f) => {
   const one = (c) => (c ? f(c) : null), many = async (cs) => { const r = []; for (const c of cs) r.push(await f(c)); return r; };
-  return { ...d, comp: await one(d.comp), guess: await one(d.guess), quiz: await one(d.quiz), answer: await one(d.answer), top: d.top && { ...d.top, cards: await many(d.top.cards) }, moves: d.moves && { ...d.moves, up: await many(d.moves.up), down: await many(d.moves.down) } };
+  return { ...d, comp: await one(d.comp), guess: await one(d.guess), quiz: await one(d.quiz), answer: await one(d.answer), top: d.top && { ...d.top, cards: await many(d.top.cards) }, moves: d.moves && { ...d.moves, up: await many(d.moves.up), down: await many(d.moves.down) },
+    grades: await one(d.grades), budget: d.budget && { ...d.budget, cards: await many(d.budget.cards) }, pair: d.pair && { ...d.pair, cards: await many(d.pair.cards) } };
 };
 if (!picked.top && !only) picked.held.video = "there is no Top 5 today to make it from";
 picked = await each(picked, withTotal);
-if (!only) for (const [k, v] of [["comp", picked.comp], ["guess", picked.guess], ["movers", picked.moves]]) if (v) picked.captions[k] = CAPTIONS[k](v);
+if (!only) for (const [k, v] of [["comp", picked.comp], ["guess", picked.guess], ["movers", picked.moves], ["grades", picked.grades], ["budget", picked.budget], ["pair", picked.pair]]) if (v) picked.captions[k] = CAPTIONS[k](v);
 // Saved with the day, for the job that posts. One drawn again is the same card and figures, so its old ones still fit.
-if (!only) picked.alts = Object.fromEntries([["comp", picked.comp], ["top", picked.top], ["movers", picked.moves]].filter(([, v]) => v).map(([k, v]) => [k, ALTS[k](v)]));
+if (!only) picked.alts = Object.fromEntries([["comp", picked.comp], ["top", picked.top], ["movers", picked.moves], ["grades", picked.grades], ["budget", picked.budget], ["pair", picked.pair]].filter(([, v]) => v).map(([k, v]) => [k, ALTS[k](v)]));
 
 if (!only) {
   const e = nextExplainer({ day, history, rows: await call(`social_posts?select=day,status,results&slot=eq.explainer&day=lt.${day}`).catch((err) => { if (!err.missing) throw err; return []; }) });
@@ -135,7 +146,7 @@ if (!dry) {
   // The one already waiting is better than none.
   if (only && held.length) { console.error(`Not drawn again: ${held[0].why.join("; ")}.`); process.exit(1); }
   // One bad picture holds its whole post: half a carousel isn't one.
-  const slotOf = (name) => ({ 1: "comp", 2: "top", 3: "movers", 4: "video", 6: "guess", 7: "explainer" })[name[0]] || (name.endsWith("answer") ? "answer" : "quiz");
+  const slotOf = (name) => ({ 1: "comp", 2: "top", 3: name.slice(2), 4: "video", 6: "guess", 7: "explainer" })[name[0]] || (name.endsWith("answer") ? "answer" : "quiz");
   for (const h of held) {
     const slot = slotOf(h.name);
     picked.held[slot] = `${h.name}: ${h.why.join("; ")}`; delete picked.captions[slot];
@@ -153,7 +164,7 @@ if (!dry) {
   if (canSave) { await upsert("social_days", [{ day, payload: picked, made_at: new Date().toISOString() }], "day"); console.log("saved"); }
 }
 
-const pounds = (p) => `£${(p / 100).toFixed(2)}`, NAMES = { comp: "Comp of the Day", top: "Top 5", movers: "Movers", video: "Top 5 video", guess: "Guess the price", quiz: "Higher or Lower", answer: "Yesterday's answer", ...(picked.explainer || picked.held.explainer ? { explainer: "Explainer" } : {}) };
+const pounds = (p) => `£${(p / 100).toFixed(2)}`, NAMES = { comp: "Comp of the Day", top: "Top 5", ...Object.fromEntries([["movers", "Movers", picked.moves], ["grades", "Raw, 9 or 10", picked.grades], ["budget", "What it buys", picked.budget], ["pair", "This or that", picked.pair]].filter(([k, , v]) => v || picked.held[k]).map(([k, n]) => [k, n])), video: "Top 5 video", guess: "Guess the price", quiz: "Higher or Lower", answer: "Yesterday's answer", ...(picked.explainer || picked.held.explainer ? { explainer: "Explainer" } : {}) };
 const lines = [`# Posts for ${day}`, ""];
 for (const [k, name] of Object.entries(NAMES)) if (!only || k === only) lines.push(picked.held[k] ? `- **${name}: HELD.** ${picked.held[k]}` : `- **${name} (${CONFIG.at[k === "answer" ? "comp" : k]}):** ${picked.captions[k] || "not made on a dry run"}`);
 if (picked.top) lines.push("", `Top 5: ${picked.top.cards.map((c) => `${c.name} ${c.number} ${pounds(c.medianPence)} (${c.sales} sales)`).join(", ")}`);

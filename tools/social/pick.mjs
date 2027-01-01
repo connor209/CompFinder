@@ -68,7 +68,7 @@ export function redraw(saved, slot, sales) {
   if (!["comp", "quiz", "guess"].includes(slot) || !c || !saved.captions?.[slot]) return { why: `there is no saved ${slot} for that day` };
   const { strip } = facts(c, null, sales.filter((s) => s.card_id === c.id), saved.asOf);
   if (strip.map((s) => s.pence).join() !== c.strip.map((s) => s.pence).join()) return { why: `${c.name}'s sales have changed since it was picked` };
-  return { day: { day: saved.day, asOf: saved.asOf, comp: null, top: null, moves: null, guess: null, quiz: null, answer: null, [slot]: { ...c, strip }, held: {}, passedOver: [], captions: { [slot]: saved.captions[slot] } } };
+  return { day: { day: saved.day, asOf: saved.asOf, comp: null, top: null, moves: null, grades: null, budget: null, pair: null, guess: null, quiz: null, answer: null, [slot]: { ...c, strip }, held: {}, passedOver: [], captions: { [slot]: saved.captions[slot] } } };
 }
 
 /** Why a card's price is too old for a post going out at `when` (ms), or null. */
@@ -129,12 +129,50 @@ export function choices(pence, seed, C = CONFIG) {
   return { right, options: [0, 1, 2].map((i) => (i === right ? pence : Math.floor((pence * step ** (i - right)) / 100) * 100 + (pence % 100))) };
 }
 
+/* -- 13:30, when it isn't Movers. Each takes cards best known first and answers { post } or { why }. */
+/** One card raw, in a PSA 9 and in a PSA 10. Each grade is judged like a raw price: enough UK sales, close enough together. */
+export function rawOrGraded(cards, slabs, asOf, C = CONFIG) {
+  const from = addDays(asOf, -C.gradedDays), by = Map.groupBy(slabs.filter((s) => s.uk && s.company === "PSA" && s.printing === "plain" && !s.special && !s.first && s.pence > 0 && s.sold_on > from && s.sold_on <= asOf), (s) => `${s.card_id} ${Number(s.grade)}`);
+  for (const c of cards) {
+    if (c.medianPence < C.gradesMinPence) continue;
+    const [nine, ten] = [9, 10].map((g) => { const p = (by.get(`${c.id} ${g}`) || []).map((s) => s.pence); return p.length >= C.minGraded && spread(p) <= C.maxSpread ? { pence: median(p), sales: p.length } : null; });
+    // A better copy that sells for less means something is in with the wrong one.
+    if (nine && ten && c.medianPence < nine.pence && nine.pence < ten.pence) return { post: { ...c, nine, ten, asOf } };
+  }
+  return { why: `no freshly priced card has ${C.minGraded} steady UK sales in both a PSA 9 and a PSA 10` };
+}
+/** Cards that come to just under an amount, the best known that do. No two from one set or of one name. */
+export function whatItBuys(cards, budgetPence, asOf, C = CONFIG) {
+  const pool = cards.filter((c) => c.sales >= C.budgetMinSales && c.medianPence >= budgetPence * C.budgetLeast && c.medianPence < budgetPence).slice(0, 40);
+  let best = null;
+  const go = (from, got, total, sales) => {
+    if (got.length === C.budgetCards) { if (total >= budgetPence * C.budgetFill && (!best || sales > best.sales)) best = { cards: got, total, sales }; return; }
+    for (let i = from; i < pool.length; i++) {
+      const c = pool[i];
+      if (total + c.medianPence <= budgetPence && !got.some((g) => g.setSlug === c.setSlug || g.name === c.name)) go(i + 1, [...got, c], total + c.medianPence, sales + c.sales);
+    }
+  };
+  go(0, [], 0, 0);
+  return best ? { post: { budgetPence, totalPence: best.total, cards: [...best.cards].sort((a, b) => b.medianPence - a.medianPence || a.id - b.id), asOf } }
+    : { why: `no ${C.budgetCards} freshly priced cards come to just under £${budgetPence / 100}` };
+}
+/** Two cards that sell for the same money, near enough. */
+export function thisOrThat(cards, asOf, C = CONFIG) {
+  const pool = cards.filter((c) => c.sales >= C.pairMinSales && c.medianPence >= C.pairMinPence);
+  let best = null;
+  pool.forEach((a, i) => pool.slice(i + 1).forEach((b) => {
+    const sales = Math.min(a.sales, b.sales);
+    if (a.setSlug !== b.setSlug && a.name !== b.name && Math.abs(a.medianPence - b.medianPence) <= Math.min(a.medianPence, b.medianPence) * C.pairGap && (!best || sales > best.sales)) best = { cards: [a, b], sales };
+  }));
+  return best ? { post: { cards: best.cards, asOf } } : { why: `no two freshly priced cards sell for within ${C.pairGap * 100}% of each other` };
+}
+
 /**
  * The day. `items`, `looks` and `sales` are post_items, sold_cards and
- * sold_sales rows; `history` is social_days. Each slot is filled, or null with
+ * sold_sales rows, `slabs` slab_sales; `history` is social_days. Each slot is filled, or null with
  * its reason in `held`.
  */
-export function pickDay({ day, items, looks, sales, history = [], asked = true, noPicture, config: C = CONFIG }) {
+export function pickDay({ day, items, looks, sales, slabs = [], history = [], asked = true, noPicture, config: C = CONFIG }) {
   const asOf = addDays(day, -1), look = new Map(looks.map((l) => [l.id, l])), bought = Map.groupBy(sales, (s) => s.card_id), held = {}, tried = [];
   const past = history.filter((h) => h.day < day).sort((a, b) => (a.day < b.day ? 1 : -1)), when = Object.fromEntries(Object.entries(C.at).map(([k, t]) => [k, londonTime(day, t)]));
   const made = new Map(), get = (x) => { if (!made.has(x.id)) made.set(x.id, facts(x, look.get(x.id), bought.get(x.id) || [], asOf, { noPicture, config: C })); return made.get(x.id); };
@@ -153,12 +191,14 @@ export function pickDay({ day, items, looks, sales, history = [], asked = true, 
   const ready = (slot) => items.filter((x) => look.has(x.id)).map(get).filter((c) => !c.why && !stale(c, when[slot], C));
   const recent = (slot, days) => new Set(past.filter((h) => h.day >= addDays(day, -days)).map((h) => h.payload?.[slot]?.q));
   const pair = (c) => ({ ...c, wasPence: median(c.weekBefore), nowPence: median(c.thisWeek) });
-  const moved = once(ready("movers").filter((c) => c.thisWeek.length >= C.minSales && c.weekBefore.length >= C.minSales && spread(c.thisWeek) <= C.maxSpread && spread(c.weekBefore) <= C.maxSpread)
+  const moved = once(ready("movers").filter((c) => c.thisWeek.length >= C.moverSales && c.weekBefore.length >= C.moverSales && spread(c.thisWeek) <= C.maxSpread && spread(c.weekBefore) <= C.maxSpread)
     .map(pair).map((c) => ({ ...c, pct: c.nowPence / c.wasPence - 1 })).filter((c) => Math.min(c.wasPence, c.nowPence) >= C.minMoverPence && Math.abs(c.pct) >= C.minMove
       && (Math.abs(c.pct) <= C.maxSwing || Math.min(c.thisWeek.length, c.weekBefore.length) >= C.minSales * 2)).sort((a, b) => b.pct - a.pct || a.id - b.id));
   const up = moved.filter((c) => c.pct > 0).slice(0, C.movers), down = moved.filter((c) => c.pct < 0).reverse().slice(0, C.movers);
-  const moves = up.length === C.movers && down.length === C.movers ? { up, down, asOf } : null;
-  if (!moves) held.movers = `only ${up.length} up and ${down.length} down by ${C.minMove * 100}% or more with ${C.minSales} sales in both weeks`;
+  // Any other day it isn't held, it just isn't a post.
+  const weekday = new Date(`${day}T12:00:00Z`).getUTCDay(), planned = C.midday[weekday], moversDay = planned === "movers";
+  const moves = moversDay && up.length === C.movers && down.length === C.movers ? { up, down, asOf } : null;
+  if (moversDay && !moves) held.movers = `only ${up.length} up and ${down.length} down by ${C.minMove * 100}% or more with ${C.moverSales} sales in both weeks`;
 
   const inTop = new Set(top?.cards.map((c) => c.id)), latest = (c) => c.lastPence && c.lastDate >= addDays(asOf, -C.lastWithinDays + 1)
     // The median shrugs off one wrong sale. A post whose headline IS one sale, over a chart of the rest, doesn't.
@@ -182,9 +222,22 @@ export function pickDay({ day, items, looks, sales, history = [], asked = true, 
     .sort((a, b) => b.medianPence * b.sales - a.medianPence * a.sales || a.id - b.id)[0] || null;
   if (!guess) held.guess = `no freshly priced card has ${C.guessMinSales} UK sales close enough together for one clear answer`;
 
+  // 13:30. If the day's own can't be made it is held, saying why, and another takes the time.
+  const shown = past.filter((h) => h.day >= addDays(day, -C.middayRestDays)).flatMap((h) => [h.payload?.grades, ...(h.payload?.budget?.cards || []), ...(h.payload?.pair?.cards || [])]).map((c) => c?.q);
+  const taken = new Set([...shown, comp?.q, quiz?.q, guess?.q, ...(top?.cards || []).map((c) => c.q)]);
+  const free = once(ready(planned).filter((c) => !taken.has(c.q)).sort((a, b) => b.sales - a.sales || a.id - b.id));
+  const week = Math.floor((turn + 3) / 7), midday = { grades: null, budget: null, pair: null }; // weeks turn over on a Monday
+  const makers = { grades: () => rawOrGraded(free, slabs, asOf, C), budget: () => whatItBuys(free, C.budgets[weekday]?.[week % C.budgets[weekday].length] || C.budgets[2][0], asOf, C), pair: () => thisOrThat(free, asOf, C) };
+  for (const kind of moves ? [] : [planned, ...Object.keys(makers).filter((k) => k !== planned)]) {
+    if (!makers[kind]) continue;
+    const r = makers[kind]();
+    if (r.post) { midday[kind] = r.post; break; }
+    if (kind === planned) held[kind] = r.why;
+  }
+
   // Yesterday's question, answered with the figures it was asked with. Only if it was yesterday's.
   const question = past[0]?.day === addDays(day, -1) ? past[0].payload?.quiz || null : null, answer = asked ? question : null;
   if (!answer) held.answer = question ? "yesterday's question wasn't posted" : "there was no question yesterday";
-  const slots = { comp, top, moves, guess, quiz, answer };
-  return { day, asOf, ...slots, held, passedOver: top ? tried : [], captions: Object.fromEntries(Object.entries({ comp, top, movers: moves, guess, quiz, answer }).filter(([, v]) => v).map(([k, v]) => [k, CAPTIONS[k](v)])) };
+  const slots = { comp, top, moves, ...midday, guess, quiz, answer };
+  return { day, asOf, ...slots, held, passedOver: top ? tried : [], captions: Object.fromEntries(Object.entries({ comp, top, movers: moves, ...midday, guess, quiz, answer }).filter(([, v]) => v).map(([k, v]) => [k, CAPTIONS[k](v)])) };
 }

@@ -145,9 +145,36 @@ export function movers({ up, down, asOf }) {
 <p class="muted" style="font-size:20px;white-space:nowrap">${gbp(c.wasPence)} to <b style="color:var(--ink)">${gbp(c.nowPence)}</b></p></div></div>`;
   const col = (title, rows, dir) => `<div style="flex:1;min-width:0"><p class="label" style="color:var(--ink);font-size:22px;padding-bottom:12px;border-bottom:3px solid var(--ink)">${title}</p>${rows.map((c, i) => row(c, dir, i === rows.length - 1)).join("")}</div>`;
   return page(POST, "light", `${head("light", "Movers")}
-<h1 style="font-size:104px;margin-top:50px">This week's <span class="box">movers.</span></h1>
+<h1 style="font-size:104px;margin-top:50px">Last week's <span class="box">movers.</span></h1>
 <div style="display:flex;gap:44px;margin-top:44px">${col("Up most", up, "up")}${col("Down most", down, "down")}</div>
 <footer><p>Check any card at <b>lastcomp.co.uk</b></p><p class="muted" style="font-size:22px">eBay UK sold median, 7 days to ${day(asOf)} v the 7 before</p></footer>`);
+}
+
+/* Slot 3 on other days */
+export function rawNineTen({ nine, ten, asOf, ...c }) {
+  const row = (label, p, n, days, last) => `<div style="flex:1;display:flex;flex-direction:column;justify-content:center;${last ? "" : "border-bottom:2px solid var(--hair)"}"><p class="label" style="color:var(--ink);font-size:24px">${label}</p>
+${fit("p", gbp(p), last ? 116 : 84, 1, "font-weight:900;letter-spacing:-.05em;line-height:1;margin:8px 0 0 -4px;white-space:nowrap")}<p class="muted" style="font-size:20px;margin-top:8px">${count(n)} sales in ${days} days</p></div>`;
+  return page(POST, "light", `${head("light", "Raw or graded")}
+<h1 style="font-size:128px;margin-top:50px">Raw, 9 <span class="box">or 10?</span></h1>
+<div style="display:flex;gap:48px;margin-top:50px;flex:1;min-height:0;margin-bottom:36px"><div style="width:500px;flex:none">${scan(c, 500)}${fit("h2", name(c), 46, 2, "margin-top:26px")}<p class="muted" style="font-size:24px;margin-top:10px">${setOf(c)} · ${num(c)}</p></div>
+<div style="flex:1;min-width:0;display:flex;flex-direction:column;border-top:4px solid var(--ink)">${row("Raw", c.medianPence, c.sales, 30)}${row("PSA 9", nine?.pence, nine?.sales, 90)}${row("PSA 10", ten?.pence, ten?.sales, 90, true)}</div></div>
+<footer><p>Before grading costs and fees</p><p class="muted">eBay UK sold median, to ${day(asOf)}</p></footer>`);
+}
+const whole = (p) => (Number.isInteger(p / 100) && p > 0 ? `£${p / 100}` : "£00.00");
+export function whatItBuys({ budgetPence, totalPence, cards, asOf }) {
+  return page(POST, "light", `${head("light", "Budget")}
+<h1 style="font-size:124px;margin-top:46px;white-space:nowrap">What <span class="box">${whole(budgetPence)}</span> buys</h1>
+<div style="display:grid;grid-template-columns:1fr 1fr;gap:28px 40px;margin-top:44px">${cards.map((c) => `<div style="display:flex;gap:22px;height:350px;min-width:0;border-top:3px solid var(--ink);padding-top:22px">${scan(c, 234)}
+<div style="flex:1;min-width:0;display:flex;flex-direction:column">${fit("p", name(c), 30, 3, "font-weight:700;line-height:1.1")}${fit("p", `${setOf(c)}<br>${num(c)}`, 19, 3, "color:var(--muted);margin-top:8px")}${fit("p", gbp(c.medianPence), 52, 1, "font-weight:900;letter-spacing:-.04em;line-height:1;margin-top:auto;white-space:nowrap")}</div></div>`).join("")}</div>
+<div style="margin:auto 0;display:flex;justify-content:space-between;align-items:baseline"><p style="font-size:34px;font-weight:700">All ${count(cards.length)}, postage included</p><p class="big" style="font-size:84px">${gbp(totalPence)}</p></div>
+<footer><p>Check any card at <b>lastcomp.co.uk</b></p><p class="muted" style="font-size:22px">eBay UK sold median, 30 days to ${day(asOf)}</p></footer>`);
+}
+export function thisOrThat({ cards, asOf }) {
+  return page(POST, "dark", `${head("dark", "You pick")}
+<h1 style="font-size:136px;margin-top:50px;white-space:nowrap">This <span class="box">or that?</span></h1>
+<div style="display:flex;gap:44px;margin-top:56px">${cards.map((c, i) => `<div style="flex:1;min-width:0">${scan(c, 470)}<div style="display:flex;gap:20px;align-items:flex-start;margin-top:26px"><p class="big" style="font-size:96px;line-height:.85">${"AB"[i]}</p><div style="flex:1;min-width:0">${fit("h2", name(c), 38, 2)}${fit("p", `${setOf(c)} · ${num(c)}`, 21, 2, "color:var(--muted);margin-top:8px")}</div></div>
+${fit("p", gbp(c.medianPence), 84, 1, "font-weight:900;letter-spacing:-.05em;line-height:1;margin:20px 0 0 -4px;white-space:nowrap")}</div>`).join("")}</div>
+<footer><p>Same money. Which one?</p><p class="muted">eBay UK sold median, 30 days to ${day(asOf)}</p></footer>`);
 }
 
 /* Slot 4: the frames the countdown video is made of */
@@ -228,11 +255,14 @@ ${foot()}`);
 }
 
 /** Every picture a day needs: [file name, html, size]. A slot that is held (null) has none. */
-export function daySet({ comp, top, moves, guess, quiz, answer }) {
+export function daySet({ comp, top, moves, grades, budget, pair, guess, quiz, answer }) {
   return [
     ...(comp ? [["1-comp-of-the-day", compOfTheDay(comp), POST]] : []),
     ...(top ? [["2-top5-1-cover", topCover(top), POST], ...top.cards.map((c, i) => [`2-top5-${6 - i}-number-${i + 1}`, topCard(c, i + 1, top), POST]).reverse()] : []),
     ...(moves ? [["3-movers", movers(moves), POST]] : []),
+    ...(grades ? [["3-grades", rawNineTen(grades), POST]] : []),
+    ...(budget ? [["3-budget", whatItBuys(budget), POST]] : []),
+    ...(pair ? [["3-pair", thisOrThat(pair), POST]] : []),
     ...(top ? [["4-video-1-intro", videoIntro(top), TALL], ...top.cards.flatMap((c, i) => [false, true].map((hidden) => [`4-video-${6 - i}-number-${i + 1}${hidden ? "-hidden" : ""}`, videoCard(c, i + 1, { hidden }), TALL])).reverse(), ["4-video-7-outro", videoOutro(top), TALL], ["4-video-8-intro-clean", videoIntro(top, { clean: true }), TALL], ["4-video-9-outro-clean", videoOutro(top, { clean: true }), TALL]] : []),
     ...(quiz ? [["5-higher-or-lower", higherLower(quiz), TALL]] : []),
     ...(answer ? [["5-higher-or-lower-answer", higherLowerAnswer(answer), TALL]] : []),
@@ -240,7 +270,7 @@ export function daySet({ comp, top, moves, guess, quiz, answer }) {
   ];
 }
 /** The same set with nothing filled in. */
-export const PLACEHOLDER = { comp: {}, top: { cards: [{}, {}, {}, {}, {}] }, moves: { up: [{}, {}, {}], down: [{}, {}, {}] }, guess: {}, quiz: {}, answer: {} };
+export const PLACEHOLDER = { comp: {}, top: { cards: [{}, {}, {}, {}, {}] }, moves: { up: [{}, {}, {}], down: [{}, {}, {}] }, grades: {}, budget: { cards: [{}, {}, {}, {}] }, pair: { cards: [{}, {}] }, guess: {}, quiz: {}, answer: {} };
 
 /** What is still a placeholder in a page, or was never a value at all. Empty means it may go out. */
 export function unfilled(html) {

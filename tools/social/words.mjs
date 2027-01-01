@@ -37,8 +37,12 @@ export const CAPTIONS = {
   comp: (c) => withTags(`Comp of the Day for Pokémon cards in the UK: ${card(c)}. Last comp ${gbp(c.lastPence)}. ${c.sales} eBay UK sales in 30 days, junk left out. Full comps at ${SITE}`, ...pokemonTags(c), setTag(c.set)),
   // Number 1 is kept back until the last picture, so no tag names it either. A general one fills the space.
   top: (t) => withTags(`Top 5 most expensive Pokémon cards in ${t.set} (UK prices). By eBay UK sold median, last 30 days. Which one surprises you? Every sale behind them: ${SITE}/links`, setTag(t.set), "PokemonCollector"),
-  movers: ({ up: [u], down: [d] }) => withTags(`This week's biggest Pokémon card movers in the UK: ${card(u)} is ${moved(u)} and ${card(d)} is ${moved(d)}. By eBay UK sold median, this week against last. Every sale behind them: ${SITE}/links`,
+  movers: ({ up: [u], down: [d] }) => withTags(`Last week's biggest Pokémon card movers in the UK: ${card(u)} is ${moved(u)} and ${card(d)} is ${moved(d)}. By eBay UK sold median, last week against the week before. Every sale behind them: ${SITE}/links`,
     ...(pokemonTags(u).length ? pokemonTags(u).slice(0, 1) : [setTag(u.set)]), ...(pokemonTags(d).length ? pokemonTags(d).slice(0, 1) : [setTag(d.set)])),
+  grades: (c) => withTags(`What a Pokémon card sells for in the UK raw, in a PSA 9 and in a PSA 10: ${card(c)}. Raw ${gbp(c.medianPence)}, PSA 9 ${gbp(c.nine.pence)}, PSA 10 ${gbp(c.ten.pence)}. eBay UK sold median, before grading costs and fees. Raw, 9 or 10: which would you buy? More cards at ${SITE}/grading`, ...pokemonTags(c), setTag(c.set)),
+  budget: (b) => withTags(`What £${b.budgetPence / 100} buys in Pokémon cards in the UK: ${b.cards.map((c) => `${card(c)} ${gbp(c.medianPence)}`).join(", ")}. That's ${gbp(b.totalPence)} with postage, by eBay UK sold median. What would you have bought instead? Every sale behind them: ${SITE}/links`, "PokemonCollector", ...pokemonTags(b.cards[0]).slice(0, 1)),
+  pair: ({ cards: [a, b] }) => withTags(`Two Pokémon cards that sell for the same money in the UK: ${card(a)} at ${gbp(a.medianPence)} or ${card(b)} at ${gbp(b.medianPence)}. You can only have one. A or B? Every sale behind them: ${SITE}/links`,
+    ...(pokemonTags(a).length ? pokemonTags(a).slice(0, 1) : [setTag(a.set)]), ...(pokemonTags(b).length ? pokemonTags(b).slice(0, 1) : [setTag(b.set)])),
   quiz: (c) => `Higher or lower? ${c.name} last sold for above or below ${gbp(c.linePence)}? Answer tomorrow.`,
   guess: (c) => withTags(`Guess the UK price of this Pokémon card. ${card(c)}: ${gbp(c.options[0])}, ${gbp(c.options[1])} or ${gbp(c.options[2])}? Comment A, B or C before the answer. Every sale behind it: ${SITE}/links`, ...pokemonTags(c), setTag(c.set)),
   answer: (c) => `Yesterday's answer: ${c.lastPence > c.linePence ? "higher" : "lower"}. ${c.name} last sold for ${gbp(c.lastPence)}, against ${gbp(c.linePence)}. eBay UK sold.`
@@ -51,6 +55,9 @@ export const ALTS = {
   comp: (c) => [say(`Pokémon card ${card(c)}, with its raw eBay UK sales over 30 days as a bar chart. Last comp ${gbp(c.lastPence)}, 30-day median ${gbp(c.medianPence)}, ${c.sales} sales counted.`)],
   top: (t) => [say(`Cover: the top 5 most expensive Pokémon cards in ${t.set}, by what they really sell for on eBay UK. Four cards show and number 1 is hidden.`),
     ...t.cards.map((c, i) => say(`Number ${i + 1}: ${card(c)}. 30-day eBay UK sold median ${gbp(c.medianPence)}, from ${c.sales} sales.`)).reverse()],
-  movers: (m) => [say(`This week's Pokémon card movers on eBay UK. Up most: ${m.up.map((c) => `${c.name} ${moved(c)} to ${gbp(c.nowPence)}`).join(", ")}. Down most: ${m.down.map((c) => `${c.name} ${moved(c)} to ${gbp(c.nowPence)}`).join(", ")}.`)],
+  movers: (m) => [say(`Last week's Pokémon card movers on eBay UK. Up most: ${m.up.map((c) => `${c.name} ${moved(c)} to ${gbp(c.nowPence)}`).join(", ")}. Down most: ${m.down.map((c) => `${c.name} ${moved(c)} to ${gbp(c.nowPence)}`).join(", ")}.`)],
+  grades: (c) => [say(`Pokémon card ${card(c)} and what it sells for on eBay UK. Raw ${gbp(c.medianPence)} from ${c.sales} sales, PSA 9 ${gbp(c.nine.pence)} from ${c.nine.sales}, PSA 10 ${gbp(c.ten.pence)} from ${c.ten.sales}.`)],
+  budget: (b) => [say(`What £${b.budgetPence / 100} buys in Pokémon cards on eBay UK: ${b.cards.map((c) => `${card(c)} ${gbp(c.medianPence)}`).join(", ")}. Together ${gbp(b.totalPence)}.`)],
+  pair: ({ cards: [a, b] }) => [say(`Two Pokémon cards side by side. A is ${card(a)}, ${gbp(a.medianPence)}. B is ${card(b)}, ${gbp(b.medianPence)}. Both eBay UK sold medians.`)],
   explainer: (e) => [say(`${e.title.replace(/[[\]]/g, "").replace(/\w$/, "$&.")} ${e.lines.map(([a, b]) => `${a}${/[.?!]$/.test(a) ? "" : ":"} ${b}`).join(" ")} ${e.end}`)]
 };

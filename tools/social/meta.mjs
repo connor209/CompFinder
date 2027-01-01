@@ -8,7 +8,7 @@
  */
 const V = "v27.0", G = `https://graph.facebook.com/${V}`, UP = `https://rupload.facebook.com/video-upload/${V}`;
 export const LABEL = { instagram: "Instagram", facebook: "Facebook", tiktok: "TikTok", youtube: "YouTube Shorts" };
-export const KIND = { comp: "feed", explainer: "feed", movers: "feed", top: "feed", video: "reel", guess: "reel", quiz: "story", answer: "story" };
+export const KIND = { comp: "feed", explainer: "feed", movers: "feed", grades: "feed", budget: "feed", pair: "feed", top: "feed", video: "reel", guess: "reel", quiz: "story", answer: "story" };
 
 export function makeMeta(given, { fetch: get = fetch, sleep = (ms) => new Promise((r) => setTimeout(r, ms)) } = {}) {
   let token = given;

@@ -159,7 +159,7 @@ console.log("social queue: ok");
 }
 // The table lists the posts it will take, so a new one needs a migration, and until then it can't take the others down with it.
 {
-  const slots = read("supabase/migrations/064_explainers.sql").match(/slot in \(([^)]*)\)/)[1].match(/\w+/g), q = read("scripts/queue-social.mjs");
+  const slots = read("supabase/migrations/071_midday_posts.sql").match(/slot in \(([^)]*)\)/)[1].match(/\w+/g), q = read("scripts/queue-social.mjs");
   assert.deepEqual(slots.sort(), Object.keys(NAMES).sort());
   assert.ok(q.indexOf('upsert("social_posts", [g]') > 0 && q.indexOf('upsert("social_posts", [g]') < q.indexOf('upsert("social_posts", [...rows'));
 }
