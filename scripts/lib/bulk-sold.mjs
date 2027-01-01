@@ -43,7 +43,9 @@ const MASTER = { kind: "masterball", name: "Master Ball pattern", ask: " (master
 const both = (last) => [POKE, { ...MASTER, of: (r) => Number(r.collector_number) <= last }];
 const PATTERNS = Object.fromEntries(Object.entries(PATTERN_SETS).map(([set, last]) => [set, both(last)]));
 // "151" alone is a number, and "Scarlet & Violet" is on cards from every set of the era.
-const SAYS = { "151": "pokemon 151", "scarlet violet": "", "champion s path": "champions path", "pokémon go": "pokemon go" };
+const SAYS = { "151": "pokemon 151", "champion s path": "champions path", "pokémon go": "pokemon go",
+  // Words a seller uses where the set's own name is hardly ever written out.
+  "base set": "base", "base set 2": "base", "heartgold soulsilver": "(heartgold,hgss)", "team magma vs team aqua": "(magma,aqua)", "expedition base set": "expedition", "mega evolution": "(mega,me01)" };
 
 /**
  * Every other English set, newest first: swept in full from FULL_FROM, when the
@@ -65,17 +67,22 @@ const TOTALS = { "30th Celebration": 128, "Celebrations": 25, "HeartGold & SoulS
 export const totalOf = (set) => setTotal(set) || TOTALS[set] || null;
 const plainly = (set) => String(set).toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim();
 /**
- * Names eBay can't tell from something else: an era's, a Pokemon's, or a word other
- * sets have in theirs ("Evolutions"). These go by their total: 12/64.
+ * Before Sword & Shield a card is 7/181 and not 007/181, and "7" is in too many
+ * titles to search for. So these go by number and total. Tried on 1 January 2027:
+ * Team Up had 5 sales or more for 83% of its valuable cards by total and 66% by
+ * name. Where two sets share a total the name goes in front: Unleashed by total
+ * alone was all Call of Legends and nothing else.
  */
-const BY_TOTAL = new Set(["Mega Evolution", "Sword & Shield", "Sun & Moon", "XY", "Black & White", "Evolutions", "Generations", "HeartGold & SoulSilver", "Platinum", "Arceus", "Diamond & Pearl", ...FULL_SETS.filter((s) => /^EX /.test(s)), "Expedition Base Set", ...VINTAGE]);
-/** What a search calls the set, or nothing where it goes by its total. */
-const wordsOf = (set) => SAYS[plainly(set)] ?? (BY_TOTAL.has(set) !== FLIP.on ? "" : plainly(set));
-export const FLIP = { on: false };
+// Cardmarket writes 2 for some of these where the card says 002/202.
+const THREE_DIGITS = new Set([...SV_ERA, ...GUIDE_SETS.slice(0, GUIDE_SETS.indexOf("Sun & Moon")), "Celebrations"]);
+// An era's own name is on every set of its era, so its first set goes by its total too.
+const FRACTION = (set) => !THREE_DIGITS.has(set) || ["Scarlet & Violet", "Mega Evolution", "Sword & Shield"].includes(set);
+const sets = new Map();
+const sharesTotal = (set) => { if (!sets.size) for (const s of [...SV_ERA, ...FULL_SETS].filter(FRACTION)) sets.set(totalOf(s), (sets.get(totalOf(s)) || 0) + 1); return sets.get(totalOf(set)) > 1; };
+/** What a search calls the set, or nothing where its total says it. */
+const wordsOf = (set) => { const plain = plainly(set).replace(/^ex /, ""); return FRACTION(set) && !sharesTotal(set) ? "" : SAYS[plain] || plain; };
 /** A cheap rarity that isn't a cheap card, as Base Set's holos: looked up weekly with the valuable ones. */
 export const WORTH = 2000;
-// Cardmarket writes 2 where the card says 002/202, and eBay reads those as two numbers.
-const THREE_DIGITS = new Set(GUIDE_SETS.slice(GUIDE_SETS.indexOf("Sword & Shield"), GUIDE_SETS.indexOf("Sun & Moon")));
 
 /**
  * `cards` in groups, each with the one search that covers it. eBay reads (a,b,c)
@@ -84,10 +91,12 @@ const THREE_DIGITS = new Set(GUIDE_SETS.slice(GUIDE_SETS.indexOf("Sword & Shield
 export function searchesFor(set, cards, { per = PER_SEARCH, kind = "plain", ask = "", without = "", sealed = true } = {}) {
   const total = totalOf(set), words = wordsOf(set), out = [];
   // With no set name to go on, the number carries its total: 001/198.
-  const num = (c) => String(c.collector_number).trim().padStart(THREE_DIGITS.has(set) ? 3 : 1, "0"), say = (c) => (words ? num(c) : `${num(c)}/${String(total).padStart(num(c).length, "0")}`);
+  const num = (c) => String(c.collector_number).trim().padStart(THREE_DIGITS.has(set) ? 3 : 1, "0"), by = FRACTION(set), named = words === plainly(set).replace(/^ex /, "");
+  // 101 and up says enough beside the name, and is half the length.
+  const say = (c) => (!by || (named && Number(c.collector_number) > 100) ? num(c) : `${num(c)}/${String(total).padStart(num(c).length, "0")}`);
   let group = [];
   // The card numbered as the set's total: "217" is in every "/217" title, so it took the whole search. So is 151 in 151.
-  const swallows = (c) => Boolean(words) && (Number(c.collector_number) === total || words.split(" ").some((w) => /^\d+$/.test(w) && Number(w) === Number(c.collector_number)));
+  const swallows = (c) => !by && (Number(c.collector_number) === total || words.split(" ").some((w) => /^\d+$/.test(w) && Number(w) === Number(c.collector_number)));
   const end = (g) => without.split(" ").filter(Boolean).filter((w) => !g.some((c) => String(c.name).toLowerCase().includes(w.slice(1)))).map((w) => ` ${w}`).join("") + LISTS + (sealed ? SEALED : "") + (g.some((c) => Number(c.collector_number) > total) ? SLABS : "");
   const text = (g) => `${`${words}${ask}`.trim()} (${g.map(say).join(",")})${end(g)}`.trim();
   const put = (g, query) => out.push({ kind, cards: g, query });
@@ -144,12 +153,9 @@ export function gaugeSearches(set) {
 /** Which set one of our shared searches was for, off its words, or null. A search for one card never has the brackets. */
 export function setOfSearch(query) {
   const q = String(query || "").toLowerCase().replace(/^uk sellers only:\s*/, "").trim();
-  if (!q.includes("(") || /\((?:choose|common)/.test(q)) return null;
-  const named = ERA.find((set) => wordsOf(set) && q.startsWith(`${wordsOf(set)} `));
-  if (named) return named;
-  // By its total: (001/198,002/198). Two sets of 102 can't be told apart, so neither is said.
-  const total = Number(/\(\d{1,3}\/(\d{2,3})\b/.exec(q)?.[1]), mine = total ? [...ERA, ...FULL_SETS].filter((set) => !wordsOf(set) && totalOf(set) === total) : [];
-  return mine.length === 1 ? mine[0] : null;
+  if (!/\(\d/.test(q)) return null;
+  const total = Number(/\(\d{1,3}\/(\d{2,3})\b/.exec(q)?.[1]) || null;
+  return [...ERA, ...FULL_SETS].find((set) => (total ? total === totalOf(set) : wordsOf(set)) && (wordsOf(set) ? q.startsWith(`${wordsOf(set)} `) : q.startsWith("("))) || null;
 }
 
 /** The Scarlet & Violet era, oldest first. */

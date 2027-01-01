@@ -34,7 +34,7 @@ import { auditHeaders } from "./lib/audit-headers.mjs";
 import { gaugesFrom, listKind } from "../apps/public/lib/price-gauge.js";
 import { HELD_A_DAY, daysLeft, ours } from "../apps/public/lib/budget.js";
 import { DAILY_LIMIT, leftToday } from "./lib/track-sold.mjs";
-import { ERA, FLIP, FULL_FROM, FULL_SETS, VALUABLE, VINTAGE, cardsOf, dueSweeps, fromKept, gapsIn, gaugeSearches, isLow, passesFor, salesOf, totalOf } from "./lib/bulk-sold.mjs";
+import { ERA, FULL_FROM, FULL_SETS, VALUABLE, VINTAGE, cardsOf, dueSweeps, fromKept, gapsIn, gaugeSearches, isLow, passesFor, salesOf, totalOf } from "./lib/bulk-sold.mjs";
 import { cacheKeyFor } from "../apps/public/lib/cache-key.js";
 import { UK_SELLERS } from "../apps/public/lib/uk-only.js";
 import { GUIDE_SETS, TRIED_SETS, eraGuides, guideSearches, listIsFor } from "./lib/guide-sets.mjs";
@@ -229,8 +229,7 @@ const showPlan = (p, passes) => {
 };
 
 if (!auto) {
-  const named = argOf("--set") || "Prismatic Evolutions"; if (named[0] === "#") FLIP.on = true;
-  const p = await planFor(named.replace("#", "")), n = p.passes.reduce((x, y) => x + y.searches.length, 0);
+  const p = await planFor(argOf("--set") || "Prismatic Evolutions"), n = p.passes.reduce((x, y) => x + y.searches.length, 0);
   showPlan(p, p.passes);
   console.log(`${n} searches${limit < n ? `, doing ${limit}` : ""}, then up to ${gaps} one at a time`);
   if (dry) { p.passes.flatMap((x) => x.searches).slice(0, limit).forEach((s) => console.log(`  ${s.query}`)); console.log("dry run: nothing looked up."); process.exit(0); }
