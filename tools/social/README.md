@@ -44,6 +44,12 @@ it go out. It adds no words of its own.
   Reels or Stories). They ride in `social_days`, and `altsFor()` drops them unless
   they are that post's own. Telegram doesn't show them; they are in `day.json`.
 
+## Movers
+
+Mondays only (`moversOn`), so it compares whole weeks, Monday to Sunday. It went out
+daily until 1 January 2027, and the same cards kept coming back. On other days there
+is no Movers post at all, and Telegram doesn't call it held.
+
 ## Explainers
 
 `explainers.mjs` holds seven posts with no price in them. One a day comes to

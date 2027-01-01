@@ -18,7 +18,8 @@ export const CONFIG = {
   vintageOn: 0,       // Sunday
   vintage: ["base-set", "jungle", "fossil", "team-rocket", "gym-heroes", "gym-challenge", "neo-genesis", "neo-discovery", "neo-revelation", "neo-destiny"],
 
-  // Movers
+  // Movers: once a week, or it is the same two weeks over again every day
+  moversOn: 1,        // Monday, so it compares whole weeks, Monday to Sunday
   minMove: 0.05, minMoverPence: 500, movers: 3,
 
   // Comp of the Day and Higher or Lower

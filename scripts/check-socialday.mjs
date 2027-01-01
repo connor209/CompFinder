@@ -96,6 +96,11 @@ assert.deepEqual(twin.moves.down.map((c) => c.id), [5, 6, 4], "Mew 53/108, liste
 assert.match(move([...six.filter((s) => s.card_id !== 4), ...week(4, 1000, 900, 3)]).held.movers, /only 3 up and 2 down/, "three sales in a week isn't enough");
 assert.equal(move([...six, ...week(7, 1000, 1020), ...week(8, 300, 450)]).moves.up.some((c) => c.id > 6), false, "2% isn't a move, and pennies aren't news");
 
+for (let i = 1; i < 7; i++) {
+  const other = addDays(DAY, i), r = pickDay({ day: other, items: ids.map((x) => item(x)), looks: ids.map((id) => look(id, `${other}T02:10:00Z`)), sales: six.map((s) => ({ ...s, sold_on: addDays(s.sold_on, i) })) });
+  assert.deepEqual([r.moves, r.held.movers, r.captions.movers], [null, undefined, undefined], `${other}: movers are Mondays only, and a day off isn't a held post`);
+}
+
 /* -- comp of the day, and higher or lower --------------------------------------- */
 const single = (id, p, last, slug) => ({ i: item(id, { set_slug: slug, set_name: slug }), s: sold(id, [last, ...Array(8).fill(p)]) });
 const four = [single(21, 9000, 9100, "s1"), single(22, 8000, 9000, "s2"), single(23, 3000, 2700, "s3"), single(24, 9900, 5000, "s4")];

@@ -157,8 +157,10 @@ export function pickDay({ day, items, looks, sales, history = [], asked = true, 
     .map(pair).map((c) => ({ ...c, pct: c.nowPence / c.wasPence - 1 })).filter((c) => Math.min(c.wasPence, c.nowPence) >= C.minMoverPence && Math.abs(c.pct) >= C.minMove
       && (Math.abs(c.pct) <= C.maxSwing || Math.min(c.thisWeek.length, c.weekBefore.length) >= C.minSales * 2)).sort((a, b) => b.pct - a.pct || a.id - b.id));
   const up = moved.filter((c) => c.pct > 0).slice(0, C.movers), down = moved.filter((c) => c.pct < 0).reverse().slice(0, C.movers);
-  const moves = up.length === C.movers && down.length === C.movers ? { up, down, asOf } : null;
-  if (!moves) held.movers = `only ${up.length} up and ${down.length} down by ${C.minMove * 100}% or more with ${C.minSales} sales in both weeks`;
+  // Any other day it isn't held, it just isn't a post.
+  const moversDay = new Date(`${day}T12:00:00Z`).getUTCDay() === C.moversOn;
+  const moves = moversDay && up.length === C.movers && down.length === C.movers ? { up, down, asOf } : null;
+  if (moversDay && !moves) held.movers = `only ${up.length} up and ${down.length} down by ${C.minMove * 100}% or more with ${C.minSales} sales in both weeks`;
 
   const inTop = new Set(top?.cards.map((c) => c.id)), latest = (c) => c.lastPence && c.lastDate >= addDays(asOf, -C.lastWithinDays + 1)
     // The median shrugs off one wrong sale. A post whose headline IS one sale, over a chart of the rest, doesn't.

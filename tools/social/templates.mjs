@@ -145,7 +145,7 @@ export function movers({ up, down, asOf }) {
 <p class="muted" style="font-size:20px;white-space:nowrap">${gbp(c.wasPence)} to <b style="color:var(--ink)">${gbp(c.nowPence)}</b></p></div></div>`;
   const col = (title, rows, dir) => `<div style="flex:1;min-width:0"><p class="label" style="color:var(--ink);font-size:22px;padding-bottom:12px;border-bottom:3px solid var(--ink)">${title}</p>${rows.map((c, i) => row(c, dir, i === rows.length - 1)).join("")}</div>`;
   return page(POST, "light", `${head("light", "Movers")}
-<h1 style="font-size:104px;margin-top:50px">This week's <span class="box">movers.</span></h1>
+<h1 style="font-size:104px;margin-top:50px">Last week's <span class="box">movers.</span></h1>
 <div style="display:flex;gap:44px;margin-top:44px">${col("Up most", up, "up")}${col("Down most", down, "down")}</div>
 <footer><p>Check any card at <b>lastcomp.co.uk</b></p><p class="muted" style="font-size:22px">eBay UK sold median, 7 days to ${day(asOf)} v the 7 before</p></footer>`);
 }

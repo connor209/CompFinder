@@ -37,7 +37,7 @@ export const CAPTIONS = {
   comp: (c) => withTags(`Comp of the Day for Pokémon cards in the UK: ${card(c)}. Last comp ${gbp(c.lastPence)}. ${c.sales} eBay UK sales in 30 days, junk left out. Full comps at ${SITE}`, ...pokemonTags(c), setTag(c.set)),
   // Number 1 is kept back until the last picture, so no tag names it either. A general one fills the space.
   top: (t) => withTags(`Top 5 most expensive Pokémon cards in ${t.set} (UK prices). By eBay UK sold median, last 30 days. Which one surprises you? Every sale behind them: ${SITE}/links`, setTag(t.set), "PokemonCollector"),
-  movers: ({ up: [u], down: [d] }) => withTags(`This week's biggest Pokémon card movers in the UK: ${card(u)} is ${moved(u)} and ${card(d)} is ${moved(d)}. By eBay UK sold median, this week against last. Every sale behind them: ${SITE}/links`,
+  movers: ({ up: [u], down: [d] }) => withTags(`Last week's biggest Pokémon card movers in the UK: ${card(u)} is ${moved(u)} and ${card(d)} is ${moved(d)}. By eBay UK sold median, last week against the week before. Every sale behind them: ${SITE}/links`,
     ...(pokemonTags(u).length ? pokemonTags(u).slice(0, 1) : [setTag(u.set)]), ...(pokemonTags(d).length ? pokemonTags(d).slice(0, 1) : [setTag(d.set)])),
   quiz: (c) => `Higher or lower? ${c.name} last sold for above or below ${gbp(c.linePence)}? Answer tomorrow.`,
   guess: (c) => withTags(`Guess the UK price of this Pokémon card. ${card(c)}: ${gbp(c.options[0])}, ${gbp(c.options[1])} or ${gbp(c.options[2])}? Comment A, B or C before the answer. Every sale behind it: ${SITE}/links`, ...pokemonTags(c), setTag(c.set)),
@@ -51,6 +51,6 @@ export const ALTS = {
   comp: (c) => [say(`Pokémon card ${card(c)}, with its raw eBay UK sales over 30 days as a bar chart. Last comp ${gbp(c.lastPence)}, 30-day median ${gbp(c.medianPence)}, ${c.sales} sales counted.`)],
   top: (t) => [say(`Cover: the top 5 most expensive Pokémon cards in ${t.set}, by what they really sell for on eBay UK. Four cards show and number 1 is hidden.`),
     ...t.cards.map((c, i) => say(`Number ${i + 1}: ${card(c)}. 30-day eBay UK sold median ${gbp(c.medianPence)}, from ${c.sales} sales.`)).reverse()],
-  movers: (m) => [say(`This week's Pokémon card movers on eBay UK. Up most: ${m.up.map((c) => `${c.name} ${moved(c)} to ${gbp(c.nowPence)}`).join(", ")}. Down most: ${m.down.map((c) => `${c.name} ${moved(c)} to ${gbp(c.nowPence)}`).join(", ")}.`)],
+  movers: (m) => [say(`Last week's Pokémon card movers on eBay UK. Up most: ${m.up.map((c) => `${c.name} ${moved(c)} to ${gbp(c.nowPence)}`).join(", ")}. Down most: ${m.down.map((c) => `${c.name} ${moved(c)} to ${gbp(c.nowPence)}`).join(", ")}.`)],
   explainer: (e) => [say(`${e.title.replace(/[[\]]/g, "").replace(/\w$/, "$&.")} ${e.lines.map(([a, b]) => `${a}${/[.?!]$/.test(a) ? "" : ":"} ${b}`).join(" ")} ${e.end}`)]
 };

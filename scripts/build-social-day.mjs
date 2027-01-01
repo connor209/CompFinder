@@ -153,7 +153,7 @@ if (!dry) {
   if (canSave) { await upsert("social_days", [{ day, payload: picked, made_at: new Date().toISOString() }], "day"); console.log("saved"); }
 }
 
-const pounds = (p) => `£${(p / 100).toFixed(2)}`, NAMES = { comp: "Comp of the Day", top: "Top 5", movers: "Movers", video: "Top 5 video", guess: "Guess the price", quiz: "Higher or Lower", answer: "Yesterday's answer", ...(picked.explainer || picked.held.explainer ? { explainer: "Explainer" } : {}) };
+const pounds = (p) => `£${(p / 100).toFixed(2)}`, NAMES = { comp: "Comp of the Day", top: "Top 5", ...(picked.moves || picked.held.movers ? { movers: "Movers" } : {}), video: "Top 5 video", guess: "Guess the price", quiz: "Higher or Lower", answer: "Yesterday's answer", ...(picked.explainer || picked.held.explainer ? { explainer: "Explainer" } : {}) };
 const lines = [`# Posts for ${day}`, ""];
 for (const [k, name] of Object.entries(NAMES)) if (!only || k === only) lines.push(picked.held[k] ? `- **${name}: HELD.** ${picked.held[k]}` : `- **${name} (${CONFIG.at[k === "answer" ? "comp" : k]}):** ${picked.captions[k] || "not made on a dry run"}`);
 if (picked.top) lines.push("", `Top 5: ${picked.top.cards.map((c) => `${c.name} ${c.number} ${pounds(c.medianPence)} (${c.sales} sales)`).join(", ")}`);

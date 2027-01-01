@@ -67,6 +67,7 @@ const names = readdirSync(out).sort(), rows = [], held = []; let unready = null;
 for (const slot of Object.keys(NAMES)) {
   if (gone.has(slot) || (only && slot !== only)) continue;
   if (slot === "explainer" && !picked.explainer && !picked.held.explainer) continue; // each has had its turn
+  if (slot === "movers" && !picked.moves && !picked.held.movers) continue; // Mondays only
   const mine = names.filter((f) => FILES[slot].test(f)).sort((a, b) => b.endsWith(".mp4") - a.endsWith(".mp4")), rev = randomBytes(6).toString("hex"), at = CONFIG.at[slot] || CONFIG.at.comp;
   const why = picked.held[slot] || (mine.length && picked.captions[slot] ? null : "it wasn't drawn");
   const files = []; if (!why) for (const [n, f] of mine.entries()) files.push(await put(join(out, f), rev, n + 1));
