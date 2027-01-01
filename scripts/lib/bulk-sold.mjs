@@ -6,13 +6,16 @@
  */
 import { setTotal } from "../../apps/public/lib/set-totals.js";
 import { SV_ERA } from "../../apps/public/lib/strays.js";
-import { PATTERN_SETS, isLow } from "../../apps/public/lib/printings.js";
+import { PATTERN_SETS, isLow, printingsOf } from "../../apps/public/lib/printings.js";
+import { GUIDE_SETS } from "./guide-sets.mjs";
 import { printingOf } from "../../apps/public/lib/printing-of.js";
 
 /** What one search holds, and the longest search /api/price takes. */
 export const PER_SEARCH = 12, LONGEST = 120;
 /** Selling faster than this a week, a card fills a page by itself. */
 export const FAST_A_WEEK = 20;
+/** A price this many days old is recent enough to leave a valuable card out of its set's weekly look. */
+export const FRESH = 4;
 // "Select your card" lists and sealed boxes were a quarter of the first test's results.
 const LISTS = " -choose -pick -select -singles", SEALED = " -sealed", SLABS = " -psa -cgc";
 const plainNumber = (n) => /^\d{1,3}$/.test(String(n || "").trim());
@@ -40,21 +43,53 @@ const MASTER = { kind: "masterball", name: "Master Ball pattern", ask: " (master
 const both = (last) => [POKE, { ...MASTER, of: (r) => Number(r.collector_number) <= last }];
 const PATTERNS = Object.fromEntries(Object.entries(PATTERN_SETS).map(([set, last]) => [set, both(last)]));
 // "151" alone is a number, and "Scarlet & Violet" is on cards from every set of the era.
-const SAYS = { "151": "pokemon 151", "scarlet violet": "" };
+const SAYS = { "151": "pokemon 151", "scarlet violet": "", "champion s path": "champions path", "pokémon go": "pokemon go" };
+
+/**
+ * Every other English set, newest first: swept in full from FULL_FROM, when the
+ * month's lookups have started again. Nobody had to lose theirs to pay for it.
+ * A new set wants a line here (or in SV_ERA) and its total in set-totals.js.
+ */
+export const FULL_FROM = "2027-01-13";
+/** Before reverse holos. They were printed in a 1st Edition too, which is another price. */
+export const VINTAGE = ["Base Set", "Jungle", "Fossil", "Base Set 2", "Team Rocket", "Gym Heroes", "Gym Challenge", "Neo Genesis", "Neo Discovery", "Neo Revelation", "Neo Destiny"];
+export const FULL_SETS = [...GUIDE_SETS, "Celebrations", "Double Crisis",
+  "HeartGold & SoulSilver", "Unleashed", "Undaunted", "Triumphant", "Call of Legends", "Platinum", "Rising Rivals", "Supreme Victors", "Arceus",
+  "Diamond & Pearl", "Mysterious Treasures", "Secret Wonders", "Great Encounters", "Majestic Dawn", "Legends Awakened", "Stormfront",
+  "EX Ruby & Sapphire", "EX Sandstorm", "EX Dragon", "EX Team Magma vs Team Aqua", "EX Hidden Legends", "EX FireRed & LeafGreen", "EX Team Rocket Returns", "EX Deoxys", "EX Emerald", "EX Unseen Forces", "EX Delta Species", "EX Legend Maker", "EX Holon Phantoms", "EX Crystal Guardians", "EX Dragon Frontiers", "EX Power Keepers",
+  "Legendary Collection", "Expedition Base Set", "Aquapolis", "Skyridge", ...VINTAGE];
+// Every card in these is a holo, so the word says nothing.
+const ALL_HOLO = ["30th Celebration", "Celebrations"];
+// set-totals.js leaves these two out, because some of their cards print an old set's number.
+const TOTALS = { "30th Celebration": 128, "Celebrations": 25, "HeartGold & SoulSilver": 123 };
+export const totalOf = (set) => setTotal(set) || TOTALS[set] || null;
+const plainly = (set) => String(set).toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim();
+/**
+ * Names eBay can't tell from something else: an era's, a Pokemon's, or a word other
+ * sets have in theirs ("Evolutions"). These go by their total: 12/64.
+ */
+const BY_TOTAL = new Set(["Mega Evolution", "Sword & Shield", "Sun & Moon", "XY", "Black & White", "Evolutions", "Generations", "HeartGold & SoulSilver", "Platinum", "Arceus", "Diamond & Pearl", ...FULL_SETS.filter((s) => /^EX /.test(s)), "Expedition Base Set", ...VINTAGE]);
+/** What a search calls the set, or nothing where it goes by its total. */
+const wordsOf = (set) => SAYS[plainly(set)] ?? (BY_TOTAL.has(set) !== FLIP.on ? "" : plainly(set));
+export const FLIP = { on: false };
+/** A cheap rarity that isn't a cheap card, as Base Set's holos: looked up weekly with the valuable ones. */
+export const WORTH = 2000;
+// Cardmarket writes 2 where the card says 002/202, and eBay reads those as two numbers.
+const THREE_DIGITS = new Set(GUIDE_SETS.slice(GUIDE_SETS.indexOf("Sword & Shield"), GUIDE_SETS.indexOf("Sun & Moon")));
 
 /**
  * `cards` in groups, each with the one search that covers it. eBay reads (a,b,c)
  * as "any of these". `ask` and `without` are the printing's words.
  */
 export function searchesFor(set, cards, { per = PER_SEARCH, kind = "plain", ask = "", without = "", sealed = true } = {}) {
-  const total = setTotal(set), plain = String(set).toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim(), words = SAYS[plain] ?? plain, out = [];
+  const total = totalOf(set), words = wordsOf(set), out = [];
   // With no set name to go on, the number carries its total: 001/198.
-  const say = (c) => (words ? c.collector_number : `${c.collector_number}/${String(total).padStart(3, "0")}`);
+  const num = (c) => String(c.collector_number).trim().padStart(THREE_DIGITS.has(set) ? 3 : 1, "0"), say = (c) => (words ? num(c) : `${num(c)}/${String(total).padStart(num(c).length, "0")}`);
   let group = [];
   // The card numbered as the set's total: "217" is in every "/217" title, so it took the whole search. So is 151 in 151.
   const swallows = (c) => Boolean(words) && (Number(c.collector_number) === total || words.split(" ").some((w) => /^\d+$/.test(w) && Number(w) === Number(c.collector_number)));
   const end = (g) => without.split(" ").filter(Boolean).filter((w) => !g.some((c) => String(c.name).toLowerCase().includes(w.slice(1)))).map((w) => ` ${w}`).join("") + LISTS + (sealed ? SEALED : "") + (g.some((c) => Number(c.collector_number) > total) ? SLABS : "");
-  const text = (g) => `${words}${ask} (${g.map(say).join(",")})${end(g)}`.trim();
+  const text = (g) => `${`${words}${ask}`.trim()} (${g.map(say).join(",")})${end(g)}`.trim();
   const put = (g, query) => out.push({ kind, cards: g, query });
   for (const c of cards.filter((x) => !swallows(x))) {
     if (group.length && (group.length >= per || text([...group, c]).length > LONGEST)) { put(group, text(group)); group = []; }
@@ -62,7 +97,7 @@ export function searchesFor(set, cards, { per = PER_SEARCH, kind = "plain", ask 
   }
   if (group.length) put(group, text(group));
   // By its own name instead, on its own.
-  for (const c of cards.filter(swallows)) put([c], `${words}${ask} ${String(c.name).toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim()} ${c.collector_number}${end([c])}`.slice(0, LONGEST));
+  for (const c of cards.filter(swallows)) put([c], `${words}${ask} ${String(c.name).toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim()} ${num(c)}${end([c])}`.slice(0, LONGEST));
   return out;
 }
 
@@ -71,23 +106,26 @@ export function searchesFor(set, cards, { per = PER_SEARCH, kind = "plain", ask 
  * first test one sale in five was an ordinary copy of a cheaper card, because
  * reverse holos and ex cards shared their page.
  *
- * `held` is what the daily tracker already has. A fast seller it has looked up
- * this week is left to it; one it hasn't is searched alone.
+ * `held` is what we already hold of each card: the tracker's look, or a visitor's.
+ * A valuable card with a good price from the last few days is left out, and a fast
+ * seller for the whole week; a fast one that is due is searched alone. `guide` is
+ * Cardmarket's average, for the sets where a cheap rarity can be worth plenty.
  */
-export function passesFor(set, cards, { held = new Map(), now = Date.now() } = {}) {
-  const low = cards.filter(isLow), high = cards.filter((c) => !isLow(c));
+export function passesFor(set, cards, { held = new Map(), guide = new Map(), now = Date.now() } = {}) {
+  const every = FULL_SETS.includes(set), worth = (c) => every && isLow(c) && (guide.get(Number(c.cardmarket_id)) || 0) >= WORTH;
+  const low = cards.filter(isLow), high = cards.filter((c) => !isLow(c)), cheap = low.filter((c) => !worth(c));
   const pace = (c) => Number(held.get(Number(c.cardmarket_id))?.sales_week) || 0;
-  const fresh = (c) => { const h = held.get(Number(c.cardmarket_id)); return Boolean(h?.pence && h.uk_used >= 5 && now - Date.parse(h.looked_at) < 7 * 86400000); };
-  const fast = high.filter((c) => pace(c) >= FAST_A_WEEK), left = fast.filter(fresh), rest = high.filter((c) => pace(c) < FAST_A_WEEK), total = setTotal(set);
+  const fresh = (c) => { const h = held.get(Number(c.cardmarket_id)); return Boolean(h?.pence && h.uk_used >= 5 && now - Date.parse(h.looked_at) < (pace(c) >= FAST_A_WEEK ? 7 : FRESH) * 86400000); };
+  const fast = high.filter((c) => pace(c) >= FAST_A_WEEK), left = [...high, ...low.filter(worth)].filter(fresh), rest = high.filter((c) => pace(c) < FAST_A_WEEK && !fresh(c)), total = totalOf(set);
   // Never a group across the set's total: only the far side leaves slabs out.
   const under = rest.filter((c) => Number(c.collector_number) <= total), over = rest.filter((c) => Number(c.collector_number) > total);
-  const patterns = PATTERNS[String(set).toLowerCase()] || [];
+  const patterns = PATTERNS[String(set).toLowerCase()] || [], ordinary = { without: " -reverse -ball", sealed: false };
   return {
     tracked: left,
     passes: [
-      { name: "valuable cards", searches: [...fast.filter((c) => !fresh(c)).flatMap((c) => searchesFor(set, [c])), ...searchesFor(set, under), ...searchesFor(set, over)] },
-      { name: "ordinary copies", searches: searchesFor(set, low, { without: " -reverse -ball", sealed: false }) },
-      { name: "reverse holos", searches: searchesFor(set, low, { ...REVERSE_PASS, sealed: false }) },
+      { name: "valuable cards", searches: [...fast.filter((c) => !fresh(c)).flatMap((c) => searchesFor(set, [c])), ...searchesFor(set, under), ...searchesFor(set, over), ...searchesFor(set, low.filter((c) => worth(c) && !fresh(c)), ordinary)] },
+      { name: "ordinary copies", searches: searchesFor(set, cheap, ordinary) },
+      ...(printingsOf(set, { rarity: "Common", number: "1" }).includes("reverse") ? [{ name: "reverse holos", searches: searchesFor(set, low, { ...REVERSE_PASS, sealed: false }) }] : []),
       ...patterns.map((p) => ({ name: `${p.name}s`, searches: searchesFor(set, p.of ? low.filter(p.of) : low, { ...p, sealed: false }) }))
     ]
   };
@@ -107,9 +145,11 @@ export function gaugeSearches(set) {
 export function setOfSearch(query) {
   const q = String(query || "").toLowerCase().replace(/^uk sellers only:\s*/, "").trim();
   if (!q.includes("(") || /\((?:choose|common)/.test(q)) return null;
-  const said = ERA.map((set) => { const plain = set.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim(); return { set, words: SAYS[plain] ?? plain }; });
-  // "Scarlet & Violet" goes by its total instead of its name: (001/198,002/198).
-  return said.find((x) => x.words && q.startsWith(`${x.words} `))?.set || (/\(\d{3}\/198\b/.test(q) ? "Scarlet & Violet" : null);
+  const named = ERA.find((set) => wordsOf(set) && q.startsWith(`${wordsOf(set)} `));
+  if (named) return named;
+  // By its total: (001/198,002/198). Two sets of 102 can't be told apart, so neither is said.
+  const total = Number(/\(\d{1,3}\/(\d{2,3})\b/.exec(q)?.[1]), mine = total ? [...ERA, ...FULL_SETS].filter((set) => !wordsOf(set) && totalOf(set) === total) : [];
+  return mine.length === 1 ? mine[0] : null;
 }
 
 /** The Scarlet & Violet era, oldest first. */
@@ -122,7 +162,10 @@ const DAY = 86400000;
  * the order the sets came out, `runs` the newest sweep_runs row of each. Never
  * looked up comes first, then whatever is most overdue. Valuable cards are due
  * weekly and the rest monthly; a pass with a search that failed is due in a week.
+ * Valuable cards go first, up to VALUABLE_SHARE of the day while the rest wait, so
+ * neither can hold the other up.
  */
+export const VALUABLE_SHARE = 0.6;
 export function dueSweeps(todo, runs, budget, now = Date.now()) {
   const last = new Map();
   for (const r of runs) { const k = `${r.set_name}|${r.pass}`; if (!last.has(k) || last.get(k).done_at < r.done_at) last.set(k, r); }
@@ -130,9 +173,10 @@ export function dueSweeps(todo, runs, budget, now = Date.now()) {
     const l = last.get(`${t.set}|${t.pass}`), days = t.pass === VALUABLE || l?.failed ? 6.7 : 29.7;
     return { ...t, i, over: l ? (now - Date.parse(l.done_at)) / DAY / days : Infinity };
   }).filter((t) => t.over >= 1 && t.searches > 0).sort((a, b) => (a.over === b.over ? a.i - b.i : b.over - a.over));
-  const picked = [];
+  const picked = [], first = due.filter((t) => t.pass === VALUABLE), others = due.filter((t) => t.pass !== VALUABLE);
   let room = budget;
-  for (const t of due) if (t.searches <= room) { picked.push(t); room -= t.searches; }
+  const fill = (list, most) => { for (const t of list) if (!picked.includes(t) && t.searches <= Math.min(room, most)) { picked.push(t); room -= t.searches; most -= t.searches; } };
+  fill(first, budget * VALUABLE_SHARE); fill(others, budget); fill(first, budget);
   return { picked, due: due.length };
 }
 
@@ -171,12 +215,14 @@ export function salesOf(card, total, sales) {
     // Two different cards' numbers is a sale of both.
     if (!at.length || !at.every((m) => Number(m[1]) === number && Number(m[2]) === total)) continue;
     if (anotherThing(s.title, card.name)) continue;
+    // Its own price, and not the ordinary copy's.
+    if (VINTAGE.includes(card.set) && /\b(?:1st|first)\b|\bshadowless\b/i.test(s.title)) continue;
     const id = `${s._source?.itemId}|${s._source?.endedAt}|${s.itemPricePence}`;
     if (seen.has(id)) continue;
     seen.add(id);
     const p = printingOf(s.title, card.name);
     // An ordinary common has no foil, so a "holo" one is a shop's own: Honedge 131/182, £13 against 99p.
-    if (p.kind === "plain" && /^(?:common|uncommon)$/i.test(card.rarity || "") && /(?<!non[\s-]?)\b(?:holo|foil)/i.test(s.title)) continue;
+    if (p.kind === "plain" && !ALL_HOLO.includes(card.set) && /^(?:common|uncommon)$/i.test(card.rarity || "") && /(?<!non[\s-]?)\b(?:holo|foil)/i.test(s.title)) continue;
     (out[p.kind] ||= []).push({ ...s, title: p.title });
   }
   return out;

@@ -13,10 +13,9 @@
 import { cardFromRow, queryForCard } from "../apps/public/lib/card-query.js";
 import { cacheKeyFor } from "../apps/public/lib/cache-key.js";
 import { cardsOfSet } from "../apps/public/lib/set-cards.js";
-import { setTotal } from "../apps/public/lib/set-totals.js";
 import { slabsOf } from "../apps/public/lib/slab-sales.js";
 import { SOLD_WINDOWS } from "../apps/public/lib/windows.js";
-import { cardsOf, salesOf, setOfSearch } from "./lib/bulk-sold.mjs";
+import { cardsOf, salesOf, setOfSearch, totalOf } from "./lib/bulk-sold.mjs";
 import { fingerprint } from "./lib/fingerprint.mjs";
 import { chunks, makeRest, pool } from "./lib/rest.mjs";
 
@@ -70,7 +69,7 @@ await pool(chunks(wanted, 40), 4, async (some) => {
     const comps = got.get(k.cache_key) || [];
     results += comps.length;
     if (k.card) take(k.card, comps, "plain");
-    else for (const c of ofSet(k.set)) for (const [printing, xs] of Object.entries(salesOf(c, setTotal(k.set), comps))) take(c, xs, printing);
+    else for (const c of ofSet(k.set)) for (const [printing, xs] of Object.entries(salesOf(c, totalOf(k.set), comps))) take(c, xs, printing);
   }
 });
 

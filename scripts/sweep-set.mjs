@@ -29,13 +29,12 @@
  */
 import { cardFromRow, queryForCard } from "../apps/public/lib/card-query.js";
 import { MIN_UK_SALES, priceCard } from "../apps/public/lib/price.js";
-import { setTotal } from "../apps/public/lib/set-totals.js";
 import { DEFAULT_SOLD_WINDOW } from "../apps/public/lib/windows.js";
 import { auditHeaders } from "./lib/audit-headers.mjs";
 import { gaugesFrom, listKind } from "../apps/public/lib/price-gauge.js";
 import { HELD_A_DAY, daysLeft, ours } from "../apps/public/lib/budget.js";
 import { DAILY_LIMIT, leftToday } from "./lib/track-sold.mjs";
-import { ERA, VALUABLE, cardsOf, dueSweeps, fromKept, gapsIn, gaugeSearches, isLow, passesFor, salesOf } from "./lib/bulk-sold.mjs";
+import { ERA, FLIP, FULL_FROM, FULL_SETS, VALUABLE, VINTAGE, cardsOf, dueSweeps, fromKept, gapsIn, gaugeSearches, isLow, passesFor, salesOf, totalOf } from "./lib/bulk-sold.mjs";
 import { cacheKeyFor } from "../apps/public/lib/cache-key.js";
 import { UK_SELLERS } from "../apps/public/lib/uk-only.js";
 import { GUIDE_SETS, TRIED_SETS, eraGuides, guideSearches, listIsFor } from "./lib/guide-sets.mjs";
@@ -43,7 +42,7 @@ import { chunks, makeRest, pool } from "./lib/rest.mjs";
 import { lookups } from "./lib/usage.mjs";
 
 const args = process.argv.slice(2), argOf = (n) => { const i = args.indexOf(n); return i >= 0 ? args[i + 1] : null; };
-const limit = Number(argOf("--limit") || 60), gaps = Number(argOf("--gaps") || 0), dry = args.includes("--dry-run"), save = args.includes("--save"), auto = args.includes("--due"), again = args.includes("--again"), guides = args.includes("--guides"), room = Number(argOf("--room") || 0), KEEP_FREE = 500;
+const limit = Number(argOf("--limit") || 60), gaps = Number(argOf("--gaps") || 0), dry = args.includes("--dry-run"), save = args.includes("--save"), auto = args.includes("--due"), again = args.includes("--again"), guides = args.includes("--guides"), room = Number(argOf("--room") || 0), KEEP_FREE = 500, FULL_SHARE = 0.75;
 const stop = (why) => { console.error(`::error::${why}`); process.exit(1); };
 const pounds = (p) => `£${(p / 100).toFixed(2)}`, wait = (ms) => new Promise((r) => setTimeout(r, ms));
 if (!Number.isInteger(limit) || limit < 1 || limit > 120) stop("--limit wants a whole number up to 120.");
@@ -56,7 +55,7 @@ if (auto && !save && !dry && !again && !guides) stop("--due keeps what it finds,
 const url = process.env.NEXT_PUBLIC_SUPABASE_URL, key = process.env.SUPABASE_SERVICE_ROLE_KEY;
 if (!url || !key) stop("NEXT_PUBLIC_SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY are required.");
 const BASE = (process.env.PUBLIC_SITE_URL || "https://comp-finder-public.vercel.app").replace(/\/$/, "");
-const { call, upsert } = makeRest(url, key);
+const { call, keyset, upsert } = makeRest(url, key);
 
 // Asked before anything is spent: a price we can't keep is a lookup wasted.
 if (save && !dry) for (const t of ["swept_prices", "swept_sales", "swept_gauges", "sweep_runs"]) try { await call(`${t}?select=*&limit=1`); } catch (err) {
@@ -66,20 +65,22 @@ if (save && !dry) for (const t of ["swept_prices", "swept_sales", "swept_gauges"
 }
 
 const LISTS = "pick your card lists", listed = (set) => GUIDE_SETS.includes(set) || TRIED_SETS.includes(set);
-/** A set's cards, what we already hold on them, and the searches that cover it. */
-async function planFor(set) {
-  if (listed(set)) return { set, rows: [], held: new Map(), guide: new Map(), tracked: [], passes: [{ name: LISTS, searches: guideSearches(set) }] };
-  const total = setTotal(set);
+// The sets past Scarlet & Violet start when the month's lookups do. Before that, only by hand.
+const full = new Date().toISOString().slice(0, 10) >= FULL_FROM;
+/** A set's cards, what we already hold on them, and the searches that cover it. `whole` false is its lists alone. */
+async function planFor(set, whole = true) {
+  if (!whole || (listed(set) && !FULL_SETS.includes(set))) return { set, rows: [], held: new Map(), guide: new Map(), tracked: [], passes: [{ name: LISTS, searches: guideSearches(set) }] };
+  const total = totalOf(set);
   if (!total) stop(`We don't hold how many cards are in ${set} (apps/public/lib/set-totals.js).`);
   const rows = cardsOf(await call(`card_catalog?select=cardmarket_id,name,collector_number,rarity,expansion,expansion_code,game&game=eq.pokemon&expansion=eq.${encodeURIComponent(set)}&order=cardmarket_id&limit=1000`));
   if (!rows.length) stop(`No cards called ${set} in the catalogue.`);
   const held = new Map(), guide = new Map();
   for (const ids of chunks(rows.map((r) => r.cardmarket_id), 150)) {
-    for (const r of await call(`sold_cards?select=id,pence,uk_used,sales_week,looked_at&id=in.(${ids.join(",")})`)) held.set(Number(r.id), r);
+    for (const r of await call(`sold_cards?select=id,q,pence,uk_used,sales_week,looked_at&id=in.(${ids.join(",")})`)) held.set(Number(r.id), r);
     for (const r of await call(`post_items?select=id,pence&id=in.(${ids.join(",")})`)) guide.set(Number(r.id), r.pence);
   }
-  const { passes, tracked } = passesFor(set, rows, { held });
-  return { set, total, rows, held, guide, tracked, passes: [...passes, { name: LISTS, searches: gaugeSearches(set) }] };
+  const { passes, tracked } = passesFor(set, rows, { held, guide });
+  return { set, total, rows, held, guide, tracked, passes: [...passes, { name: LISTS, searches: ERA.includes(set) ? gaugeSearches(set) : GUIDE_SETS.includes(set) ? guideSearches(set) : [] }] };
 }
 
 let spent = 0;
@@ -228,7 +229,8 @@ const showPlan = (p, passes) => {
 };
 
 if (!auto) {
-  const p = await planFor(argOf("--set") || "Prismatic Evolutions"), n = p.passes.reduce((x, y) => x + y.searches.length, 0);
+  const named = argOf("--set") || "Prismatic Evolutions"; if (named[0] === "#") FLIP.on = true;
+  const p = await planFor(named.replace("#", "")), n = p.passes.reduce((x, y) => x + y.searches.length, 0);
   showPlan(p, p.passes);
   console.log(`${n} searches${limit < n ? `, doing ${limit}` : ""}, then up to ${gaps} one at a time`);
   if (dry) { p.passes.flatMap((x) => x.searches).slice(0, limit).forEach((s) => console.log(`  ${s.query}`)); console.log("dry run: nothing looked up."); process.exit(0); }
@@ -237,14 +239,15 @@ if (!auto) {
   await sweep(p, p.passes, { most: limit, gaps });
 } else {
   const plans = [];
-  for (const set of guides ? GUIDE_SETS : [...ERA, ...GUIDE_SETS]) plans.push(await planFor(set));
-  const runs = await call("sweep_runs?select=set_name,pass,lookups,failed,done_at&order=done_at.desc&limit=1000").catch((err) => { if (err.missing && dry) return []; throw err; });
+  for (const set of guides ? GUIDE_SETS : [...ERA, ...(full ? FULL_SETS : GUIDE_SETS)]) plans.push(await planFor(set, !guides && (full || ERA.includes(set))));
+  // Monthly is the slowest anything is due, so older runs say nothing.
+  const runs = await keyset("sweep_runs", "id,set_name,pass,lookups,failed,done_at", `done_at=gte.${new Date(Date.now() - 60 * 86400000).toISOString()}`, "id").catch((err) => { if (err.missing && dry) return []; throw err; });
   const today = new Date().toISOString().slice(0, 10), used = runs.filter((r) => r.done_at.slice(0, 10) === today).reduce((n, r) => n + r.lookups, 0);
-  // Half the day's, however small the month has made it, less what an earlier run today used.
+  // Its share of the day's, however small the month has made it, less what an earlier run today used.
   const usage = (await lookups(BASE))?.usage || null, allowed = ours(usage, DAILY_LIMIT);
   // And never past the day's, when the tracker or the daily posts went first.
   const looked = new Map((await call(`sold_cards?select=id,looked_at,tried_at&or=(looked_at.gte.${today},tried_at.gte.${today})&limit=1000`)).map((r) => [r.id, r]));
-  let budget = Math.max(0, Math.min(Math.floor(allowed / 2), leftToday(looked, allowed)) - used);
+  let budget = Math.max(0, Math.min(Math.floor(allowed * (full ? FULL_SHARE : 0.5)), leftToday(looked, allowed)) - used);
   if (room) {
     if (!Number.isFinite(usage?.left)) stop("Can't read how many lookups are left, so it can't go past the day's.");
     budget = Math.max(budget, Math.min(room, usage.left - HELD_A_DAY * daysLeft(usage) - KEEP_FREE));
