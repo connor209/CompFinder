@@ -191,14 +191,14 @@ export function pickDay({ day, items, looks, sales, slabs = [], history = [], as
   const ready = (slot) => items.filter((x) => look.has(x.id)).map(get).filter((c) => !c.why && !stale(c, when[slot], C));
   const recent = (slot, days) => new Set(past.filter((h) => h.day >= addDays(day, -days)).map((h) => h.payload?.[slot]?.q));
   const pair = (c) => ({ ...c, wasPence: median(c.weekBefore), nowPence: median(c.thisWeek) });
-  const moved = once(ready("movers").filter((c) => c.thisWeek.length >= C.minSales && c.weekBefore.length >= C.minSales && spread(c.thisWeek) <= C.maxSpread && spread(c.weekBefore) <= C.maxSpread)
+  const moved = once(ready("movers").filter((c) => c.thisWeek.length >= C.moverSales && c.weekBefore.length >= C.moverSales && spread(c.thisWeek) <= C.maxSpread && spread(c.weekBefore) <= C.maxSpread)
     .map(pair).map((c) => ({ ...c, pct: c.nowPence / c.wasPence - 1 })).filter((c) => Math.min(c.wasPence, c.nowPence) >= C.minMoverPence && Math.abs(c.pct) >= C.minMove
       && (Math.abs(c.pct) <= C.maxSwing || Math.min(c.thisWeek.length, c.weekBefore.length) >= C.minSales * 2)).sort((a, b) => b.pct - a.pct || a.id - b.id));
   const up = moved.filter((c) => c.pct > 0).slice(0, C.movers), down = moved.filter((c) => c.pct < 0).reverse().slice(0, C.movers);
   // Any other day it isn't held, it just isn't a post.
   const weekday = new Date(`${day}T12:00:00Z`).getUTCDay(), planned = C.midday[weekday], moversDay = planned === "movers";
   const moves = moversDay && up.length === C.movers && down.length === C.movers ? { up, down, asOf } : null;
-  if (moversDay && !moves) held.movers = `only ${up.length} up and ${down.length} down by ${C.minMove * 100}% or more with ${C.minSales} sales in both weeks`;
+  if (moversDay && !moves) held.movers = `only ${up.length} up and ${down.length} down by ${C.minMove * 100}% or more with ${C.moverSales} sales in both weeks`;
 
   const inTop = new Set(top?.cards.map((c) => c.id)), latest = (c) => c.lastPence && c.lastDate >= addDays(asOf, -C.lastWithinDays + 1)
     // The median shrugs off one wrong sale. A post whose headline IS one sale, over a chart of the rest, doesn't.

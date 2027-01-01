@@ -3,7 +3,7 @@ export const CONFIG = {
   /** When each post goes out, London time. A price is checked for freshness at this time, not when it was drawn. */
   at: { comp: "08:00", top: "11:00", movers: "13:30", grades: "13:30", budget: "13:30", pair: "13:30", video: "16:00", guess: "18:00", quiz: "19:00", explainer: "20:30" },
   closes: "22:00",    // approved later than this, it doesn't go out
-  minSales: 4,        // UK sales a card needs in 30 days, and in each week for Movers
+  minSales: 4,        // UK sales a card needs in 30 days
   maxSpread: 1.8,     // the sale four fifths of the way up over the one a fifth of the way up
   maxSwing: 0.6,      // moved more than this in a week without twice minSales behind it: held
   staleHours: 36,     // a price older than this when the post goes out: held
@@ -38,6 +38,7 @@ export const CONFIG = {
   pairMinPence: 1500, pairGap: 0.03, pairMinSales: 8,
 
   // Movers
+  moverSales: 8,      // UK sales in each of the two weeks. At 4, one card was a faller and a riser two days apart
   minMove: 0.05, minMoverPence: 500, movers: 3,
 
   // Comp of the Day and Higher or Lower

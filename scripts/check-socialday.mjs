@@ -87,13 +87,14 @@ assert.equal(chase(Array.from({ length: 50 }, (_, i) => item(i + 1)), "new-set")
 assert.ok(CONFIG.cardsPerSet * CONFIG.setsPerNight <= 60, "sixty lookups a night out of 260");
 
 /* -- movers -------------------------------------------------------------------- */
-const week = (id, was, nowP, count = 4) => [...sold(id, Array(count).fill(nowP)), ...sold(id, Array(count).fill(was), { back: 7 })];
+const inWeek = (id, pence, count, back) => Array.from({ length: count }, (_, i) => sold(id, [pence], { back: back + (i % 7) })).flat();
+const week = (id, was, nowP, count = 8) => [...inWeek(id, nowP, count, 0), ...inWeek(id, was, count, 7)];
 const move = (rows) => pickDay({ day: DAY, items: ids.map((i) => item(i)), looks: ids.map((id) => look(id)), sales: rows });
 const six = [week(1, 1000, 1200), week(2, 1000, 1300), week(3, 1000, 1100), week(4, 1000, 900), week(5, 1000, 700), week(6, 1000, 800)].flat();
 assert.deepEqual([move(six).moves.up.map((c) => c.id), move(six).moves.down.map((c) => c.id)], [[2, 1, 3], [5, 6, 4]]);
 const twin = pickDay({ day: DAY, items: [...ids.map((i) => item(i)), item(50, { q: "Card 5" })], looks: [...ids, 50].map((id) => look(id)), sales: [...six, ...week(50, 1000, 700)] });
 assert.deepEqual(twin.moves.down.map((c) => c.id), [5, 6, 4], "Mew 53/108, listed twice by Cardmarket, was two of the three fallers");
-assert.match(move([...six.filter((s) => s.card_id !== 4), ...week(4, 1000, 900, 3)]).held.movers, /only 3 up and 2 down/, "three sales in a week isn't enough");
+assert.match(move([...six.filter((s) => s.card_id !== 4), ...week(4, 1000, 900, 7)]).held.movers, /only 3 up and 2 down/, "seven sales in a week isn't enough");
 assert.equal(move([...six, ...week(7, 1000, 1020), ...week(8, 300, 450)]).moves.up.some((c) => c.id > 6), false, "2% isn't a move, and pennies aren't news");
 
 for (let i = 1; i < 7; i++) {
