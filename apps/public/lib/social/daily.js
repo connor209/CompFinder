@@ -8,6 +8,7 @@ import { NAMES } from "./queue.js";
 /** The post's own cards. The video is the Top 5 again, so it isn't listed twice. */
 const CARDS = {
   comp: (p) => [p.comp], top: (p) => p.top?.cards, guess: (p) => [p.guess], quiz: (p) => [p.quiz], answer: (p) => [p.answer],
+  grades: (p) => [p.grades], budget: (p) => p.budget?.cards, pair: (p) => p.pair?.cards,
   movers: (p) => [...(p.moves?.up || []), ...(p.moves?.down || [])]
 };
 

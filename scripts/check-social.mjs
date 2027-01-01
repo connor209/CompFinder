@@ -10,7 +10,7 @@ import { PLACEHOLDER, compOfTheDay, daySet, day, gbp, guessEnd, guessFrame, high
 const pic = "data:image/png;base64,AAAA";
 const card = (o = {}) => ({ name: "Umbreon VMAX", set: "Evolving Skies", number: "215/203", image: pic, medianPence: 102519, loPence: 90000, hiPence: 114065, sales: 9, lastPence: 100000, lastDate: "2026-12-06",
   linePence: 102000, lineSales: 8, right: 1, options: [68319, 102519, 153719], wasPence: 100, nowPence: 120, pct: 0.2, strip: [{ pence: 90000, on: "2026-12-02" }, { pence: 900000, junk: true }, { pence: 100000, on: "2026-12-06" }], ...o });
-const full = () => ({ comp: card(), top: { set: "Evolving Skies", cards: [1, 2, 3, 4, 5].map(() => card()), asOf: "2026-12-07" }, moves: { up: [card()], down: [card({ pct: -0.2 })], asOf: "2026-12-07" }, guess: card(), quiz: card(), answer: card() });
+const full = () => ({ comp: card(), top: { set: "Evolving Skies", cards: [1, 2, 3, 4, 5].map(() => card()), asOf: "2026-12-07" }, moves: { up: [card()], down: [card({ pct: -0.2 })], asOf: "2026-12-07" }, grades: card({ nine: { pence: 110000, sales: 6 }, ten: { pence: 300000, sales: 7 }, asOf: "2026-12-07" }), budget: { budgetPence: 2000, totalPence: 1990, cards: [1, 2, 3, 4].map(() => card()), asOf: "2026-12-07" }, pair: { cards: [card(), card()], asOf: "2026-12-07" }, guess: card(), quiz: card(), answer: card() });
 
 for (const [name, html] of daySet(PLACEHOLDER)) if (!name.startsWith("4-video-7") && !name.startsWith("4-video-9")) assert.ok(unfilled(html).length, `${name} with nothing filled in must be held`);
 assert.ok(unfilled(daySet(PLACEHOLDER).find(([n]) => n === "4-video-7-outro")[1]).length);

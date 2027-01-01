@@ -10,7 +10,7 @@ import { ALTS, CAPTIONS, pokemonTags, setTag, tagLine } from "../tools/social/wo
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { CONFIG } from "../tools/social/config.mjs";
-import { addDays, chase, choices, facts, londonDay, londonTime, pickDay, pictureOk, redraw, rotation, spread, tonight } from "../tools/social/pick.mjs";
+import { addDays, chase, choices, facts, londonDay, londonTime, pickDay, pictureOk, rawOrGraded, redraw, rotation, spread, thisOrThat, tonight, whatItBuys } from "../tools/social/pick.mjs";
 
 const DAY = "2026-12-28", ASOF = "2026-12-27", FRESH = "2026-12-28T02:10:00Z", H = 3600000;
 let n = 0;
@@ -101,6 +101,33 @@ for (let i = 1; i < 7; i++) {
   assert.deepEqual([r.moves, r.held.movers, r.captions.movers], [null, undefined, undefined], `${other}: movers are Mondays only, and a day off isn't a held post`);
 }
 
+/* -- the three that share 13:30 with Movers ---------------------------------------- */
+{
+  const c = (id, p, o = {}) => ({ id, q: `q${id}`, name: `Card ${id}`, setSlug: `s${id}`, medianPence: p, sales: 10, ...o });
+  const slab = (grade, pences, o = {}) => pences.map((pence) => ({ card_id: 1, company: "PSA", grade, printing: "plain", special: false, first: false, uk: true, pence, sold_on: ASOF, ...o }));
+  const nine = slab(9, Array(5).fill(2000)), ten = slab(10, Array(5).fill(6000)), g = (slabs, card = c(1, 1500)) => rawOrGraded([card], slabs, ASOF).post;
+  assert.deepEqual([g([...nine, ...ten]).nine, g([...nine, ...ten]).ten], [{ pence: 2000, sales: 5 }, { pence: 6000, sales: 5 }]);
+  for (const [bad, text] of [[[...nine, ...ten.slice(1)], "four sales isn't enough"], [[...nine, ...slab(10, [2100, 2100, 6000, 9000, 9000])], "too far apart"], [[...slab(9, Array(5).fill(7000)), ...ten], "a 9 over a 10"], [[...slab(9, Array(5).fill(1400)), ...ten], "a 9 under raw"],
+    ...[{ uk: false }, { company: "ACE" }, { printing: "reverse" }, { special: true }, { first: true }, { sold_on: addDays(ASOF, -91) }, { sold_on: DAY }].map((o) => [[...nine, ...slab(10, Array(5).fill(6000), o)], JSON.stringify(o)])]) assert.equal(g(bad), undefined, text);
+
+  const lot = [c(1, 900), c(2, 500), c(3, 300), c(4, 290), c(5, 1100, { sales: 50 }), c(6, 50, { sales: 99 })], b = whatItBuys(lot, 2000, ASOF).post;
+  assert.deepEqual([b.cards.map((x) => x.id), b.totalPence], [[1, 2, 3, 4], 1990], "most expensive first, just under, and no 50p filler");
+  assert.equal(b.totalPence, b.cards.reduce((t, x) => t + x.medianPence, 0));
+  assert.match(whatItBuys(lot.map((x) => ({ ...x, setSlug: "one" })), 2000, ASOF).why, /just under £20/, "not four from one set");
+
+  const p = (...cs) => thisOrThat(cs, ASOF).post?.cards.map((x) => x.id);
+  assert.deepEqual(p(c(1, 5000), c(2, 5100), c(3, 9000)), [1, 2]);
+  assert.equal(p(c(1, 5000), c(2, 5200)), undefined, "4% apart isn't the same money"); assert.equal(p(c(1, 5000), c(2, 5000, { name: "Card 1" })), undefined);
+
+  // A whole day: the day's own post, a rested card, and another kind stepping in.
+  const on = (day, o = {}) => { const k = Math.round((Date.parse(day) - Date.parse(DAY)) / 86400000); return pickDay({ day, items: ids.map((i) => item(i, { set_slug: `s${i}`, set_name: `Set ${i}` })), looks: ids.map((i) => look(i, `${day}T02:10:00Z`)), sales: ids.flatMap((i) => sold(i, Array(9).fill(4000 + (i >> 1) * 400), { back: -k })), ...o }); };
+  const thu = on("2026-12-31"); assert.ok(thu.pair && !thu.grades && !thu.budget && thu.captions.pair && thu.held.pair === undefined, "Thursday is This or that");
+  const wed = on("2026-12-30"); assert.ok(wed.pair && wed.held.grades && !wed.held.budget, "no graded sales: said so, and another takes the time");
+  const again = on("2026-12-31", { history: [{ day: "2026-12-24", payload: { pair: thu.pair } }] }); assert.ok(!again.pair?.cards.some((x) => thu.pair.cards.some((y) => y.q === x.q)), "a card rests");
+  assert.ok(!thu.pair.cards.some((x) => [thu.comp?.q, thu.guess?.q, thu.quiz?.q].includes(x.q)), "not twice in a day");
+  assert.equal(CONFIG.midday.filter((k) => k === "movers").length, 1); assert.equal(CONFIG.midday[1], "movers");
+}
+
 /* -- comp of the day, and higher or lower --------------------------------------- */
 const single = (id, p, last, slug) => ({ i: item(id, { set_slug: slug, set_name: slug }), s: sold(id, [last, ...Array(8).fill(p)]) });
 const four = [single(21, 9000, 9100, "s1"), single(22, 8000, 9000, "s2"), single(23, 3000, 2700, "s3"), single(24, 9900, 5000, "s4")];
@@ -152,7 +179,7 @@ assert.deepEqual(Object.keys(pickDay({ day: DAY, items: [], looks: [], sales: []
   const c = (name, set, number = "1/100", o = {}) => ({ name, set, number, lastPence: 1000, medianPence: 1100, nowPence: 1200, sales: 9, pct: 0.216, options: [500, 1100, 2200], ...o }), tags = (s) => s.match(/#\w+/g) || [];
   const drag = c("Mega Dragonite ex", "Ascended Heroes"), top = { set: "Delta Reign", cards: ["Mega Rayquaza ex", "Raikou ex", "Mew", "N", "Pikachu"].map((n, i) => c(n, "Delta Reign", `${i + 1}`)) };
   const moves = { up: [c("Mew VMAX", "Fusion Strike"), c("Gengar", "Fossil"), c("N", "Jungle")], down: [c("N", "Noble Victories", "101/101", { pct: -0.168 }), c("Pikachu", "Jungle", "1", { pct: -0.1 }), c("Salamence ex", "Dragon", "2", { pct: -0.1 })] };
-  const all = { comp: CAPTIONS.comp(drag), guess: CAPTIONS.guess(drag), top: CAPTIONS.top(top), movers: CAPTIONS.movers(moves) };
+  const all = { comp: CAPTIONS.comp(drag), guess: CAPTIONS.guess(drag), top: CAPTIONS.top(top), movers: CAPTIONS.movers(moves), grades: CAPTIONS.grades({ ...drag, nine: { pence: 2000, sales: 5 }, ten: { pence: 9000, sales: 5 } }), budget: CAPTIONS.budget({ budgetPence: 2000, totalPence: 1990, cards: [drag, ...moves.up] }), pair: CAPTIONS.pair({ cards: [drag, moves.up[0]] }) };
   for (const [k, s] of Object.entries(all)) {
     const first = s.split(/[.?!](?:\s|$)/)[0]; assert.match(first, /Pokémon card/, k); assert.match(first, /UK/, k);
     assert.ok(tags(s).length <= 5 && new Set(tags(s)).size === tags(s).length, k); assert.match(s, /\n\n#PokemonTCG #PokemonCards #PokemonCardsUK( #\w+)*$/, "the hashtags are last, on their own line"); assert.ok(!/undefined|NaN|—|#fyp|#viral/i.test(s), s);

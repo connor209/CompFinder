@@ -44,11 +44,20 @@ it go out. It adds no words of its own.
   Reels or Stories). They ride in `social_days`, and `altsFor()` drops them unless
   they are that post's own. Telegram doesn't show them; they are in `day.json`.
 
-## Movers
+## 13:30: Movers and the other three
 
-Mondays only (`moversOn`), so it compares whole weeks, Monday to Sunday. It went out
-daily until 1 January 2027, and the same cards kept coming back. On other days there
-is no Movers post at all, and Telegram doesn't call it held.
+Mondays only, so it compares whole weeks, Monday to Sunday. It went out daily until
+1 January 2027, and the same cards kept coming back.
+
+The other days have one of three, by `midday` in `config.mjs`. Needs migration 071.
+
+- **Raw, 9 or 10** (Wed, Sat): one card's raw, PSA 9 and PSA 10 prices. Five steady UK
+  sales of each grade, off the graded sales we keep, and each dearer than the last.
+- **What £20 buys** (Tue; £50 and £10 in turn on Fri): four cards, never over the amount.
+- **This or that** (Thu, Sun): two cards within 3% of each other.
+
+A card on any of the three rests 30 days. If the day's own can't be made, Telegram says
+why and another of the three takes the time.
 
 ## Explainers
 

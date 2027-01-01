@@ -45,8 +45,8 @@ catch (err) {
 }
 const gone = new Set(before.filter((r) => r.status === "posting" || r.status === "posted").map((r) => r.slot));
 
-const LATER = { guess: "063_guess_the_price.sql", explainer: "064_explainers.sql" };
-const FILES = { answer: /^5-higher-or-lower-answer\.png$/, comp: /^1-/, top: /^2-/, movers: /^3-/, video: /^4-.*\.mp4$/, guess: /^6-guess-(?:1-ask\.png|the-price\.mp4)$/, quiz: /^5-higher-or-lower\.png$/, explainer: /^7-/ };
+const LATER = { guess: "063_guess_the_price.sql", explainer: "064_explainers.sql", grades: "071_midday_posts.sql", budget: "071_midday_posts.sql", pair: "071_midday_posts.sql" }, MIDDAY = ["movers", "grades", "budget", "pair"];
+const FILES = { answer: /^5-higher-or-lower-answer\.png$/, comp: /^1-/, top: /^2-/, movers: /^3-movers/, grades: /^3-grades/, budget: /^3-budget/, pair: /^3-pair/, video: /^4-.*\.mp4$/, guess: /^6-guess-(?:1-ask\.png|the-price\.mp4)$/, quiz: /^5-higher-or-lower\.png$/, explainer: /^7-/ };
 const storage = (path, init) => fetch(`${url}/storage/v1/${path}`, { ...init, headers: { apikey: key, Authorization: `Bearer ${key}`, ...init.headers }, signal: AbortSignal.timeout(120000) });
 /** Instagram takes JPEG and nothing else. */
 function asJpeg(file) {
@@ -67,7 +67,7 @@ const names = readdirSync(out).sort(), rows = [], held = []; let unready = null;
 for (const slot of Object.keys(NAMES)) {
   if (gone.has(slot) || (only && slot !== only)) continue;
   if (slot === "explainer" && !picked.explainer && !picked.held.explainer) continue; // each has had its turn
-  if (slot === "movers" && !picked.moves && !picked.held.movers) continue; // Mondays only
+  if (MIDDAY.includes(slot) && !picked[slot === "movers" ? "moves" : slot] && !picked.held[slot]) continue; // one of these a day
   const mine = names.filter((f) => FILES[slot].test(f)).sort((a, b) => b.endsWith(".mp4") - a.endsWith(".mp4")), rev = randomBytes(6).toString("hex"), at = CONFIG.at[slot] || CONFIG.at.comp;
   const why = picked.held[slot] || (mine.length && picked.captions[slot] ? null : "it wasn't drawn");
   const files = []; if (!why) for (const [n, f] of mine.entries()) files.push(await put(join(out, f), rev, n + 1));
