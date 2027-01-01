@@ -21,8 +21,10 @@
  * --guides goes with --due: only the sets we read "pick your card" lists for
  * (scripts/lib/guide-sets.mjs). --set with one of those reads its lists alone.
  *
- * --due does whole passes until HALF of the day's lookups are used, before the
- * tracker, which takes what is left. Valuable cards weekly, the rest monthly.
+ * --due does whole passes until its share of the day's lookups is used, before the
+ * tracker, which takes what is left. Valuable cards weekly, the rest monthly. The
+ * share is half for Scarlet & Violet alone, and 70% from FULL_FROM (13 January
+ * 2027), when every other English set joins in. --full plans as if it were that day.
  *
  * Set and card pages show what it keeps (apps/public/lib/printings.js). Actions: "Sweep a set with shared searches",
  * and every morning in "Track eBay sold prices".
@@ -34,7 +36,7 @@ import { auditHeaders } from "./lib/audit-headers.mjs";
 import { gaugesFrom, listKind } from "../apps/public/lib/price-gauge.js";
 import { HELD_A_DAY, daysLeft, ours } from "../apps/public/lib/budget.js";
 import { DAILY_LIMIT, leftToday } from "./lib/track-sold.mjs";
-import { ERA, FULL_FROM, FULL_SETS, VALUABLE, VINTAGE, cardsOf, dueSweeps, fromKept, gapsIn, gaugeSearches, isLow, passesFor, salesOf, totalOf } from "./lib/bulk-sold.mjs";
+import { ERA, FULL_FROM, FULL_SETS, VALUABLE, cardsOf, dueSweeps, fromKept, gapsIn, gaugeSearches, handOn, isLow, passesFor, salesOf, totalOf } from "./lib/bulk-sold.mjs";
 import { cacheKeyFor } from "../apps/public/lib/cache-key.js";
 import { UK_SELLERS } from "../apps/public/lib/uk-only.js";
 import { GUIDE_SETS, TRIED_SETS, eraGuides, guideSearches, listIsFor } from "./lib/guide-sets.mjs";
@@ -42,13 +44,14 @@ import { chunks, makeRest, pool } from "./lib/rest.mjs";
 import { lookups } from "./lib/usage.mjs";
 
 const args = process.argv.slice(2), argOf = (n) => { const i = args.indexOf(n); return i >= 0 ? args[i + 1] : null; };
-const limit = Number(argOf("--limit") || 60), gaps = Number(argOf("--gaps") || 0), dry = args.includes("--dry-run"), save = args.includes("--save"), auto = args.includes("--due"), again = args.includes("--again"), guides = args.includes("--guides"), room = Number(argOf("--room") || 0), KEEP_FREE = 500, FULL_SHARE = 0.75;
+const limit = Number(argOf("--limit") || 60), gaps = Number(argOf("--gaps") || 0), dry = args.includes("--dry-run"), save = args.includes("--save"), auto = args.includes("--due"), again = args.includes("--again"), guides = args.includes("--guides"), room = Number(argOf("--room") || 0), KEEP_FREE = 500, FULL_SHARE = 0.7;
 const stop = (why) => { console.error(`::error::${why}`); process.exit(1); };
 const pounds = (p) => `£${(p / 100).toFixed(2)}`, wait = (ms) => new Promise((r) => setTimeout(r, ms));
 if (!Number.isInteger(limit) || limit < 1 || limit > 120) stop("--limit wants a whole number up to 120.");
 if (!Number.isInteger(gaps) || gaps < 0 || gaps > 60) stop("--gaps wants a whole number up to 60.");
 if (!Number.isInteger(room) || room < 0 || room > 700 || (room && !auto)) stop("--room wants a whole number up to 700, with --due.");
 if (guides && !auto) stop("--guides goes with --due.");
+if (args.includes("--full") && !dry) stop("--full is for looking at the plan, so it goes with --dry-run.");
 if (again && !auto) stop("--again goes with --due.");
 // The lists can be looked at first: they are held for a day, so saving them after costs nothing more.
 if (auto && !save && !dry && !again && !guides) stop("--due keeps what it finds, so it goes with --save.");
@@ -66,7 +69,7 @@ if (save && !dry) for (const t of ["swept_prices", "swept_sales", "swept_gauges"
 
 const LISTS = "pick your card lists", listed = (set) => GUIDE_SETS.includes(set) || TRIED_SETS.includes(set);
 // The sets past Scarlet & Violet start when the month's lookups do. Before that, only by hand.
-const full = new Date().toISOString().slice(0, 10) >= FULL_FROM;
+const full = args.includes("--full") || new Date().toISOString().slice(0, 10) >= FULL_FROM;
 /** A set's cards, what we already hold on them, and the searches that cover it. `whole` false is its lists alone. */
 async function planFor(set, whole = true) {
   if (!whole || (listed(set) && !FULL_SETS.includes(set))) return { set, rows: [], held: new Map(), guide: new Map(), tracked: [], passes: [{ name: LISTS, searches: guideSearches(set) }] };
@@ -76,7 +79,7 @@ async function planFor(set, whole = true) {
   if (!rows.length) stop(`No cards called ${set} in the catalogue.`);
   const held = new Map(), guide = new Map();
   for (const ids of chunks(rows.map((r) => r.cardmarket_id), 150)) {
-    for (const r of await call(`sold_cards?select=id,q,pence,uk_used,sales_week,looked_at&id=in.(${ids.join(",")})`)) held.set(Number(r.id), r);
+    for (const r of await call(`sold_cards?select=id,q,pence,uk_pence,uk_used,sales_week,looked_at&id=in.(${ids.join(",")})`)) held.set(Number(r.id), r);
     for (const r of await call(`post_items?select=id,pence&id=in.(${ids.join(",")})`)) guide.set(Number(r.id), r.pence);
   }
   const { passes, tracked } = passesFor(set, rows, { held, guide });
@@ -172,10 +175,10 @@ async function sweep({ set, total, rows, held, guide, tracked }, passes, { most 
     console.log(`\n  against what we kept: ${moves.length} prices on 3+ sales, ${far.length} move over 10%, ${gone.length} drop under 3 sales · left out: ${Object.entries(why).sort((a, b) => b[1] - a[1]).map(([k, n]) => `${k} ${n}`).join(", ")}`);
     [...far].sort((a, b) => Math.abs(b.p.pence - b.w.pence) - Math.abs(a.p.pence - a.w.pence)).slice(0, 8).concat(gone).forEach((m) => console.log(`    ${m.r.collector_number} ${m.r.name} ${m.kind}: ${pounds(m.w.pence)} (${m.w.used}) to ${m.p.pence == null ? "no price" : pounds(m.p.pence)} (${m.p.used})`));
   }
-  if (save) await keep({ set, prices, seen: new Set(pot.map((c) => String(c._source?.itemId ?? ""))), answered, gauges, stats, whole: searches.length === planned.length });
+  if (save) await keep({ set, held, prices, seen: new Set(pot.map((c) => String(c._source?.itemId ?? ""))), answered, gauges, stats, whole: searches.length === planned.length });
 }
 
-async function keep({ set, prices, seen, answered, gauges, stats, whole }) {
+async function keep({ set, held, prices, seen, answered, gauges, stats, whole }) {
   const now = new Date().toISOString(), sales = new Map(), found = new Map();
   for (const [id, by] of prices) for (const [printing, p] of Object.entries(by)) {
     for (const c of p.included) {
@@ -186,6 +189,9 @@ async function keep({ set, prices, seen, answered, gauges, stats, whole }) {
     if (p.pence > 0 && p.used > 0 && answered.has(`${printing}|${id}`)) found.set(`${printing}|${id}`, { card_id: id, printing, pence: p.pence, used: p.used, looked_at: now });
   }
   for (const part of chunks([...sales.values()], 500)) await upsert("swept_sales", part, "card_id,printing,item_id,sold_on");
+  const on = [...found.values()].filter((f) => f.printing === "plain").map((f) => handOn(held.get(Number(f.card_id)), f, set)).filter(Boolean), ids = new Set(on.map((r) => r.id));
+  for (const part of chunks(on, 200)) await upsert("sold_cards", part, "id");
+  for (const part of chunks([...sales.values()].filter((x) => x.printing === "plain" && ids.has(Number(x.card_id))).map((x) => ({ card_id: x.card_id, item_id: x.item_id, sold_on: x.sold_on, pence: x.pence, uk: true })), 500)) await upsert("sold_sales", part, "card_id,item_id,sold_on");
   // A sale kept earlier that this look saw and refused is taken out, and so is a price it made.
   const mark = (r) => [Number(r.card_id), r.printing, r.item_id, r.sold_on].join();
   let gone = 0;
@@ -219,7 +225,7 @@ async function keep({ set, prices, seen, answered, gauges, stats, whole }) {
   }
   // Said to be done only when all of it was: half a set would wait a month for the rest.
   if (whole) await call("sweep_runs", { method: "POST", headers: { Prefer: "return=minimal" }, body: JSON.stringify([...stats].map(([pass, t]) => ({ set_name: set, pass, lookups: t.spent, failed: t.failed }))) });
-  console.log(`\n  kept ${found.size} prices, ${sales.size} sales and ${gauges.length} guides${gone ? `, and took out ${gone} sales it now refuses` : ""}`);
+  console.log(`\n  kept ${found.size} prices, ${sales.size} sales and ${gauges.length} guides, and passed ${on.length} prices on to the cards' own rows${gone ? `, and took out ${gone} sales it now refuses` : ""}`);
 }
 
 const showPlan = (p, passes) => {

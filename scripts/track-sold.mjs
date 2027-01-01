@@ -25,7 +25,7 @@ import { makeRest, chunks, pool } from "./lib/rest.mjs";
 import { atMost, ours } from "../apps/public/lib/budget.js";
 import { lookups } from "./lib/usage.mjs";
 import { londonDay, tonight } from "../tools/social/pick.mjs";
-import { DAILY_LIMIT, catchUp, dueCards, leftToday, readLook, trackedCards, wholeSets } from "./lib/track-sold.mjs";
+import { BUSY, DAILY_LIMIT, catchUp, dueCards, leftToday, readLook, trackedCards, wholeSets } from "./lib/track-sold.mjs";
 
 const args = process.argv.slice(2), dry = args.includes("--dry-run");
 const argOf = (name) => { const i = args.indexOf(name); return i >= 0 ? args[i + 1] : null; };
@@ -83,7 +83,9 @@ const allowed = extra ? DAILY_LIMIT : Math.max(0, (social ? atMost(left, DAILY_L
 if (extra) extra = atMost(left, extra);
 if (left) console.log(`${left.left} of ${left.limit} lookups left until ${left.resetAt.slice(0, 10)}${wantedExtra ? (extra < wantedExtra ? ` · only ${extra} of the ${wantedExtra} asked for would fit` : "") : allowed < DAILY_LIMIT ? ` · today is cut to ${allowed} to leave room for visitors` : ""}`);
 if (wantedExtra && !extra) { console.log("::warning::No lookups to spare for this."); process.exit(0); }
-const plan = social ? { today: forPosts.today.slice(0, Math.min(limit, leftToday(state, allowed))), due: forPosts.today.length, fast: 0, forBuilds: 0 } : extra ? (whole ? wholeSets : catchUp)(cards, state, { builds: builds || [], limit: extra }) : dueCards(cards, state, { builds: builds || [], limit: Math.min(limit, leftToday(state, allowed)) });
+// The fastest sellers every day, but never most of a short day: the sweep leaves about 60.
+const room = Math.min(limit, leftToday(state, allowed)), FAST_SHARE = 0.4;
+const plan = social ? { today: forPosts.today.slice(0, Math.min(limit, leftToday(state, allowed))), due: forPosts.today.length, fast: 0, forBuilds: 0 } : extra ? (whole ? wholeSets : catchUp)(cards, state, { builds: builds || [], limit: extra }) : dueCards(cards, state, { builds: builds || [], limit: room, busy: Math.min(BUSY, Math.floor(room * FAST_SHARE)) });
 const { today, due, fast, forBuilds } = plan;
 console.log(`${cards.length} cards tracked from ${new Set(cards.map((c) => c.set_slug)).size} sets · ${fast} of them daily · ${due} due · looking up ${today.length}, ${forBuilds} of them for ${builds?.length || 0} build${builds?.length === 1 ? "" : "s"}`);
 if (whole) {

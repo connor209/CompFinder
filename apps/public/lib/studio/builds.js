@@ -54,6 +54,9 @@ export function cleanBuild(raw, sets) {
   return { name, eras, sets: slugs, min_pence: FLOORS.includes(raw?.min_pence) ? raw.min_pence : 500, repeat: raw?.repeat === "once" ? "once" : "weekly", ...(per ? { per_set: per } : {}) };
 }
 
+/** A price the set sweep passed on (handOn() in scripts/lib/bulk-sold.mjs, which stamps it with this second). It is the raw card's alone: the PSA 10 beside it is from an older look. */
+export const rawOnly = (lookedAt) => new Date(lookedAt).toISOString().slice(11, 19) === "23:59:59";
+
 /** How far a build has got. `cards` come from rankCards(), and `state` is card id to { looked_at, tried_at, pence }. */
 export function progressOf(b, cards, state, now = Date.now()) {
   const mine = cards.filter((c) => inBuild(b, c));

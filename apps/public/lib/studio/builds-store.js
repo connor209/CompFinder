@@ -4,7 +4,7 @@
  * and nothing here can spend a SoldComps request: the morning job does that.
  */
 import { createServiceClient } from "../supabase.js";
-import { DAILY_LIMIT, FLOORS, FRESH_DAYS, cleanBuild, eraOf, progressOf, rankCards } from "./builds.js";
+import { DAILY_LIMIT, FLOORS, FRESH_DAYS, cleanBuild, eraOf, progressOf, rankCards, rawOnly } from "./builds.js";
 
 const PENDING = "Price builds need migration 055 to be run in Supabase.";
 const missing = (e) => /PGRST20[45]|42P01|42703|does not exist|could not find/i.test(`${e?.code} ${e?.message}`);
@@ -83,5 +83,5 @@ export async function withEbay(rows) {
     } catch (err) { console.error("kept prices:", err?.message); }
   }
   // Named even when there is none, so an old one in a draft is cleared.
-  return rows.map((x) => { const r = got.get(x.id); return { ...x, ebay: r ? { looked: "both", at: String(r.looked_at).slice(0, 10), sold: r.uk_pence, sales: r.uk_used || null, psa10: r.psa10_pence, salesPsa10: r.psa10_used || null } : null }; });
+  return rows.map((x) => { const r = got.get(x.id); return { ...x, ebay: r ? { looked: rawOnly(r.looked_at) ? "sold" : "both", at: String(r.looked_at).slice(0, 10), sold: r.uk_pence, sales: r.uk_used || null, ...(rawOnly(r.looked_at) ? { psa10: null, salesPsa10: null } : { psa10: r.psa10_pence, salesPsa10: r.psa10_used || null }) } : null }; });
 }

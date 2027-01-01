@@ -152,7 +152,8 @@ export function setOfSearch(query) {
   const q = String(query || "").toLowerCase().replace(/^uk sellers only:\s*/, "").trim();
   if (!/\(\d/.test(q)) return null;
   const total = Number(/\(\d{1,3}\/(\d{2,3})\b/.exec(q)?.[1]) || null;
-  return [...ERA, ...FULL_SETS].find((set) => (total ? total === totalOf(set) : wordsOf(set)) && (wordsOf(set) ? q.startsWith(`${wordsOf(set)} `) : /^(?:reverse )?\(/.test(q))) || null;
+  // Longest name first, or Dragon Frontiers is Dragon.
+  return [...ERA, ...FULL_SETS].sort((a, b) => wordsOf(b).length - wordsOf(a).length).find((set) => (total ? total === totalOf(set) : wordsOf(set)) && (wordsOf(set) ? q.startsWith(`${wordsOf(set)} `) : /^(?:reverse )?\(/.test(q))) || null;
 }
 
 /** The Scarlet & Violet era, oldest first. */
@@ -181,6 +182,21 @@ export function dueSweeps(todo, runs, budget, now = Date.now()) {
   const fill = (list, most) => { for (const t of list) if (!picked.includes(t) && t.searches <= Math.min(room, most)) { picked.push(t); room -= t.searches; most -= t.searches; } };
   fill(first, budget * VALUABLE_SHARE); fill(others, budget); fill(first, budget);
   return { picked, due: due.length };
+}
+
+/**
+ * The same price for the card's own row (sold_cards), so set pages, rankings and
+ * charts get it and the tracker needn't pay for it again. Only where we already
+ * keep that card, its price there is no longer recent, and there are five UK sales.
+ * Two prices far apart is a question, so the tracker looks that card up by itself.
+ * Nothing before 2002: a card's own search counts its 1st Editions and ours don't.
+ */
+export function handOn(kept, found, set, now = Date.now()) {
+  if (!kept?.looked_at || VINTAGE.includes(set) || !(found?.pence > 0) || !(found.used >= 5) || now - Date.parse(kept.looked_at) < FRESH * DAY) return null;
+  if (kept.uk_pence > 0 && Math.abs(Math.log(found.pence / kept.uk_pence)) > Math.log(1.5)) return null;
+  // Down as last night: the tracker counts today's as lookups it has made.
+  const looked_at = new Date(Math.floor(now / DAY) * DAY - 1000).toISOString();
+  return { id: Number(kept.id), q: kept.q, pence: found.pence, used: found.used, uk_pence: found.pence, uk_used: found.used, looked_at };
 }
 
 /** A slow seller's price off every sale kept for it, when there are more of those than this look found. */

@@ -2170,9 +2170,21 @@ wide, and two thirds of what came back was from abroad, whose postage makes a 99
   100 reverse holos, 16 of 88 ordinary copies. 23 of 27 were within 10% of the price we keep.
 - **Cheap commons are short of sales, not of searches**: only 2 of those 8 pages were full, so
   there was nothing more to find. They sell off "pick your card" lists, which can't be read.
-- **Every morning before the tracker** (`--due`): whole passes across `ERA`, out of half the
-  day's lookups. Valuable cards weekly, the rest monthly. `sweep_runs` says what is due, and
-  the tracker takes what the sweep used off its own share.
+- **Every morning before the tracker** (`--due`): whole passes, valuable cards weekly, the rest
+  monthly. `sweep_runs` says what is due, and the tracker takes what the sweep used off its share.
+- **Every English set from 13 January 2027** (`FULL_FROM`, when the month's lookups start again):
+  `FULL_SETS`, 18,300 cards, about 5,200 lookups a month out of 70% of the day's. Before that it is
+  Scarlet & Violet, out of half. It isn't promos, decks, kits or galleries.
+- **Older sets go by name, number and total**: `jungle (1/64,2/64)`. Of Jungle's first 30 cards 29
+  had five sales that way, 16 by bare number, 9 by total alone. A new set needs a line in
+  `SV_ERA` or `FULL_SETS`, and a total.
+- **1st Editions are left out of the sweep's price** for sets before 2002 (`VINTAGE`). A card's own
+  page still counts them, so those sets' prices are never passed on.
+- **A swept price is passed on to the card's own row** (`handOn()`): five UK sales, over four days
+  since the last look, within 1.5x of it. So rankings and charts get it and the tracker needn't ask.
+  It is stamped 23:59:59 the night before, which is how the Studio knows its PSA 10 is older.
+- **What it costs**: condition prices get about 24 lookups a day instead of 54, so about 180 of
+  the 450 older cards have a current one at a time. The tracker gets about 55.
 - **`lib/price-gauge.js` is a guide, never a price**: the middle half of what "pick your card"
   lists charge for commons, reverse holos or Poke Ball patterns in a set, one vote a listing, eight
   at least. eBay doesn't say which card went, and the price is likely the list's lowest. Only

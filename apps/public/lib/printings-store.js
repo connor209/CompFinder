@@ -82,12 +82,13 @@ export async function loadVersionsFor(cards) {
   if (!mine.length) return out;
   const db = createServiceClient(), sets = [...new Set(mine.map((c) => c.set))];
   const gauges = Map.groupBy(rows(await db.from("swept_gauges").select("set_name,printing,low_pence,high_pence,lists").in("set_name", sets)), (g) => g.set_name);
-  const swept = mine.filter((c) => gauges.has(c.set));
-  const pairs = await sweptAs(db, swept);
+  const pairs = await sweptAs(db, mine);
   const prices = Map.groupBy(await pricesFor(db, [...new Set(pairs.map(([, r]) => r.cardmarket_id))]), (r) => Number(r.card_id));
-  for (const [c, r] of pairs) {
+  // A swept set has prices or guides. One with neither has nothing to say, so its cards are left as they were.
+  const swept = new Set(pairs.filter(([c, r]) => gauges.has(c.set) || prices.has(Number(r.cardmarket_id))).map(([c]) => c.set));
+  for (const [c, r] of pairs.filter(([c]) => swept.has(c.set))) {
     out.set(c.id, versionsOf({ set: c.set, row: { number: c.number, rarity: r.rarity }, found: byPrinting(prices.get(Number(r.cardmarket_id)) || []), guide: c.guidePence ?? null,
-      gauges: gauges.get(c.set).map((g) => ({ printing: g.printing, low: g.low_pence, high: g.high_pence, lists: g.lists })), known: c.soldPence ? { pence: c.soldPence, used: c.soldUsed } : null }));
+      gauges: (gauges.get(c.set) || []).map((g) => ({ printing: g.printing, low: g.low_pence, high: g.high_pence, lists: g.lists })), known: c.soldPence ? { pence: c.soldPence, used: c.soldUsed } : null }));
   }
   return out;
 }

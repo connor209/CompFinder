@@ -57,8 +57,9 @@ jobs:
           NEXT_PUBLIC_SUPABASE_URL: ${{ secrets.NEXT_PUBLIC_SUPABASE_URL }}
           SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
         run: node scripts/rework-sold.mjs ${{ inputs.dry_run && '--dry-run --all' || '' }}
-      # Whole Scarlet & Violet sets, a dozen cards a search, out of half the day's
-      # lookups. Before the tracker, which takes what is left. scripts/sweep-set.mjs.
+      # Whole sets, a dozen cards a search. Scarlet & Violet out of half the day's
+      # lookups, and every other English set as well, out of 70%, from 13 January 2027.
+      # Before the tracker, which takes what is left. scripts/sweep-set.mjs.
       - name: Sweep sets
         id: sweep
         if: ${{ !inputs.extra || inputs.extra == '0' }}

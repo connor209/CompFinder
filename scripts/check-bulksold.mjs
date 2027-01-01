@@ -1,4 +1,7 @@
 /** One search shared by a dozen cards: scripts/lib/bulk-sold.mjs and the UK-only lookup behind it. */
+import { DAILY_LIMIT, rawOnly } from "../apps/public/lib/studio/builds.js";
+import { ours } from "../apps/public/lib/budget.js";
+import { leftToday } from "./lib/track-sold.mjs";
 import { readFileSync } from "node:fs";
 import { cacheKeyFor } from "../apps/public/lib/cache-key.js";
 import { priceCard } from "../apps/public/lib/price.js";
@@ -6,7 +9,7 @@ import { fromUk, ukSales } from "../apps/public/lib/uk-only.js";
 import { gaugeFor, gaugesFrom, listKind } from "../apps/public/lib/price-gauge.js";
 import { ERA_LISTS, GUIDE_SETS, TRIED_SETS, eraGuides, guideSearches, listIsFor } from "./lib/guide-sets.mjs";
 import { setTotal } from "../apps/public/lib/set-totals.js";
-import { anotherThing, ERA, LONGEST, VALUABLE, dueSweeps, fromKept, gaugeSearches, cardsOf, gapsIn, isLow, passesFor, printingOf, salesOf, searchesFor } from "./lib/bulk-sold.mjs";
+import { anotherThing, ERA, LONGEST, VALUABLE, dueSweeps, fromKept, gaugeSearches, FULL_FROM, FULL_SETS, VINTAGE, WORTH, handOn, setOfSearch, totalOf, cardsOf, gapsIn, isLow, passesFor, printingOf, salesOf, searchesFor } from "./lib/bulk-sold.mjs";
 
 let ran = 0, failures = 0;
 const eq = (what, got, want) => { ran++; if (JSON.stringify(got) !== JSON.stringify(want)) { failures++; console.error(`✗ ${what}\n    got  ${JSON.stringify(got)}\n    want ${JSON.stringify(want)}`); } };
@@ -143,13 +146,55 @@ eq("each fits, and is under 130 lookups all told", [GUIDE_SETS.flatMap(guideSear
 {
   const now = Date.parse("2026-12-30T07:00:00Z"), ago = (d) => new Date(now - d * 86400000).toISOString(), t = (set, pass, searches) => ({ set, pass, searches });
   const todo = [t("A", VALUABLE, 10), t("A", "reverse holos", 20), t("B", VALUABLE, 10), t("B", "reverse holos", 20)], names = (r) => r.picked.map((x) => `${x.set} ${x.pass}`);
-  eq("never looked up: in order, whole passes only, as many as fit", names(dueSweeps(todo, [], 35, now)), ["A valuable cards", "A reverse holos"]);
+  eq("never looked up: valuable cards first, whole passes only", [names(dueSweeps(todo, [], 20, now)), names(dueSweeps(todo, [], 40, now))], [["A valuable cards", "B valuable cards"], ["A valuable cards", "B valuable cards", "A reverse holos"]]);
+  eq("but they never use the whole day while the rest wait", names(dueSweeps([...todo, t("C", VALUABLE, 10), t("D", VALUABLE, 10)], [], 50, now)), ["A valuable cards", "B valuable cards", "C valuable cards", "A reverse holos"]);
   eq("valuable cards weekly, the rest monthly", names(dueSweeps(todo, [["A", VALUABLE, 7], ["A", "reverse holos", 7], ["B", VALUABLE, 5], ["B", "reverse holos", 30]].map(([set_name, pass, d]) => ({ set_name, pass, done_at: ago(d), failed: 0 })), 99, now)), ["A valuable cards", "B reverse holos"]);
   eq("a pass with a search that failed is due in a week", names(dueSweeps([todo[1]], [{ set_name: "A", pass: "reverse holos", done_at: ago(7), failed: 1 }], 99, now)), ["A reverse holos"]);
   eq("nothing left today, nothing done", names(dueSweeps(todo, [], 0, now)), []);
   eq("we know how many cards are in every set of the era", ERA.filter((s) => !setTotal(s)), []);
   eq("no list search is too long", ERA.flatMap(gaugeSearches).filter((s) => s.query.length > LONGEST), []);
   eq("a slow seller's kept sales make a price", [fromKept([300, 100, 200]), fromKept([100, 200]), fromKept([])], [{ pence: 200, used: 3 }, { pence: 150, used: 2 }, null]);
+}
+
+/* -- every other English set, from 13 January 2027 ------------------------------ */
+{
+  const now = Date.parse("2027-01-20T07:00:00Z"), ago = (d) => new Date(now - d * 86400000).toISOString();
+  const row = (n, rarity = "Common", name = `Card ${n}`) => ({ cardmarket_id: n, name, collector_number: String(n), rarity }), run = (a, b, rarity) => Array.from({ length: b - a + 1 }, (_, i) => row(a + i, rarity));
+  eq("each has a total, none is there twice or in Scarlet & Violet", [FULL_SETS.filter((s) => !totalOf(s)), FULL_SETS.length - new Set(FULL_SETS).size, FULL_SETS.filter((s) => ERA.includes(s)), VINTAGE.filter((s) => !FULL_SETS.includes(s)), GUIDE_SETS.filter((s) => !FULL_SETS.includes(s))], [[], 0, [], [], []]);
+  const ask = (set, n = 1) => searchesFor(set, run(n, n + 1))[0].query.replace(/ -.*/, "");
+  eq("an older card goes by name, number and total", [ask("Jungle"), ask("EX Deoxys"), ask("Base Set"), ask("Base Set 2"), ask("HeartGold & SoulSilver")], ["jungle (1/64,2/64)", "deoxys (1/107,2/107)", "base (1/102,2/102)", "base (1/130,2/130)", "(heartgold,hgss) (1/123,2/123)"]);
+  eq("past 100 the number is enough, except the set's own total", [ask("Lost Thunder", 120), ask("Lost Thunder", 213)], ["lost thunder (120,121)", "lost thunder (213,214/214)"]);
+  eq("a newer card as it is printed", [ask("Lost Origin"), ask("Sword & Shield"), ask("Mega Evolution"), ask("Champion’s Path")], ["lost origin (001,002)", "(001/202,002/202)", "(mega,me01) (001/132,002/132)", "champions path (001,002)"]);
+  const plans = [...ERA, ...FULL_SETS].map((set) => ({ set, passes: passesFor(set, [...run(1, totalOf(set) - 10), ...run(totalOf(set) - 9, totalOf(set) + 8, "Ultra Rare")]).passes })), every = plans.flatMap((p) => p.passes.flatMap((x) => x.searches.map((s) => ({ set: p.set, query: s.query }))));
+  eq("none is too long, and no two sets ask the same thing", [every.filter((s) => s.query.length > LONGEST), every.length - new Set(every.map((s) => s.query)).size], [[], 0]);
+  eq("and each can be told from its words, for its slabs", every.filter((s) => /\(\d/.test(s.query) && setOfSearch(`UK sellers only: ${s.query}`) !== s.set), []);
+  eq("no reverse holos asked for where there are none", ["Jungle", "30th Celebration", "Lost Origin"].map((s) => plans.find((p) => p.set === s).passes.some((x) => x.name === "reverse holos")), [false, false, true]);
+  const has = (r, name) => r.passes.find((p) => p.name === name).searches.flatMap((s) => s.cards.map((c) => c.cardmarket_id)), guide = new Map([[4, WORTH]]);
+  eq("Base Set's Charizard is a holo rare, and is looked up with the valuable cards", [has(passesFor("Base Set", run(1, 6, "Holo Rare"), { guide }), VALUABLE), has(passesFor("Base Set", run(1, 6, "Holo Rare"), { guide }), "ordinary copies")], [[4], [1, 2, 3, 5, 6]]);
+  const held = new Map([[1, { pence: 500, uk_used: 6, looked_at: ago(2) }], [2, { pence: 500, uk_used: 6, looked_at: ago(6) }], [3, { pence: 500, uk_used: 2, looked_at: ago(1) }]]);
+  eq("a valuable card with a good price from the last few days is left out", has(passesFor("Lost Origin", run(1, 3, "Ultra Rare"), { held, now }), VALUABLE), [2, 3]);
+  const kept = { id: 7, q: "x", uk_pence: 1000, looked_at: ago(8) }, found = { pence: 1100, used: 6 };
+  eq("its price goes on the card's own row, down as last night's", handOn(kept, found, "Lost Origin", now), { id: 7, q: "x", pence: 1100, used: 6, uk_pence: 1100, uk_used: 6, looked_at: "2027-01-19T23:59:59.000Z" });
+  eq("but not a recent one's, a thin one, one far from what we had, an old set's or a card we don't keep", [handOn({ ...kept, looked_at: ago(1) }, found, "Lost Origin", now), handOn(kept, { ...found, used: 4 }, "Lost Origin", now), handOn(kept, { ...found, pence: 3000 }, "Lost Origin", now), handOn(kept, found, "Jungle", now), handOn(undefined, found, "Lost Origin", now)], [null, null, null, null, null]);
+  eq("the Studio knows that look had no slabs in it", [rawOnly(handOn(kept, found, "Lost Origin", now).looked_at), rawOnly(ago(1))], [true, false]);
+  eq("and the tracker doesn't count it as one of today's", leftToday(new Map([[7, handOn(kept, found, "Lost Origin", now)]]), 260, now), 260);
+  const sale = (title) => ({ title, itemPricePence: 500, _source: { itemId: title, endedAt: "x" } }), jungle = { name: "Flareon", number: "19", set: "Jungle", rarity: "Rare" };
+  eq("a 1st Edition isn't the ordinary copy", salesOf(jungle, 64, ["Flareon 19/64 Jungle", "Flareon 19/64 Jungle 1st Edition", "Flareon 19/64 First Edition Jungle"].map(sale)).plain.length, 1);
+  eq("every 30th Celebration card is a holo", Object.keys(salesOf({ name: "Oddish", number: "001", set: "30th Celebration", rarity: "Common" }, 128, [sale("Oddish 001/128 30th Celebration Holo")])), ["plain"]);
+
+  // A month of it on the plan we have, with the daily posts and about what visitors use.
+  const DAY = 86400000, start = Date.parse("2027-01-13T06:40:00Z"), reset = Date.parse("2027-02-12T19:46:00Z"), todo = plans.flatMap((p) => p.passes.map((x) => ({ set: p.set, pass: x.name, searches: x.searches.length }))), runs = [];
+  let left = 10000;
+  const rest = [];
+  for (let d = 0, at = start; d < 30; d++, at += DAY) {
+    const allowed = ours({ left, resetAt: new Date(reset).toISOString() }, DAILY_LIMIT, at), { picked } = dueSweeps(todo, runs, Math.floor(allowed * 0.7), at), used = picked.reduce((n, t) => n + t.searches, 0);
+    picked.forEach((t) => runs.push({ set_name: t.set, pass: t.pass, failed: 0, done_at: new Date(at).toISOString() }));
+    rest.push(allowed - used); left -= allowed + 30;
+  }
+  const newest = new Map(runs.map((r) => [`${r.set_name}|${r.pass}`, Date.parse(r.done_at)])), end = start + 29 * DAY;
+  eq("a month of it: every valuable card inside nine days, most of the rest done, and it never runs out", [todo.filter((t) => t.pass === VALUABLE && t.searches && !(end - newest.get(`${t.set}|${t.pass}`) < 9 * DAY)).length, todo.filter((t) => t.searches && newest.has(`${t.set}|${t.pass}`)).length / todo.filter((t) => t.searches).length > 0.85, left >= 0, Math.min(...rest) >= 60], [0, true, true, true]);
+  const job = readFileSync(new URL("./sweep-set.mjs", import.meta.url), "utf8");
+  eq("none of it starts before the month's lookups do", [FULL_FROM, /const full = args\.includes\("--full"\) \|\| new Date\(\)\.toISOString\(\)\.slice\(0, 10\) >= FULL_FROM;/.test(job), /if \(args\.includes\("--full"\) && !dry\) stop/.test(job)], ["2027-01-13", true, true]);
 }
 
 /* -- whose sale it is -------------------------------------------------------- */
@@ -182,7 +227,7 @@ eq("no country is unsaid", fromUk({}), null);
   eq("a visitor's search is sent exactly as before", /\$\{seller && `&sellerCountry=\$\{seller\}`\}/.test(route), true);
   const job = readFileSync(new URL("./sweep-set.mjs", import.meta.url), "utf8");
 const kept = job.slice(job.indexOf("async function keep("), job.indexOf("const showPlan"));
-  eq("prices are kept in one place, in the sweep's own tables", [[...job.matchAll(/upsert\("(\w+)"/g)].map((m) => m[1]), [...kept.matchAll(/upsert\("(\w+)"/g)].length], [["swept_sales", "swept_prices", "swept_gauges", "swept_gauges"], 3]);
+  eq("prices are kept in one place", [[...job.matchAll(/upsert\("(\w+)"/g)].map((m) => m[1]), [...kept.matchAll(/upsert\("(\w+)"/g)].length], [["swept_sales", "sold_cards", "sold_sales", "swept_prices", "swept_gauges", "swept_gauges"], 5]);
   eq("and only when asked", /if \(save\) await keep\(/.test(job) && job.match(/await keep\(/g).length === 1, true);
   eq("a price is only kept for a card that was searched for", /answered\.has\(`\$\{printing\}\|\$\{id\}`\)/.test(kept), true);
   eq("half a set is never written down as done", /if \(whole\) await call\("sweep_runs"/.test(kept), true);
@@ -195,7 +240,7 @@ const kept = job.slice(job.indexOf("async function keep("), job.indexOf("const s
   eq("unless it's the card's own name", anotherThing("Pokemon Center Lady 185/165 151 Reverse", "Pokemon Center Lady"), false);
   eq("a price goes when its sales do", [/swept_prices\?printing=eq/.test(kept), /seen\.has\(r\.item_id\) && !sales\.has/.test(kept)], [true, true]);
   const track = readFileSync(new URL("./track-sold.mjs", import.meta.url), "utf8"), flow = readFileSync(new URL("../.github/workflows/track-sold.yml", import.meta.url), "utf8");
-  eq("the sweep takes half the day and the tracker what is left", [/Math\.min\(Math\.floor\(allowed \/ 2\), leftToday\(looked, allowed\)\) - used\)/.test(job), /ours\(left, DAILY_LIMIT\)\) - sweptToday\)/.test(track), flow.indexOf("sweep-set.mjs --due") > 0 && flow.indexOf("sweep-set.mjs --due") < flow.indexOf("node scripts/track-sold.mjs")], [true, true, true]);
+  eq("the sweep takes its share of the day and the tracker what is left", [/Math\.min\(Math\.floor\(allowed \* \(full \? FULL_SHARE : 0\.5\)\), leftToday\(looked, allowed\)\) - used\)/.test(job), /ours\(left, DAILY_LIMIT\)\) - sweptToday\)/.test(track), flow.indexOf("sweep-set.mjs --due") > 0 && flow.indexOf("sweep-set.mjs --due") < flow.indexOf("node scripts/track-sold.mjs")], [true, true, true]);
   eq("and it checks it can keep them before a lookup is spent", job.indexOf("067_swept_prices.sql") < job.indexOf("await lookups(BASE)"), true);
   eq("it reads what is left by the name the site gives it", /left\?\.usage\?\.left/.test(job) && /left: remaining/.test(readFileSync(new URL("../apps/public/lib/budget.js", import.meta.url), "utf8")), true);
   eq("and stops at once if the site doesn't know the option", job.indexOf("json.ukOnly !== true") > 0 && job.indexOf("json.ukOnly !== true") < job.indexOf("pot.push"), true);
