@@ -56,7 +56,10 @@ export async function syncGamePrices(admin, source, { historyMin = HISTORY_MIN }
   }
 }
 
-/** Vercel stops a run at five minutes, and a game started after this may not finish. */
+/**
+ * For a run with five minutes ("Sync now"): a game started after this may not
+ * finish. The nightly run has longer and passes its own.
+ */
 export const START_BY_MS = 150000;
 const FRESH_MS = 12 * 3600000;
 
@@ -65,7 +68,7 @@ const FRESH_MS = 12 * 3600000;
  * built from it an hour later, then whichever has waited longest.
  *
  * They used to go in whatever order the database handed back. Together they no
- * longer fit in five minutes, so the run was stopped partway and the same games
+ * longer fitted in five minutes, so the run was stopped partway and the same games
  * lost every night: Yu-Gi-Oh from 14 November, Lorcana from 1 November, Pokémon
  * from 28 December 2026. Nothing was recorded, because the run never got that far.
  *

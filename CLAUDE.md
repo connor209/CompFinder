@@ -2038,8 +2038,10 @@ is one on a Tuesday (`docs/LAST_COMP_REVIEW.md`, section 5).
 
 - **The nightly Cardmarket save no longer fits in one run.** The app's
   `/api/cron/prices` was cut off at five minutes, so some games stopped and
-  nothing said so. It runs three times (04, 05, 06 UTC), Pokémon first, then
+  nothing said so. It runs three times (04:30, 05:30, 06:30 UTC), Pokémon first, then
   whichever has waited longest. The morning message judges each game by itself.
+  Since 2027-01-02 a run has 13 minutes (`maxDuration` 800 and `START_BY_MS`, which
+  must move together). The later two runs stay until one is seen to finish everything.
 - **A night only partly saved is never compared against**
   (`scripts/lib/whole-days.mjs`, `wholeDays()`): "Modern +12%" was 119 cards
   against 602. `indexSeries()` also drops a date with under half its basket.
@@ -4082,18 +4084,27 @@ data, replace functions and hold locks.
 ## Merging to main deploys — batch it
 
 Both Vercel projects build from this repo, so every push to `main` triggers
-two Production builds and every push to a branch triggers two Previews. On
+two Production builds.
+
+**We are on Vercel Pro as of 2027-01-02**: 6,000 deployments a day (Hobby was 100),
+functions up to 800 seconds (Hobby 300), and timed jobs as often as every minute,
+on time. What's new is the bill: use past the $20 a month included can be charged,
+and a budget only sends alerts unless "Pause production deployments" is switched on,
+which takes both sites offline when it is reached. Batching merges is now about
+build cost and not half-shipping things, no longer about a cap.
+
+What follows is how it was on Hobby, and why the settings are what they are. On
 2026-08-22 a long audit-and-fix session merged 30 times in a day, hit the
 Hobby plan's 100-deployment cap by early afternoon, and the last two fixes sat
 unbuilt for hours — with the live site quietly serving the commit before them.
 
 **Only `main` makes a deployment** (`git.deploymentEnabled` in each app's
-`vercel.json`, 2026-12-29). A build the `ignoreCommand` cancels STILL counts
-towards the 100 a day, so every branch push was spending two on nothing: 28
-December came to about 90, two thirds of it branches. A branch made before this
-keeps spending until it merges main. On main each project builds only when its own
+`vercel.json`, 2026-12-29). A build the `ignoreCommand` cancels still counts
+as a deployment, so every branch push was spending two of the 100 on nothing: 28
+December came to about 90, two thirds of it branches. Branch previews could come
+back on Pro; they are still off, and nobody has asked for them. On main each project builds only when its own
 folder, `packages/core` or the root package files changed since its last deploy
-(`VERCEL_GIT_PREVIOUS_SHA`); a skipped one still counts, so push to main in
+(`VERCEL_GIT_PREVIOUS_SHA`); push to main in
 batches. **An ignoreCommand may only exit 0 (skip) or 1 (build); any other code
 FAILS the deployment.** This file used to say a missing previous SHA "errors,
 which counts as build" — it does not: `git diff` exits 128, and that failed

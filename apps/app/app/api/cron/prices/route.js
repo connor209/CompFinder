@@ -12,12 +12,18 @@ import { refreshEurGbp } from "@/lib/fx";
  * GET /api/cron/prices           every enabled game not already done tonight
  * GET /api/cron/prices?game=x    just one
  *
- * Runs three times a night (04, 05 and 06 UTC), because every game no longer
- * fits in one five-minute run. Each picks up what the last one had no time for.
+ * Runs three times a night (04:30, 05:30 and 06:30 UTC). Every game stopped
+ * fitting in one run when Vercel cut a run off at five minutes; it has had
+ * thirteen since 2027-01-02 (Vercel Pro). The later runs stay, and do nothing
+ * when the first finished: they pick up what it had no time for, or failed.
  *
  * Also refreshes the ECB's euro→pound rate (lib/fx.js, migration 043).
  */
-export const maxDuration = 300;
+export const maxDuration = 800;
+
+// No game is started in the last 150 seconds, so one never gets cut off partway.
+// Raise this with maxDuration: on its own, a longer limit changes nothing.
+const START_BY_MS = 650000;
 
 export async function GET(request) {
   const refused = cronRefusal(request);
@@ -37,7 +43,7 @@ export async function GET(request) {
   const fx = await refreshEurGbp(admin);
   let results;
   try {
-    results = await syncPrices(admin, { game, skipFresh: !game });
+    results = await syncPrices(admin, { game, skipFresh: !game, startByMs: START_BY_MS });
   } catch (e) {
     return NextResponse.json({ ok: false, error: e.message }, { status: 500 });
   }

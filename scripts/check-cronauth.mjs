@@ -36,6 +36,10 @@ for (const p of ["cron/sync", "cron/prices", "lab/sweep"]) {
   const got = await syncPrices(db, { startByMs: 150, clock: () => t, pull: async (_, s) => { t += 100; return { game: s.game, ok: true }; } });
   eq("nothing is started without time to finish", got.map((r) => [r.game, !!r.waiting]), [["pokemon", false], ["lorcana", false], ["yugioh", true], ["magic", true]]);
   const crons = JSON.parse(readFileSync(new URL("../apps/app/vercel.json", import.meta.url), "utf8")).crons.filter((c) => c.path === "/api/cron/prices");
+  const src = readFileSync(new URL("../apps/app/app/api/cron/prices/route.js", import.meta.url), "utf8");
+  const num = (re) => Number(src.match(re)?.[1]);
+  eq("the nightly run uses its thirteen minutes, and leaves 150 seconds for the last game",
+    [num(/maxDuration = (\d+)/), num(/maxDuration = (\d+)/) * 1000 - num(/START_BY_MS = (\d+)/), /startByMs: START_BY_MS/.test(src)], [800, 150000, true]);
   eq("three runs a night, in three different hours", new Set(crons.map((c) => c.schedule.split(" ")[1])).size, 3);
 }
 
