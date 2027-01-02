@@ -1,5 +1,6 @@
 import "./globals.css";
 import { Schibsted_Grotesk } from "next/font/google";
+import { Analytics } from "@vercel/analytics/next";
 import SiteNav from "./SiteNav";
 import PostTray from "./PostTray";
 import { SPLASH } from "@/lib/splash-frame";
@@ -119,6 +120,10 @@ export default function RootLayout({ children }) {
         <SiteNav />
         <div className="app">{children}</div>
         <PostTray />
+        {/* Vercel Web Analytics (2027-01-02): no cookies, nothing kept on the
+            device. The privacy page says exactly what it records; change that
+            page first if this changes. */}
+        <Analytics />
       </body>
     </html>
   );

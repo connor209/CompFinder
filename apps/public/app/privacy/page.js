@@ -20,11 +20,11 @@ import { PageHead } from "../Brand";
 export const metadata = {
   title: "Privacy & affiliate disclosure",
   description:
-    "What Last Comp stores, what it doesn't, and how the eBay affiliate links work. No accounts, no analytics scripts, no ad tracking.",
+    "What Last Comp stores, what it doesn't, and how the eBay affiliate links work. No accounts, no cookies for analytics, no ad tracking.",
   alternates: { canonical: "/privacy" }
 };
 
-const UPDATED = "28 December 2026";
+const UPDATED = "2 January 2027";
 
 export default function PrivacyPage() {
   return (
@@ -33,8 +33,8 @@ export default function PrivacyPage() {
       <div className="sheet narrow"><div className="screen prose">
 
         <p className="body">
-          The short version: there are no accounts here, nothing you type is tied to you, and there are no analytics scripts
-          or advertising. Some links to eBay earn us a commission, and that never changes the prices shown or which
+          The short version: there are no accounts here, nothing you type is tied to you, and there is no advertising. We
+          count visits with Vercel&rsquo;s analytics, which uses no cookies and keeps nothing on your device. Some links to eBay earn us a commission, and that never changes the prices shown or which
           listing appears first.
         </p>
 
@@ -62,6 +62,14 @@ export default function PrivacyPage() {
             to that day&rsquo;s number for its kind, such as card pages or set pages, and for a page behind one of our
             posts, to that post&rsquo;s number. That number is all we keep. It holds nothing about who opened the page,
             what device they used or which card it was, and it puts nothing on your device.
+          </li>
+          <li>
+            <b>Which pages are visited, through Vercel Web Analytics.</b> Vercel, who host the site, count visits
+            for us: the address of each page opened (which for a card page includes the card), the site you came
+            from, your country, and whether you are on a phone, tablet or computer, with its browser and operating
+            system. It sets no cookie and stores nothing on your device. To count a visitor once a day it works out a
+            code from your request that it throws away after 24 hours, so it can&rsquo;t follow you from one day to
+            the next, and we never see your IP address. We see totals, never a list of people.
           </li>
         </ul>
 
@@ -102,7 +110,7 @@ export default function PrivacyPage() {
         <h2>What we don&rsquo;t collect</h2>
         <ul className="body">
           <li>No accounts, names, email addresses or payment details. There is nothing to sign up for.</li>
-          <li>No analytics or measurement scripts. We don&rsquo;t know which pages you viewed, how many, or where you came from.</li>
+          <li>No cookies or tracking for analytics, and nothing that follows you between days or between sites. The visit counts above are totals.</li>
           <li>
             No advertising, ad cookies or ad networks. If that changes, this page changes first and you will be asked
             for consent before anything is set.
@@ -112,7 +120,7 @@ export default function PrivacyPage() {
 
         <h2>Who else sees a request</h2>
         <ul className="body">
-          <li><b>Vercel</b> hosts the site and handles requests.</li>
+          <li><b>Vercel</b> hosts the site, handles requests and counts visits (see above).</li>
           <li><b>Supabase</b> holds the card catalogue and the shared search cache.</li>
           <li><b>SoldComps</b> is queried for eBay sold-listing data when a search isn&rsquo;t cached.</li>
           <li><b>Cloudflare</b> provides the Turnstile check, where one is shown.</li>

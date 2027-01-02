@@ -1990,6 +1990,16 @@ all day, so a page that picked for itself would change the answers mid-game. **A
 day that has started is never written again**; days ahead are picked afresh each
 morning. The page's prices are that day's, and say when they were looked up.
 
+## Vercel Web Analytics counts visitors (Last Comp, 2027-01-02)
+
+Asked for by Connor on 2027-01-02, after the privacy page was changed to say so. `<Analytics />`
+from `@vercel/analytics/next` is in `app/layout.js`, and Web Analytics is enabled on the Vercel
+project. It records page addresses (a card page's includes the card), referrer, country, device,
+browser and OS; no cookie, a daily visitor hash Vercel discards after 24 hours. The privacy page's
+"Which pages are visited" line says exactly that: **change that page first if this changes**, and
+never add custom events carrying anything a visitor typed or owns. Comments elsewhere saying
+"there is no analytics here" are history.
+
 ## Pages are counted, visitors aren't (Last Comp, 2026-12-28)
 
 `lib/page-counts.js`, called from `middleware.js` after the page has gone; migration
@@ -4304,9 +4314,9 @@ standing rules:
 builds the sub-ID — `buy-hero-prismatic-evolutions-131` — from a fixed list of
 slots and the card's own set and number. The slot stays the FIRST segment on
 purpose: those three have been reporting since the campaign went live, so a
-prefix match still selects what it always did and the card is additive. There
-is no analytics on this site and the privacy page promises there never will be,
-which makes the EPN dashboard the only per-page traffic signal there is —
+prefix match still selects what it always did and the card is additive. Since
+2027-01-02 Vercel Web Analytics counts visits (next to `## Pages are counted`),
+but only the EPN dashboard says which card a click to eBay came from —
 reading it by set is what decides which cards to publish next.
 
 What it is likely to earn, with the sums, is in `docs/EPN_EXPECTED_RETURN.md`:
